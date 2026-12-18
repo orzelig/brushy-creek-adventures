@@ -18,6 +18,7 @@
 { "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/examples/jsm/" } }
 </script>
 <link rel="stylesheet" href="patches.css">
+<link rel="stylesheet" href="fossils.css">
 </head>
 <body>
 <div id="vig"></div>
@@ -62,7 +63,7 @@
   <div id="tl"><button id="friendsPill" class="pill">Just you</button></div>
   <div id="place" class="pill">Brushy Creek</div>
   <button id="trailGuide" class="pill" hidden aria-label="Read the treasure clue">
-    <svg id="trailNeedle" width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+    <svg id="trailNeedle" width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" hidden>
       <circle cx="15" cy="15" r="15" fill="#154760"/>
       <path d="M15 4 24 24 15 20 6 24Z" fill="#fff"/>
     </svg>
@@ -161,6 +162,7 @@
   <div class="packHead"><h2 id="treasureTitle">Treasure pocket</h2><button id="backToPack" aria-label="Back to backpack">✕</button></div>
   <p id="treasureCount"></p>
   <button id="makePatches" aria-haspopup="dialog"><span id="pocketPatch"></span>Make patches<span id="patchReady"></span></button>
+  <button id="fossilKit" aria-haspopup="dialog">🪨 Fossil field kit <span id="fossilTally"></span></button>
   <div class="pocketBody">
     <div id="charms"></div>
     <div class="clue">
@@ -222,70 +224,42 @@
     </div>
   </div>
 </dialog>
-<div id="codePanel" class="overlay" hidden><div class="card center"><h2>Who is here</h2><p id="whoMsg" class="muted"></p><div id="who" class="chips"></div><button class="primary" data-close>Close</button></div></div>
-<template id="trailEntry">
-  <button id="trailBtn" aria-haspopup="dialog">
-    <svg viewBox="0 0 54 44" width="44" aria-hidden="true" stroke="#522c27" stroke-width="3" stroke-linejoin="round">
-      <path fill="#e66132" d="M4 38V15Q4 5 14 5h26q10 0 10 10v23z"/>
-      <path fill="#ffce3a" d="M11 5h6v33h-6zM37 5h6v33h-6z"/>
-      <path fill="#ffda45" d="M4 20h46m-29-3h12v12H21z"/>
-      <path d="M27 21v5"/>
-    </svg>
-    <span>Treasure trail<small id="trailScore"></small></span>
-  </button>
-</template>
-<dialog id="trailCard" aria-labelledby="trailTitle" aria-describedby="trailClue">
-  <header><h2 id="trailTitle">Lake treasure trail</h2><button id="trailClose" aria-label="Close trail">×</button></header>
-  <div class="trailBody">
-    <svg id="trailArt" viewBox="0 0 360 212" role="img" aria-label="A trail from the dock to the splash pad and picnic table">
-      <defs>
-        <g id="trailTree">
-          <ellipse cy="8" rx="13" ry="5" fill="#8fbd56"/>
-          <path d="M0 8V-5" stroke="#88502e" stroke-width="5"/>
-          <path d="M-12 1Q-17-14 0-28Q16-15 12 1Q0 9-12 1" fill="#168569"/>
-          <path d="M-12 1Q-17-14 0-28Q6-8-12 1" fill="#50b54e"/>
-        </g>
-        <path id="trailWave" d="M0 0q7 7 14 0q7 7 14 0" fill="none" stroke="#dcfbff" stroke-width="3" stroke-linecap="round"/>
-      </defs>
-      <path fill="#c8e887" d="M0 0h360v212H0z"/>
-      <path fill="#a5d667" d="M0 0h179Q141 32 86 33T0 63zM206 212q20-50 154-57v57z"/>
-      <path fill="#52c7ed" stroke="#fff1ad" stroke-width="9" d="M-8 55Q65 87 65 128T188 221H-8Z"/>
-      <use href="#trailWave" x="11" y="106"/><use href="#trailWave" x="44" y="188"/><use href="#trailWave" x="3" y="167"/>
-      <g stroke-linecap="round" stroke-linejoin="round">
-        <path d="M95 155Q139 199 215 146T192 77Q143 87 142 46" stroke="#fff7c7" stroke-width="13" fill="none"/>
-        <path d="M95 155Q139 199 215 146T192 77Q143 87 142 46" stroke="#9d4932" stroke-width="4" stroke-dasharray="5 10" fill="none"/>
-        <g transform="translate(33 146) rotate(-14)">
-          <path fill="#ecac59" stroke="#81452a" stroke-width="4" d="M0-11h63v22H0z"/>
-          <path stroke="#ae6631" stroke-width="3" d="M10-10v20m10-20v20m10-20v20m10-20v20m10-20v20"/>
-        </g>
-        <g transform="translate(78 41)">
-          <path stroke="#784224" stroke-width="5" d="M0 17 15-6 31 17M-8 6H41"/>
-          <path stroke="#804527" stroke-width="3" fill="#f79b44" d="M-6-13h44v10H-6z"/>
-        </g>
-        <g transform="translate(290 140)">
-          <ellipse rx="38" ry="19" fill="#53c9ee" stroke="#1a7da6" stroke-width="4"/>
-          <ellipse rx="19" ry="9" fill="#ffdf4b"/>
-          <path stroke="#fff" stroke-width="4" fill="none" d="M0 0Q-12-55-26-26M0 0Q16-56 26-26M0 0v-45"/>
-          <path stroke="#38adda" stroke-width="5" d="M0-51v-3m-19 13-2-3m39 3 2-3"/>
-        </g>
-      </g>
-      <use href="#trailTree" x="31" y="40"/><use href="#trailTree" x="49" y="60"/>
-      <use href="#trailTree" x="118" y="106"/><use href="#trailTree" x="136" y="120"/>
-      <use href="#trailTree" x="289" y="41"/><use href="#trailTree" x="312" y="57"/>
-      <use href="#trailTree" x="321" y="195"/><use href="#trailTree" x="239" y="194"/>
-      <g class="stamp" transform="translate(104 154)"><circle r="20"/><text y="7"></text></g>
-      <g class="stamp" transform="translate(236 125)"><circle r="20"/><text y="7"></text></g>
-      <g class="stamp" transform="translate(142 41)"><circle r="20"/><text y="7"></text></g>
-    </svg>
+<dialog id="fossilBook" aria-labelledby="fossilTitle">
+  <header><h2 id="fossilTitle">Fossil field kit</h2><button id="fossilClose" aria-label="Close fossil field kit">✕</button></header>
+  <div id="fossilBody">
+    <div id="fossilBoard" hidden>
+      <canvas id="fossilCanvas" width="360" height="360" role="img" aria-label="Fossil illustration"></canvas>
+      <div id="fossilTiles" role="group" aria-label="Brush away nine soil patches"></div>
+    </div>
     <div>
-      <h3 id="trailStep"></h3>
-      <p id="trailClue"></p>
-      <button id="trailStart"></button>
-      <button id="trailPause">Pause hunt</button>
+      <p id="fossilMessage" role="status"></p>
+      <p id="fossilProgress" aria-live="polite"></p>
+      <div id="fossilChoices" role="group" aria-label="Identify the fossil" hidden></div>
+      <div id="fossilShelf" aria-label="Fossil collection"></div>
+      <button id="fossilStart">Take my shovel</button>
+      <button id="fossilCancel" hidden>Stop looking for fossils</button>
+      <small>Make-believe finds. Leave real fossils where you found them and tell an adult or park ranger.</small>
     </div>
   </div>
 </dialog>
-<div id="mapPanel" class="overlay" hidden><div class="card wide"><div class="maprow"><canvas id="bigMap" width="1200" height="776"></canvas><div class="side"><h2>Go to a place</h2><div id="places" class="list"></div><h2>Go to a friend</h2><div id="friendList" class="list"></div></div></div><button class="primary" data-close>Close map</button></div></div>
+<div id="codePanel" class="overlay" hidden><div class="card center"><h2>Who is here</h2><p id="whoMsg" class="muted"></p><div id="who" class="chips"></div><button class="primary" data-close>Close</button></div></div>
+<dialog id="trailCard" aria-labelledby="trailTitle">
+  <header><h2 id="trailTitle"></h2><button id="trailClose" aria-label="Close the clue">×</button></header>
+  <div class="trailBody">
+    <svg id="trailArt" viewBox="0 0 360 144" role="img"></svg>
+    <div>
+      <p id="trailSay" role="status" hidden></p>
+      <h3 id="trailStep"></h3>
+      <p id="trailClue"></p>
+      <ul id="trailHints" aria-label="Hints"></ul>
+      <div id="trailChoices"></div>
+      <button id="trailStart"></button>
+      <button id="trailHint">💡 Give me a hint</button>
+      <button id="trailPause">Stop for now</button>
+    </div>
+  </div>
+</dialog>
+<div id="mapPanel" class="overlay" hidden><div class="card wide"><div class="maprow"><canvas id="bigMap" width="1200" height="776"></canvas><div class="side"><div id="trailsGoing"></div><h2>Go to a place</h2><div id="places" class="list"></div><h2>Go to a friend</h2><div id="friendList" class="list"></div></div></div><button class="primary" data-close>Close map</button></div></div>
 <div id="settings" class="overlay" hidden><div class="card center"><h2>Settings</h2>
   <div class="row"><span>Graphics</span><div id="qual" class="seg grow"></div></div>
   <div class="row"><span>Sky</span><div id="skyMode" class="seg grow" role="group" aria-label="Outdoor sky">

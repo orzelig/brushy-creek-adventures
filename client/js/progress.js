@@ -1,10 +1,12 @@
-// The scrapbook and diving gear belong to this browser. Keep playing in memory
+// The scrapbook, diving gear and the treasure hunt being followed belong to this browser. Keep playing in memory
 // if storage is unavailable, and never overwrite a save we couldn't read.
 export function loadProgress(storage = () => localStorage) {
   const journal = Object.create(null);
-  let gear = false, canSave = true;
+  let gear = false, trail = '', canSave = true;
   try {
     gear = storage().getItem('bca_gear') === '1';
+    const hunt = storage().getItem('bca_trail');
+    if (typeof hunt === 'string' && /^[a-z]{1,12}$/.test(hunt)) trail = hunt;
     const raw = storage().getItem('bca_journal');
     if (raw !== null) {
       const entries = JSON.parse(raw);
@@ -21,9 +23,10 @@ export function loadProgress(storage = () => localStorage) {
     catch { canSave = false; }
   }
   return {
-    journal, gear,
+    journal, gear, trail,
     get canSave() { return canSave; },
     saveJournal() { save('bca_journal', JSON.stringify(journal)); },
     saveGear() { save('bca_gear', '1'); },
+    saveTrail(id) { save('bca_trail', id); },
   };
 }

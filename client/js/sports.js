@@ -9,7 +9,7 @@ import { hyp, clamp } from './util.js';
 export const FX = { goal: 20, save: 21, shot: 22, hit: 23, miss: 24, tether: 25, bat: 26, caught: 27, race: 28, finish: 29 };
 let G, W, scene, thing, note, EAST = 1e9;
 const tally = new Map(), best = new Map(), rallies = new Map(), shots = [];
-let aim = null, ring = null, touches = 0, lastTouch = 0, lastBall = null, jumped = 0, hinted = 0;
+let aim = null, ring = null, pulseRing = null, touches = 0, lastTouch = 0, lastBall = null, jumped = 0, hinted = 0;
 
 export function initSports(o) { ({ G, W, scene, thing, note } = o); EAST = o.east; }
 const send = (k, d) => G.net && G.online && G.net.send({ t: 'fx', k, d });
@@ -54,9 +54,17 @@ export function hoopTap(s) {
   const me = G.me;
   if (aim) { const err = pulse() - 1, hit = green(); throwBall(me, aim.s, hit, err > 0, true); send(FX.shot, (hit ? 1 : 0) + (err > 0 ? 2 : 0) + (aim.s.k === 'disc' ? 4 : 0)); me.emote = { anim: 7, until: G.t + .7 }; G.sfx('kick'); stopAim(); return; }
   aim = { s, t0: G.t, x: me.x, z: me.z, tol: s.k === 'disc' ? clamp(.5 - hyp(s.tx - me.x, s.tz - me.z) * .03, .2, .45) : .4 }; me.h = Math.atan2(s.tx - me.x, s.tz - me.z); me.speed = 0;
-  if (!ring) { ring = new THREE.Mesh(new THREE.TorusGeometry(.3, .035, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffffff })); ring.rotation.x = Math.PI / 2; scene.add(ring); }
-  ring.visible = true; ring.position.set(s.tx, s.ty + (s.k === 'disc' ? .6 : .05), s.tz);
-  if (!hinted) { hinted = 1; G.toast('Tap “Throw!” when the ring turns green.'); }
+  if (!ring) {
+    ring = new THREE.Group();
+    const target = new THREE.Mesh(new THREE.TorusGeometry(.21, .017, 6, 28), new THREE.MeshBasicMaterial({ color: 0x143e55 }));
+    pulseRing = new THREE.Mesh(new THREE.TorusGeometry(.21, .02, 6, 28), new THREE.MeshBasicMaterial({ color: 0xffdf55 }));
+    ring.add(target, pulseRing); scene.add(ring);
+  }
+  ring.visible = true;
+  ring.position.set(s.tx, s.ty + .52, s.tz);
+  // Present the timing rings upright, facing the player, so the hole is visible.
+  ring.rotation.y = Math.atan2(me.x - s.tx, me.z - s.tz);
+  if (!hinted) { hinted = 1; G.toast('Match the two rings and tap when it says NOW!'); }
 }
 function stopAim() { aim = null; if (ring) ring.visible = false; }
 function throwBall(p, s, hit, long, mine) {
@@ -65,7 +73,7 @@ function throwBall(p, s, hit, long, mine) {
   shots.push({ m, disc, arc: disc ? .5 + d * .04 : 2.2, s, hit, mine, who: mine ? 'You' : p.name, t: 0, dur: disc ? .5 + d * .07 : .75 + d * .04, from: [p.x, (p.y || 0) + 1.7, p.z], to: [s.tx + nx * off, s.ty + (hit ? 0 : .1), s.tz + nz * off], out: [nx * (long ? -1 : -1.6), nz * (long ? -1 : -1.6)] });
 }
 function basketball(dt) {
-  if (aim) { const me = G.me, f = pulse(); ring.scale.setScalar(f); ring.material.color.setHex(green() ? 0x39d353 : 0xffffff); if (hyp(me.x - aim.x, me.z - aim.z) > 1.2 || G.t - aim.t0 > 12 || me.veh) stopAim(); }
+  if (aim) { const me = G.me, f = pulse(); pulseRing.scale.setScalar(f); pulseRing.material.color.setHex(green() ? 0x4af77a : 0xffdf55); if (hyp(me.x - aim.x, me.z - aim.z) > 1.2 || G.t - aim.t0 > 12 || me.veh) stopAim(); }
   for (let i = shots.length - 1; i >= 0; i--) {
     const q = shots[i], was = q.t; q.t += dt / q.dur; const t = Math.min(1, q.t), e = q.t - 1;
     if (e <= 0) q.m.position.set(q.from[0] + (q.to[0] - q.from[0]) * t, q.from[1] + (q.to[1] - q.from[1]) * t + q.arc * 4 * t * (1 - t), q.from[2] + (q.to[2] - q.from[2]) * t);
@@ -139,20 +147,25 @@ function rally(dt) {
 }
 function tapHit(R) { if (R.t > .5 && R.t < 1.16) hit(R.c, R.n); }
 
-// ---------- the orange button ----------
+// ---------- sports action cues ----------
+const courtIcon = c => c.tap ? '🏓' : c.hi || c.small ? '🏐' : '🎾';
+const sportCue = (label, icon, fn, readiness) => ({
+  label, icon, fn, cue: 'sport',
+  ...(readiness === undefined ? {} : { status: readiness ? 'Now!' : 'Wait…', hot: readiness }),
+});
 // while something is in play
 export function sportBusy() { if (!G) return null;  // before initSports, e.g. in unit tests
   { const x = busyMore(); if (x) return x; }
-  if (aim) return { label: 'Throw!', hot: green(), fn: () => hoopTap(aim.s) };
+  if (aim) return sportCue('Throw!', aim.s.k === 'disc' ? '🥏' : '🏀', () => hoopTap(aim.s), green());
   const c = rallies.size ? myCourt() : null, R = c && rallies.get(c.key); if (!R) return null;
-  if (R.mine && c.tap) return { label: 'Hit!', hot: R.t > .5, fn: () => tapHit(R) };
-  return { label: R.mine ? 'Run to the ring!' : 'Nice hit!', fn: () => {} };
+  if (R.mine && c.tap) return sportCue('Hit!', courtIcon(c), () => tapHit(R), R.t > .5 && R.t < 1.16);
+  return sportCue(R.mine ? 'Run to the ring!' : 'Nice hit!', courtIcon(c), () => {});
 }
 // when you could start something here
 export function sportAction() { if (!G) return null;  // before initSports, e.g. in unit tests
   { const x = actionMore(); if (x) return x; }
-  const me = G.me, c = myCourt(); if (c) return { label: c.tap ? 'Serve the ping-pong ball' : c.small ? 'Serve the four square ball' : c.hi ? 'Serve the volleyball' : 'Serve', hot: true, fn: () => hit(c, 0) };
-  const h = indoorHoop(); if (h && !me.veh && !me.sit) { const d = hyp(h.tx - me.x, h.tz - me.z); if (d > 1.6 && d < 5.8) return { label: 'Shoot!', hot: true, fn: () => hoopTap(h) }; }
+  const me = G.me, c = myCourt(); if (c) return sportCue(c.tap ? 'Serve the ping-pong ball' : c.small ? 'Serve the four square ball' : c.hi ? 'Serve the volleyball' : 'Serve', courtIcon(c), () => hit(c, 0));
+  const h = indoorHoop(); if (h && !me.veh && !me.sit) { const d = hyp(h.tx - me.x, h.tz - me.z); if (d > 1.6 && d < 5.8) return sportCue('Shoot!', '🏀', () => hoopTap(h)); }
   return null;
 }
 
@@ -218,9 +231,10 @@ function hopscotch(dt) {
 let bat = null; const flies = [];
 function pitch() { const me = G.me; if (!bat) bat = { n: 0, m: ball(.11, 0xffffff) }; bat.t = 0; bat.n++; bat.m.visible = true; bat.from = [me.x + Math.sin(me.h) * 14, 1.3, me.z + Math.cos(me.h) * 14]; bat.at = [me.x + Math.sin(me.h) * .6, 1.1, me.z + Math.cos(me.h) * .6]; bat.x = me.x; bat.z = me.z; }
 function endBat() { if (bat) { gone(bat.m); bat = null; } }
+export const canSwing = t => t >= .77 && t <= 1.09;
 function swing() {
   const me = G.me, err = Math.abs(bat.t - .93); if (bat.t < .6) return;                     // far too early: wait for it
-  if (err > .16) { G.toast(bat.n < 3 ? 'Swing and a miss! Here comes another one.' : 'Good swings! Come back for more pitches.'); G.sfx('plop'); me.emote = { anim: 12, until: G.t + .5 }; if (bat.n < 3) pitch(); else endBat(); return; }
+  if (!canSwing(bat.t)) { G.toast(bat.n < 3 ? 'Swing and a miss! Here comes another one.' : 'Good swings! Come back for more pitches.'); G.sfx('plop'); me.emote = { anim: 12, until: G.t + .5 }; if (bat.n < 3) pitch(); else endBat(); return; }
   const dist = Math.round(22 + (1 - err / .16) * 68), a = me.h + (Math.random() - .5) * .9, code = Math.round(wrap(a) / 6.2832 * 255 + 127.5) | (dist << 8);
   fly2([me.x, 1.2, me.z], a, dist, { by: 'me' }); send(FX.bat, code); G.sfx('kick'); me.emote = { anim: 7, until: G.t + 1.2 }; endBat();
 }
@@ -248,9 +262,10 @@ function flyDrill() { const me = G.me, a = Math.random() * 6.28; fly2([me.x, 1.4
 
 // ---------- a race and the long jump ----------
 let race = null, leap = null; const bestRun = {};
-function startRace(mine, kind, i) { const me = G.me; race = { go: G.t + 3, said: 0, x: me.x, z: me.z, kind, i }; G.toast(mine === true ? 'A 50 metre dash. Ready…' : `${mine} says: race you! Ready…`); if (mine === true) send(FX.race, 0); }
+function startRace(mine, kind, i) { const me = G.me; race = { go: G.t + 3, said: 0, x: me.x, z: me.z, kind, i }; G.toast(mine === true ? 'A 50 metre dash. Hold forward to run when it says GO!' : `${mine} says: race you! Ready…`); if (mine === true) send(FX.race, 0); }
 function running() {
   const me = G.me;
+  if (G.in || me.veh || me.ride || me.sit) { race = leap = null; return; }
   if (race) {
     if (G.t < race.go) { if (!race.said && G.t > race.go - 1.4) { race.said = 1; G.toast('Set…'); G.sfx('blip'); } race.x = me.x; race.z = me.z; }
     else { if (race.said < 2) { race.said = 2; G.toast('GO! 🏃'); G.sfx('bell'); }
@@ -273,16 +288,20 @@ export function zoneGame(kind, i) {
 }
 
 function busyMore() {
-  if (bat) return { label: 'Swing!', hot: bat.t > .78 && bat.t < 1.09, fn: swing };
-  if (hop) return { label: hop.dir > 0 ? 'Hop!' : 'Hop back!', hot: hop.t >= 1, fn: hopTap };
-  if (race) return { label: G.t < race.go ? 'Ready…' : 'Run!', fn: () => {} };
-  if (leap) return { label: 'Run and jump!', fn: () => {} };
+  if (bat) return sportCue('Swing!', '⚾', swing, canSwing(bat.t));
+  if (hop) return sportCue(hop.dir > 0 ? 'Hop!' : 'Hop back!', '👟', hopTap, hop.t >= 1);
+  if (race) {
+    const progress = Math.min(50, Math.floor(hyp(G.me.x - race.x, G.me.z - race.z)));
+    const status = G.t < race.go ? String(Math.ceil(race.go - G.t)) : progress + '/50m';
+    return { ...sportCue('Stop race', '🏃', () => { race = null; G.toast('Race ended. Play again any time.'); }), status };
+  }
+  if (leap) return { ...sportCue('Stop jump', '🦘', () => { leap = null; }), status: 'Jump!' };
   return null;
 }
 function actionMore() {
   const me = G.me, S = !G.in && !me.veh && !me.sit && school(); if (!S) return null;
-  if (T && S.t) { const d = hyp(me.x - T.x, me.z - T.z); if (d > .8 && d < 2.7) return T.w ? { label: 'Hit!', hot: G.t >= (T.cool || 0) && Math.abs(wrap(T.th - myAngle(T))) < .75, fn: () => tetherHit(T) } : { label: 'Hit the tetherball', hot: true, fn: () => tetherHit(T) }; }
-  if (S.h && hyp(me.x - S.h.x, me.z - S.h.z) < S.h.r) return { label: 'Play hopscotch', hot: true, fn: hopStart };
+  if (T && S.t) { const d = hyp(me.x - T.x, me.z - T.z); if (d > .8 && d < 2.7) return T.w ? sportCue('Hit!', '🏐', () => tetherHit(T), G.t >= (T.cool || 0) && Math.abs(wrap(T.th - myAngle(T))) < .75) : sportCue('Hit the tetherball', '🏐', () => tetherHit(T)); }
+  if (S.h && hyp(me.x - S.h.x, me.z - S.h.z) < S.h.r) return sportCue('Play hopscotch', '👟', hopStart);
   return null;
 }
 function fxMore(o, k, d) {
@@ -292,6 +311,12 @@ function fxMore(o, k, d) {
   else if (k === FX.caught) { if (far < 160) G.toast(`${o.name} caught it! 🧤 Great catch.`); }
   else if (k === FX.race) { if (far < 12 && !race && !me.veh && !G.in) startRace(o.name); }
   else if (k === FX.finish) { if (far < 150 && d < 1000) G.toast(`${o.name} ran 50 metres in ${d / 10} seconds! 🏅`); }
+}
+
+// Map travel ends active challenges instead of completing them by accident.
+export function cancelSports() {
+  stopAim(); endBat();
+  hop = race = leap = null;
 }
 
 export function updateSports(dt, balls) { soccer(balls); basketball(dt); rally(dt); tetherball(dt); hopscotch(dt); baseball(dt); running(); }

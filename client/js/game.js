@@ -20,10 +20,11 @@ import { nearEntry, enterRoom, goOut, roomFree, indoorAction, updateIndoor } fro
 import { paintChalk, walkOnChalk } from './chalk.js';
 import { drive, isDriver, rideLabel } from './driving.js';
 import { loadProgress } from './progress.js';
+import { TRAILS } from './trails.js';
 import { SKIP, SKIPS, SKIP_TIME, TRICKS, TRICK_TIME } from './stringtoys.js';
 import { poseOptic, SCAN, SNAP, INSPECT } from './optics.js';
 import { showFieldCard, developPrint } from './fieldcard.js';
-import { initSports, sportBusy, sportAction, updateSports, sportFx, hoopTap, kicked, zoneGame } from './sports.js';
+import { initSports, sportBusy, sportAction, updateSports, sportFx, hoopTap, kicked, zoneGame, cancelSports } from './sports.js';
 
 export const EMOTES = [
   { icon: '👋', label: 'Wave', anim: 6 }, { icon: '💃', label: 'Dance', anim: 5 }, { icon: '🎉', label: 'Cheer', anim: 7 }, { icon: '😀', label: 'Hi!', say: 'Hi!', gesture: 'hello' },
@@ -363,6 +364,7 @@ export function currentAction() {
   }
   { const sb = sportBusy(); if (sb) return sb; }
   if (!G.gear && !me.veh && hyp(me.x - G.gearAt.x, me.z - G.gearAt.z) < 2.8) return { label: 'Take the diving gear', icon: '🤿', hot: true, fn: takeGear };
+  { const hunt = G.trailAction?.(); if (hunt) return hunt; }                       // a treasure chest or a clue (trail.js)
   if (G.in) { const a = indoorAction(); if (a) return a; } else { const en = nearEntry(); if (en) return { label: 'Go inside', icon: '🚪', hot: true, fn: () => enterRoom(en) }; }
   { const rd = G.online && nearRide(); if (rd) return { label: 'Ride with ' + rd.name, passenger: true, cue: 'ride', icon: rideIcons[G.ents.get(rd.v)?.type], hot: true, fn: () => board(rd) }; }
   const e = nearEnt(); if (e) return { label: e.type === 'car' ? 'Drive ' + TESLA[e.n % 5] : VEH[e.type].label, cue: 'ride', icon: rideIcons[e.type], fn: () => mount(e) };
@@ -371,7 +373,7 @@ export function currentAction() {
   const act = nearAct();
   if (act && !(act.k === 'disc' && me.item > 1) && (SPOT[act.k] || !me.item)) {       // the main thing first, then the extras from the list, round and round
     const ex = THINGS[act.k], n = (SPOT[act.k] ? 1 : 0) + (ex ? ex.list.length : 0), i = (thingIx['@' + act.k] || 0) % n;
-    if (SPOT[act.k] && i === 0) return { label: SPOT[act.k], fn: () => { doSpot(act); if (ex && !TREATS[act.k]) thingIx['@' + act.k] = 1; else if (ex && G.t < (act.next || 0)) thingIx['@' + act.k] = 1; } };
+    if (SPOT[act.k] && i === 0) return { label: SPOT[act.k], ...(act.k === 'hoop' || act.k === 'disc' ? { cue: 'sport', icon: act.k === 'hoop' ? '🏀' : '🥏' } : {}), fn: () => { doSpot(act); if (ex && !TREATS[act.k]) thingIx['@' + act.k] = 1; else if (ex && G.t < (act.next || 0)) thingIx['@' + act.k] = 1; } };
     const index = i - (SPOT[act.k] ? 1 : 0);
     const q = { kind: act.k, i: index, t: ex.list[index] };
     return { label: q.t[0], icon: q.t[1], fn: () => {
@@ -511,6 +513,7 @@ function dig() {
 function digDone() {
   const me = G.me;
   me.digging = false;
+  if (me.item === 3 && !G.in && !me.veh && cell(me.x, me.z) === 0 && G.openFossil?.()) return;
   if (!firstTry('dig') && Math.random() >= .55) return G.toast('Just dirt this time. Try another spot.');
   const i = Math.floor(Math.random() * FINDS.length);
   G.toast(`You dug up ${FINDS[i]}!`);
@@ -561,6 +564,7 @@ function blow(p) {
   G.sfx('pop');
 }
 export function teleport(x, z) {
+  cancelSports();
   G.me.runTime = 0;
   if (G.me.ride) alight();  // Leave the seat before moving, or the next frame puts us back in it.
   if (G.in) goOut(); const me = G.me; if (me.veh && !dismount(true)) { const e = me.veh; e.holder = 0; e.x = me.x; e.z = me.z; me.veh = null; detachVeh(me); G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: me.h }); }
@@ -581,6 +585,7 @@ export function onNet(m) {
     case 'fx': { const o = G.others.get(m.id); if (!o) break;
       if (m.k >= 20 && m.k <= 29) { sportFx(o, m.k, m.d); break; }
       if (m.k === 8 && o.has && (m.d === 0 || m.d === 1)) launchPlane(o, m.d === 1);
+      else if (m.k === 40 && TRAILS[m.d]) G.toast(`${o.name} solved a treasure hunt and found the ${TRAILS[m.d].treasure.name}!`);
       else if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught a ${FISH[m.d]}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up a ${FINDS[m.d]}!`); else if (m.k === 3) blow(o); else if (m.k === 7 && Number.isInteger(m.d) && ALL[m.d]) {
         const [name, icon, anim] = ALL[m.d].t;
         bubble(o, icon);

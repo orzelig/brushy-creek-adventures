@@ -1,4 +1,5 @@
 import { clamp } from './util.js';
+import { scaleBar } from './units.js';
 import { PLACES, destinationCode } from './destinations.js';
 
 // Keep one frame in world metres for both drawing and picking. A close-up
@@ -92,14 +93,14 @@ export function initAtlas(canvas, world, getPlayer, getFriends, placePin) {
     c.scale(canvas.width / w, canvas.height / h);
     c.font = '800 13px system-ui';
     c.textBaseline = 'middle';
-    const scale = (center ? 50 : 1000) / frame.w * w;
+    const bar = scaleBar(center), scale = bar.m / frame.w * w;
     c.fillStyle = '#fffdf6';
     c.beginPath(); c.roundRect(7, h - 31, scale + 55, 24, 9); c.fill();
     c.fillStyle = '#17384a';
     c.fillRect(15, h - 20, scale, 3);
     c.fillRect(15, h - 24, 2, 6);
     c.fillRect(13 + scale, h - 24, 2, 6);
-    c.fillText(center ? '50 m' : '1 km', scale + 21, h - 19);
+    c.fillText(bar.label, scale + 21, h - 19);
     const occupied = [{ left: 7, top: h - 31, right: scale + 62, bottom: h - 7 }];
     targets.length = 0;
     function mark(point, label, color, place = false) {

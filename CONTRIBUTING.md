@@ -41,7 +41,7 @@ npm install
 npm start
 ```
 
-Open `http://localhost:8080`. There is no build step: change a file in `client/`, reload the page, and you see it. (If you change `server/server.js`, stop the server with Ctrl+C and start it again.)
+Open `http://localhost:8080`. There is no build step: change a file in `client/`, reload the page, and you see it. (The offline copy is only made on the published site, so it never hides your change.) (If you change `server/server.js`, stop the server with Ctrl+C and start it again.)
 
 ### 3. Make your change on a branch
 
@@ -93,6 +93,7 @@ A maintainer reads the change and plays it. You may get questions or requests; p
 | Give your own street its real-life colours | `client/js/streets.js` (the `STREETS` list) |
 | `client/js/school.js` | Great Oaks Elementary: the building, grounds and props, measured from one corner. Copy it to do another school. |
 | `client/js/dive.js` | What you see under the water when you dive: the bottom, weeds, rocks and fish. |
+| `client/js/units.js` | Miles or kilometres: turns a distance in metres into words for the player ("400 ft", "1.2 km", "14 feet"). Show every distance through it, never with a bare "m". |
 | `client/js/indoor.js` | The rooms inside buildings (grocery store, fire station, school, community center, restaurant) and how you walk in and out |
 | `client/js/sports.js` | The real games (soccer, basketball, disc golf, net rallies, ping-pong, four square, tetherball, hopscotch, baseball, the dash and long jump) and how two players share them |
 | `client/js/outfit.js` | The explorer picker on the first screen: the parts, colours, **Mix outfit** and the turning preview. |
@@ -113,6 +114,10 @@ A maintainer reads the change and plays it. You may get questions or requests; p
 | `client/js/trail.js` | The treasure hunts in the world: the chests, flags, raft and gold chest, the clue card with its hints, answers and music lock, and the clue pill at the top. |
 | `client/js/evening.js` | The optional sunset: the light, the glow on the lake and the fireflies. |
 | `client/js/progress.js` | Loading and saving the scrapbook, diving gear and the treasure hunt being followed in the browser. |
+| `client/sw.js`, `client/offline.js` | Playing with no internet: `sw.js` keeps a copy of the game on the device, `offline.js` starts it and says when a new version is waiting. |
+| `tools/offline-files.js` | Lists every file in `client/` for that copy when the game is published. A new file is picked up by itself. |
+| `client/manifest.webmanifest`, `client/icons/` | The name, colours and pictures used when the game is added to a home screen. The pictures are drawn from `client/icon.svg`. |
+| `client/js/update.js` | The “A new version is ready!” bubble with its Refresh button: how an open page notices a newer game, and the one place the page reloads. |
 | `client/js/destinations.js` | The places the map and the Cybercab can go, and the short names shared between online players. |
 | Change how streets, houses, trees or park equipment look | `client/js/world.js` |
 | Change how stores, schools and other real places look, or what you can do at their doors | `client/js/places.js` (looks), `client/js/game.js` (what the button does) |

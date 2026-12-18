@@ -8,6 +8,16 @@ services:
     buildCommand: npm ci --omit=dev
     startCommand: node server/server.js
     healthCheckPath: /healthz
+    # Restart the server only when the server itself changes. Every restart drops everyone who is online,
+    # and the game page (client/) is published by GitHub Pages, not by this server.
+    buildFilter:
+      paths:
+        - server/**
+        - client/js/names.js
+        - client/js/destinations.js
+        - package.json
+        - package-lock.json
+        - render.yaml
     envVars:
       - key: NODE_VERSION
         value: "22"

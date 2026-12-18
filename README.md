@@ -55,6 +55,7 @@ Things to try:
 
   A wrong answer just gives a gentle hint; after the last hint an arrow points the way. Nothing is ever lost. Tap the clue at the top of the screen to read it again. Your clues are saved, the map lists a hunt you have started, and the scrapbook shows how many of the six you have finished without saying where the others are.
 - Watch the sunset: tap the gear, then **Sky → Sunset**, for a peach and violet sky, a warm glow across the lake and fireflies over the grass. Each player picks their own sky, and Day is always one tap away.
+- Pick miles or kilometres: tap the gear, then **Distance → Miles** or **Kilometres**. The Cybercab, the map, treasure trails and sports results all follow it.
 - Fill your scrapbook with fish, bugs and birds (all let go again), things you dug up, and every real place you have found. There are about a hundred to find.
 - Drive the parked electric cars (Model 3, Model Y, Model S, Model X and Cybertruck). Tap Honk, Lights, Frunk or Camp as the button changes.
 - Hop in a Cybercab: it has no steering wheel, so pick a place and it drives you there along the real streets. On the way, play Pop the Stars, Memory Match or Copy the Tune, put on music, or change the lights.
@@ -73,7 +74,17 @@ Things to try:
 - Visit Marsala Springs Drive, rebuilt to look like the real street, with a backyard pool you can swim in.
 - Open the map to jump to a place or a friend, or tap anywhere on the map to drop a pin and go there.
 
-On an iPad, tap Share → "Add to Home Screen" in Safari to play full screen.
+### Install it and play offline
+
+You can put the game on your home screen like an app. Open it once with the internet on, wait about a minute so the game can save its copy, and after that **Play alone** works with no internet, and your scrapbook is still there.
+
+- **iPad or iPhone:** open the game in Safari, tap Share, then "Add to Home Screen".
+- **Android tablet or phone:** open the game in Chrome, tap the ⋮ menu, then "Add to Home screen" or "Install app".
+- **Computer:** in Chrome or Edge, click the install button at the end of the address bar.
+
+**Play online with everyone** still needs the internet. When there is a new version of the game, it is fetched quietly and used once the game has been closed and opened again. It never restarts in the middle of playing.
+
+The game gets new things often. When a bubble at the top says **A new version is ready!**, tap **Refresh** to get them; your scrapbook and backpack stay, and the game never reloads by itself.
 
 ## For parents: what to know
 
@@ -87,7 +98,7 @@ On an iPad, tap Share → "Add to Home Screen" in Safari to play full screen.
 
 The game is built to know as little as possible about who is playing.
 
-**What stays on the device.** The chosen look, the name, the scrapbook and the graphics and sound settings are saved in the browser on that device only. Clearing the browser's site data erases them.
+**What stays on the device.** The chosen look, the name, the scrapbook and the graphics, sound and distance settings are saved in the browser on that device only. Clearing the browser's site data erases them.
 
 **What is sent when playing online.** Only what other players need to see: the typed name, the look, where the explorer is and what they are doing, and which preset phrase or emote they tapped. Nothing is sent when playing alone.
 
@@ -130,6 +141,7 @@ Then open `http://localhost:8080`. The server also prints a Wi-Fi address (`http
 - `client/` is the whole game: plain JavaScript and three.js, no build step. Edit a file, reload the page.
 - `client/data/map.json` is the world, generated from OpenStreetMap by the scripts in `tools/`.
 - `server/server.js` is the small server that connects players in the online world.
+- `client/sw.js` keeps a copy of the published game on each device (about 6 MB) so it opens with no internet.
 
 The streets, parks, water, trails and building footprints are real. The ground is flat and houses share one style.
 

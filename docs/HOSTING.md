@@ -12,7 +12,7 @@ Render redeploys the server by itself on every push to `main`, because the Rende
 ## The game page on GitHub Pages
 
 The `client/` folder is a complete static site (three.js is bundled in `client/vendor`; run `npm run vendor` after upgrading three).
-`.github/workflows/pages.yml` publishes it on every push to `main`. In the repository, set Settings → Pages → Source to "GitHub Actions".
+`.github/workflows/pages.yml` publishes it on every push to `main`. It also stamps each build's name into the file addresses and writes the list of files into `client/sw.js`, which is what lets the published game be installed and played offline. A copy served straight from `client/` (`npm start`, Render) skips that step and always loads from the network. In the repository, set Settings → Pages → Source to "GitHub Actions".
 
 Pages can only serve files, so **Play alone** works there by itself. **Play online** needs the small server from `server/` running somewhere else:
 

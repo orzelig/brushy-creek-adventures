@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import os from 'node:os';
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { nameOk, randomName } from '../client/js/names.js';
@@ -50,7 +51,7 @@ const server = http.createServer(serve);
 const rooms = new Map();
 // Letters, digits and spaces only, 12 at most. A rude name is swapped for a friendly ready-made one.
 const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
-const cast = (room, m, except) => { const s = JSON.stringify(m); for (const p of room.players.values()) if (p.ws !== except && p.ws.readyState === 1) p.ws.send(s); };
+const cast = (room, m, except) => { const s = JSON.stringify(m); for (const p of room.players.values()) if (p.ws && p.ws !== except && p.ws.readyState === 1) p.ws.send(s); };
 
 // Two players may not have the same name at the same time (ignoring capitals and extra spaces).
 const nameKey = n => n.toLowerCase().replace(/\s+/g, ' ').trim();
@@ -63,23 +64,43 @@ function freeName(room, base) {                              // "Maya" → "Maya
 function enter(ws, room, msg) {
   const typed = typedName(msg.name);
   let name = typed && nameOk(typed) ? typed : randomName();
+  // Someone who reloaded the page comes back without their key: the place their old connection kept is let go.
+  for (const p of [...room.players.values()]) if (!p.ws && nameKey(p.name) === nameKey(name)) { clearTimeout(p.gone); gone(room, p.id); }
   if (freeName(room, name) !== name) {
     // A name the player really typed is theirs to change. One we picked for them, or a reconnect, just gets a number.
     if (name === typed && !msg.re) return send(ws, { t: 'err', m: `Someone online is already called ${name}. Please pick a different name.` });
     name = freeName(room, name);
   }
-  const id = room.nextId++;
-  const me = { id, ws, name, look: cleanLook(msg.look), s: null };
+  const id = room.nextId++, key = randomBytes(16).toString('hex');
+  const me = { id, ws, name, key, look: cleanLook(msg.look), s: null };
   const others = [...room.players.values()].map(p => ({ id: p.id, name: p.name, look: p.look, s: p.s }));
   room.players.set(id, me); room.emptySince = 0; ws.room = room; ws.pid = id;
-  send(ws, { t: 'joined', code: room.code, id, name: me.name, players: others, ents: room.ents });
+  send(ws, { t: 'joined', code: room.code, id, name: me.name, key, players: others, ents: room.ents });
   cast(room, { t: 'in', id, name: me.name, look: me.look }, ws);
 }
+// A player whose connection dropped for a moment comes back with the secret key they were given when they joined.
+// They keep their number, name and anything they hold, and nobody sees them leave and come back.
+const keyOk = k => typeof k === 'string' && /^[0-9a-f]{32}$/.test(k), GRACE = 20000;
+function resume(ws, room, key) {
+  for (const p of room.players.values()) if (p.key === key) {
+    const old = p.ws; if (old) { old.room = null; try { old.terminate(); } catch {} }
+    clearTimeout(p.gone); p.gone = 0; p.ws = ws; ws.room = room; ws.pid = p.id; room.emptySince = 0;
+    const others = [...room.players.values()].filter(q => q !== p).map(q => ({ id: q.id, name: q.name, look: q.look, s: q.s }));
+    send(ws, { t: 'joined', code: room.code, id: p.id, name: p.name, key, players: others, ents: room.ents });
+    return true;
+  }
+  return false;
+}
+// A closed connection keeps its place for a few seconds in case it comes straight back; then the player has really left.
 function leave(ws) {
   const room = ws.room; if (!room) return; ws.room = null;
-  room.players.delete(ws.pid);
-  for (const [id, e] of Object.entries(room.ents)) if (e.holder === ws.pid) { e.holder = 0; cast(room, { t: 'ent', id, holder: 0, x: e.x, z: e.z, h: e.h }); }
-  cast(room, { t: 'out', id: ws.pid });
+  const p = room.players.get(ws.pid); if (!p || p.ws !== ws) return;
+  p.ws = null; p.gone = setTimeout(() => { if (room.players.get(p.id) === p && !p.ws) gone(room, p.id); }, GRACE);
+}
+function gone(room, pid) {
+  room.players.delete(pid);
+  for (const [id, e] of Object.entries(room.ents)) if (e.holder === pid) { e.holder = 0; cast(room, { t: 'ent', id, holder: 0, x: e.x, z: e.z, h: e.h }); }
+  cast(room, { t: 'out', id: pid });
   if (!room.players.size) room.emptySince = Date.now();
 }
 function handle(ws, msg) {
@@ -88,6 +109,7 @@ function handle(ws, msg) {
     if (msg.t === 'join' || msg.t === 'create') {            // everyone who plays online shares the one world
       let r = rooms.get(WORLD);
       if (!r) { r = { code: WORLD, players: new Map(), ents: Object.create(null), nextId: 1, emptySince: 0 }; rooms.set(WORLD, r); }
+      if (keyOk(msg.key) && resume(ws, r, msg.key)) return;
       if (r.players.size >= MAX_PLAYERS) return send(ws, { t: 'err', m: 'The online world is full right now. Try again in a little while, or play alone.' });
       enter(ws, r, msg);
     }

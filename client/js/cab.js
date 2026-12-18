@@ -1,5 +1,6 @@
 // The screen inside the self-driving Cybercab: pick a place, play a mini game, music and lights.
 // Parents: to add a mini game, write a function like stars() below and add it to GAMES.
+import { howFar } from './units.js';
 import { G, cabGo, cabStop, cabInfo, cabThing, cabLeave, cabRide, cabTeleport, TELEPORT_MIN } from './game.js';
 
 const TUNES = [['do', 'mi', 'sol', 'mi', 'do', 'mi', 'sol', 'la'], ['sol', 'sol', 'la', 'sol', 'mi', 'do', 're', 'mi'], ['la', 'sol', 'mi', 're', 'do', 're', 'mi', 'sol']];
@@ -8,7 +9,6 @@ export function initCab({ W, places, getPin }) {
   const el = document.getElementById('cab'), joy = document.getElementById('joy'); let timers = [], view = 'home', tune = 0, glow = 0, tick = 0, hopT = [], arrived = '';
   const hop = document.getElementById('hop'), hopCv = hop.querySelector('canvas'), hopTx = hop.querySelector('p'), endHop = () => { hopT.forEach(clearTimeout); hopT = []; cancelAnimationFrame(hopRaf); hop.classList.remove('on'); };
   let hopRaf = 0;
-  const km = m => m >= 950 ? (m / 1000).toFixed(1) + ' km' : Math.max(0, Math.round(m / 10) * 10) + ' m';
   const later = (f, ms) => { const t = setTimeout(f, ms); timers.push(t); return t; }, clear = () => { timers.forEach(clearTimeout); timers = []; };
   const mk = (tag, cls, text, on) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (on) e.onclick = on; return e; };
   const frame = (title, back) => { clear(); el.textContent = ''; const box = mk('div', 'vw'); el.append(box); box.append(mk('h2', '', title)); const st = mk('div', 'st'); box.append(st); const body = mk('div'); box.append(body); if (back) box.append(mk('button', 'back', '‹ Back', () => show('home'))); return { st, body }; };
@@ -16,7 +16,7 @@ export function initCab({ W, places, getPin }) {
     for (const n of places) { const l = W.labels.find(v => v.n === n); if (!l) continue; const d = W.doors.get(n); list.push([n, d ? d[0] : l.x, d ? d[1] : l.z, n]); } return list; };
   const go = d => { arrived = ''; const { st, body } = frame('Cybercab'); st.textContent = `Finding the way to ${d[3]}…`; body.append(mk('div', 'bar spin')); G.sfx('blip');
     later(() => { if (cabGo(d[1], d[2], d[3])) { ['do', 'mi', 'sol'].forEach((n, i) => later(() => G.sfx(n), i * 140)); G.toast(`Buckle up! Driving to ${d[3]}.`); } show('home'); }, 350); };
-  const status = (st, bar) => { const a = cabInfo(); st.textContent = a ? `Driving to ${a.name} · ${km(a.left)} to go` : arrived ? `You have arrived at ${arrived}.` : 'No steering wheel. Just tell me where to go!'; if (bar) { bar.hidden = !a; if (a) bar.firstChild.style.width = Math.round((1 - a.left / a.L) * 100) + '%'; } return !!a; };
+  const status = (st, bar) => { const a = cabInfo(); st.textContent = a ? `Driving to ${a.name} · ${howFar(a.left)} to go` : arrived ? `You have arrived at ${arrived}.` : 'No steering wheel. Just tell me where to go!'; if (bar) { bar.hidden = !a; if (a) bar.firstChild.style.width = Math.round((1 - a.left / a.L) * 100) + '%'; } return !!a; };
 
   const VIEWS = {
     home() { if (cabRide()) return show('rider'); const { st, body } = frame('Cybercab'); const bar = mk('div', 'bar'); bar.append(mk('i')); body.append(bar); const g = mk('div', 'g'); body.append(g); let was = status(st, bar);

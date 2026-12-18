@@ -24,6 +24,8 @@ import { initSums } from './sums.js';
 import { initFossils } from './fossils.js';
 import { hyp, clamp, angDiff } from './util.js';
 import { initAtlas } from './atlas.js';
+import { defaultUnits, getUnits, setUnits } from './units.js';
+import { initUpdate, takeResume } from './update.js';
 
 const $ = id => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -142,6 +144,7 @@ async function start(wantOnline) {
   store('bca_name', name);
   let joined = false;
   if (wantOnline) {
+    if (navigator.onLine === false) { $('err').textContent = NEEDS_NET; return; }
     $('btnSolo').disabled = $('btnOnline').disabled = true;
     const slow = setTimeout(() => { $('err').textContent = 'Waking up the online world. This can take a minute…'; }, 2500);
     const r = await net.connect({ t: 'join', name, look }); clearTimeout(slow); $('err').textContent = '';
@@ -155,8 +158,19 @@ async function start(wantOnline) {
   G.toast(touch ? 'Move with the arrows. Hold ↑ to run. Drag elsewhere to look.' : 'Move with WASD or arrows. Hold W or ↑ to run. Drag to look. E = action, Space = jump.');
 }
 let retries = 0;
-function retry() { if (retries++ > 6) return; setTimeout(async () => { const r = await net.connect({ t: 'join', name: G.me.name, look, re: 1 }); if (r.t === 'joined') { retries = 0; G.toast('Back online!'); } else if (r.m === 'offline') retry(); }, 3000); }
+const NEEDS_NET = 'Playing with everyone needs the internet. You can still play alone!';
+let gaveUp = false;
+// When the internet comes back: clear that note, and rejoin the online world if we had stopped trying.
+addEventListener('online', () => {
+  if ($('err').textContent === NEEDS_NET) $('err').textContent = '';
+  if (playing && online && !net.open && gaveUp) { gaveUp = false; retries = 0; retry(); }
+});
+// Try again soon, then less often (1, 2, 4, 8, then every 10 seconds) for several minutes. The key lets the server give you back your place.
+function retry() { gaveUp = false; if (retries > 40) { retries = 0; gaveUp = true; return onNet({ t: 'gone' }); } const wait = Math.min(10000, 1000 * 2 ** Math.min(retries++, 4));
+  setTimeout(async () => { if (!playing || !online || G.online) return; const r = await net.connect({ t: 'join', name: G.me.name, look, re: 1, key: G.netKey });
+    if (r.t === 'joined') { retries = 0; G.toast('Back online!'); } else if (r.m === 'offline') retry(); else { retries = 0; gaveUp = true; onNet({ t: 'gone', m: r.m }); } }, wait); }
 $('btnSolo').onclick = () => start(false); $('btnOnline').onclick = () => start(true);
+initUpdate(() => playing ? (online ? 'online' : 'solo') : null);   // the "new version" bubble (update.js)
 
 // ---------- panels ----------
 function openPanel(id) { resetControls(); for (const p of ['codePanel', 'mapPanel', 'settings']) $(p).hidden = p !== id; $('emoteMenu').hidden = $('packMenu').hidden = true; if (id === 'mapPanel') { trails?.listOnMap($('trailsGoing'), () => { $('mapPanel').hidden = true; }); drawBigMap(true); } if (id === 'codePanel') G.onPlayers(); }
@@ -252,6 +266,17 @@ for (const button of $('skyMode').children) button.onclick = () => {
   store('bca_sunset', sunsetOn);
 };
 selectSky(sunsetOn);
+// Miles or kilometres: the player's choice, or a guess from the browser's country until they choose.
+function selectUnits(units) {
+  setUnits(units);
+  for (const button of $('units').children) {
+    const selected = button.dataset.units === getUnits();
+    button.classList.toggle('on', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
+}
+for (const button of $('units').children) button.onclick = () => { selectUnits(button.dataset.units); store('bca_units', getUnits()); };
+selectUnits(store('bca_units') || defaultUnits(navigator.language));
 $('unstuck').onclick = () => { teleport(W.spawn.x, W.spawn.z); $('settings').hidden = true; };
 $('leave').onclick = () => location.reload();
 // tap the big map to drop a pin, then "Go to my pin" takes you there
@@ -530,5 +555,6 @@ function loop() {
     window.BCA = { G, W, teleport, renderer, scene, camera, updateGame, updateWorld, trails };
     $('loadmsg').hidden = true; $('turn').hidden = false;
     renderer.setAnimationLoop(loop);
+    const again = takeResume(); if (again) start(again === 'online');   // straight back in after tapping Refresh
   } catch (err) { console.error(err); $('loadmsg').textContent = "The map didn't load. Check the connection and reload the page."; }
 })();

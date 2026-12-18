@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { THINGS } from './things.js';
 import { hyp, clamp } from './util.js';
+import { howLong } from './units.js';
 
 export const FX = { goal: 20, save: 21, shot: 22, hit: 23, miss: 24, tether: 25, bat: 26, caught: 27, race: 28, finish: 29 };
 let G, W, scene, thing, note, EAST = 1e9;
@@ -252,7 +253,7 @@ function baseball(dt) {
     if (was < 1 && f.t >= 1) {
       const got = f.catcher && !me.veh && hyp(me.x - f.to[0], me.z - f.to[2]) < 3;
       if (got) { f.m.visible = false; G.sfx('win'); me.emote = { anim: 7, until: G.t + 1.5 }; if (G.journal['✅ ' + THINGS.ball.list[2][0]]) G.toast(f.by === 'drill' ? 'Got it! Right in the glove. 🧤' : `You caught ${f.by}'s hit! 🧤`); else thing('ball', 2); if (f.by !== 'drill') send(FX.caught, 0); }
-      else if (f.by === 'me') { if (f.dist >= 60) { if (G.journal['✅ ' + THINGS.ball.list[0][0]]) G.toast(`HOME RUN! ⚾ It flew ${f.dist} metres.`); else thing('ball', 0); G.sfx('win'); } else G.toast(`Crack! ⚾ It flew ${f.dist} metres. Swing right as it arrives for a home run.`); }
+      else if (f.by === 'me') { if (f.dist >= 60) { if (G.journal['✅ ' + THINGS.ball.list[0][0]]) G.toast(`HOME RUN! ⚾ It flew ${howLong(f.dist)}.`); else thing('ball', 0); G.sfx('win'); } else G.toast(`Crack! ⚾ It flew ${howLong(f.dist)}. Swing right as it arrives for a home run.`); }
       else if (f.by === 'drill') { G.toast('It dropped just out of reach. Try again!'); G.sfx('plop'); }
     }
     if (f.t > 1.5) { gone(f.m); gone(f.mark); flies.splice(i, 1); }
@@ -274,7 +275,7 @@ function running() {
   }
   if (leap) { const up = me.y > .25 && !me.veh;
     if (!leap.air && up) { leap.air = 1; leap.x = me.x; leap.z = me.z; }
-    else if (leap.air && !up) { const d = Math.round(hyp(me.x - leap.x, me.z - leap.z) * 10) / 10; leap = null; if (!G.journal['✅ ' + THINGS.track.list[1][0]]) thing('track', 1); else G.toast(`You jumped ${d} metres! 🦘`); G.sfx('win'); }
+    else if (leap.air && !up) { const d = Math.round(hyp(me.x - leap.x, me.z - leap.z) * 10) / 10; leap = null; if (!G.journal['✅ ' + THINGS.track.list[1][0]]) thing('track', 1); else G.toast(`You jumped ${howLong(d)}! 🦘`); G.sfx('win'); }
     else if (G.t > leap.until) leap = null; }
 }
 // a thing on a zone's list that is a real game. Returns true when it has started one.

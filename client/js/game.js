@@ -21,6 +21,7 @@ import { paintChalk, walkOnChalk } from './chalk.js';
 import { drive, isDriver, rideLabel } from './driving.js';
 import { loadProgress } from './progress.js';
 import { TRAILS } from './trails.js';
+import { howFar, howLong, howBig } from './units.js';
 import { SKIP, SKIPS, SKIP_TIME, TRICKS, TRICK_TIME } from './stringtoys.js';
 import { poseOptic, SCAN, SNAP, INSPECT } from './optics.js';
 import { showFieldCard, developPrint } from './fieldcard.js';
@@ -254,7 +255,7 @@ function updateShot(dt) {
   const landed = updatePlane(G.me, scene, dt, reducePlaneMotion?.matches, cell);
   if (landed) {
     const trick = landed.jump && !reducePlaneMotion?.matches ? 'Barrel roll! ' : '';
-    ticked(TOOLS[6], `${trick}Your plane flew ${landed.distance} metres!`);
+    ticked(TOOLS[6], `${trick}Your plane flew ${howLong(landed.distance)}!`);
     G.sfx('blip');
   }
   if (!shot) return; const q = shot, was = q.t; q.t += dt / q.dur; const t = Math.min(1, q.t);
@@ -490,7 +491,7 @@ function reel() {
   const me = G.me, f = me.fish;
   if (f?.state !== 'bite') return; // Two quick taps can reach the same action.
   const i = Math.floor(Math.random() * Math.random() * FISH.length);
-  const size = i < 7 ? ` (${8 + Math.floor(Math.random() * 40)} cm)` : '';
+  const size = i < 7 ? ` (${howBig((8 + Math.floor(Math.random() * 40)) / 100)})` : '';
   G.toast(`You caught a ${FISH[i]}${size}!` + (i < 7 ? ' You let it swim away.' : ''));
   note(FISH[i]);
   G.sfx('win');
@@ -651,7 +652,7 @@ function updateSummon(dt) {
   const s = G.summon; if (!s) return; const e = s.e, left = s.L - s.d; s.v += clamp(Math.min(15, Math.sqrt(6 * Math.max(0, left - 1)) + 1.2) - s.v, -11 * dt, 4 * dt); s.d = Math.min(s.L, s.d + s.v * dt); s.i = along(s, s.d, _o);
   const off = left < 20 ? 2.5 : 1.5, tx = _o.x - _o.dz * off, tz = _o.z + _o.dx * off, k = s.on ? Math.min(1, dt * 5) : 1; s.on = true; e.x += (tx - e.x) * k; e.z += (tz - e.z) * k; e.h += angDiff(Math.atan2(_o.dx, _o.dz), e.h) * (k === 1 ? 1 : Math.min(1, dt * 4));
   if (e.model) { e.model.visible = true; e.model.position.set(e.x, .2, e.z); e.model.rotation.set(0, e.h, 0); }
-  if (left < .2) { G.summon = null; e.holder = 0; settle(e); G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); G.sfx('win'); bubble(G.me, '🚕'); G.toast(s.far > 30 ? `Your Cybercab is waiting on the street, about ${Math.round(s.far / 10) * 10} m away.` : 'Your Cybercab is here! Walk up to it and hop in.'); }
+  if (left < .2) { G.summon = null; e.holder = 0; settle(e); G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); G.sfx('win'); bubble(G.me, '🚕'); G.toast(s.far > 30 ? `Your Cybercab is waiting on the street, about ${howFar(s.far)} away.` : 'Your Cybercab is here! Walk up to it and hop in.'); }
 }
 
 // ---------- swimming and diving ----------

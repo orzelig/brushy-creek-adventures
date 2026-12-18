@@ -7,6 +7,7 @@ import { cell } from './world.js';
 import { Acc, C, appendExtrude, box, cyl } from './geo.js';
 import { SCAN } from './optics.js';
 import { TRAILS, bearing, distance, quest } from './trails.js';
+import { howFar } from './units.js';
 
 const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
 // Reusable meshes. No physics and no network entity: you can walk through them.
@@ -251,7 +252,7 @@ export function initTrails(scene, resetControls, equip) {
     const r = q.walk(me);
     if (r) return solved(q, r);
     const steps = s.from ? '👣 ' + Math.round(distance(me, s.from)) + ' steps' : `Clue ${q.count + 1} of ${q.trail.steps.length}`;
-    const label = q.needle ? steps + ' · ' + Math.round(d) + ' m' : steps;
+    const label = q.needle ? steps + ' · ' + howFar(d) : steps;
     if (meter.textContent !== label) meter.textContent = label;
     if (needle.hasAttribute('hidden') === q.needle) needle.toggleAttribute('hidden', !q.needle);
     // The arrow matches the camera-relative thumb stick, even after a turn.

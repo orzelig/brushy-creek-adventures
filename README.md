@@ -47,6 +47,7 @@ Things to try:
 - Play Bird Detective: tap **Backpack → Bird quiz**, compare three pictures and pick the bird that matches the clue. Ask for a hint, try again, and learn a fact about each of the six birds.
 - Find a treasure hunt: treasure chests with a golden gem above them are hidden out in the world. Walk up to one and tap **Open the chest** to start its hunt. The lake hunt starts near the splash pad and has eight clues: a riddle, a look through the binoculars, a kayak trip to a raft, counting the splash pad jets, walking 30 steps north and digging, a ride down a slide and a music lock to play back. A wrong answer just gives a gentle hint; after the last hint an arrow points the way. Tap the clue at the top of the screen to read it again. Your clues are saved, the map lists a hunt you have started, and the scrapbook shows how many hunts you have finished. The prize is the lake lantern.
 - Watch the sunset: tap the gear, then **Sky → Sunset**, for a peach and violet sky, a warm glow across the lake and fireflies over the grass. Each player picks their own sky, and Day is always one tap away.
+- Pick miles or kilometres: tap the gear, then **Distance → Miles** or **Kilometres**. The Cybercab, the map, treasure trails and sports results all follow it.
 - Fill your scrapbook with fish, bugs and birds (all let go again), things you dug up, and every real place you have found. There are about a hundred to find.
 - Drive the parked electric cars (Model 3, Model Y, Model S, Model X and Cybertruck). Tap Honk, Lights, Frunk or Camp as the button changes.
 - Hop in a Cybercab: it has no steering wheel, so pick a place and it drives you there along the real streets. On the way, play Pop the Stars, Memory Match or Copy the Tune, put on music, or change the lights.
@@ -87,7 +88,7 @@ You can put the game on your home screen like an app. Open it once with the inte
 
 The game is built to know as little as possible about who is playing.
 
-**What stays on the device.** The chosen look, the name, the scrapbook and the graphics and sound settings are saved in the browser on that device only. Clearing the browser's site data erases them.
+**What stays on the device.** The chosen look, the name, the scrapbook and the graphics, sound and distance settings are saved in the browser on that device only. Clearing the browser's site data erases them.
 
 **What is sent when playing online.** Only what other players need to see: the typed name, the look, where the explorer is and what they are doing, and which preset phrase or emote they tapped. Nothing is sent when playing alone.
 

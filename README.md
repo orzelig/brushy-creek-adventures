@@ -34,6 +34,9 @@ Things to try:
 - Swim in the lake and the creek: you float on top with your head and backpack showing. Find the diving gear (a red bag at the end of the fishing dock in Brushy Creek Lake Park) and the Jump button becomes Dive: under the water there are fish, water weeds, rocks, the odd treasure chest and six things to do.
 - Open the backpack for a kite, fishing rod, shovel, duck food, bubbles, a bug net or binoculars.
 - Tap **Backpack → Treasures** for six illustrated keepsakes. Tap a mystery shape to see a clue and grab the right tool. Try the binoculars first, then tap **Look for birds**. Your first valid bird search, bug hunt and dig always find something. Past discoveries in your scrapbook count too.
+- Play Bird Detective: tap **Backpack → Bird quiz**, compare three pictures and pick the bird that matches the clue. Ask for a hint, try again, and learn a fact about each of the six birds.
+- Follow the treasure trail: tap the map, then **Treasure trail**, for three picture clues around the lake. A compass shows how far the next chest is; walk up to it for the dock key, the splash crystal and the golden acorn.
+- Watch the sunset: tap the gear, then **Sky → Sunset**, for a peach and violet sky, a warm glow across the lake and fireflies over the grass. Each player picks their own sky, and Day is always one tap away.
 - Fill your scrapbook with fish, bugs and birds (all let go again), things you dug up, and every real place you have found. There are about a hundred to find.
 - Drive the parked electric cars (Model 3, Model Y, Model S, Model X and Cybertruck). Tap Jump to honk or do a light show.
 - Hop in a Cybercab: it has no steering wheel, so pick a place and it drives you there along the real streets. On the way, play Pop the Stars, Memory Match or Copy the Tune, put on music, or change the lights.

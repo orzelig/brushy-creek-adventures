@@ -94,6 +94,12 @@ A maintainer reads the change and plays it. You may get questions or requests; p
 | `client/js/school.js` | Great Oaks Elementary: the building, grounds and props, measured from one corner. Copy it to do another school. |
 | `client/js/dive.js` | What you see under the water when you dive: the bottom, weeds, rocks and fish. |
 | `client/js/indoor.js` | The rooms inside buildings (grocery store, fire station, school, community center, restaurant) and how you walk in and out |
+| `client/js/treasures.js` | The six keepsakes in the backpack's Treasures pocket and the clue for each. |
+| `client/js/birds.js`, `client/js/birdart.js` | The Bird Detective quiz: the questions, hints and facts, and the bird drawings. |
+| `client/js/trail.js`, `client/js/laketrail.js` | The treasure trail around the lake: the chest and compass, and the stops, clues and prizes. |
+| `client/js/evening.js` | The optional sunset: the light, the glow on the lake and the fireflies. |
+| `client/js/progress.js` | Loading and saving the scrapbook and diving gear in the browser. |
+| `client/js/destinations.js` | The places the map and the Cybercab can go, and the short names shared between online players. |
 | Change how streets, houses, trees or park equipment look | `client/js/world.js` |
 | Change how stores, schools and other real places look, or what you can do at their doors | `client/js/places.js` (looks), `client/js/game.js` (what the button does) |
 | Change the lobby, buttons, menus or map screen | `client/index.html`, `client/style.css`, `client/js/main.js` |
@@ -108,7 +114,7 @@ Two things to keep in mind when changing the world:
 ## Ideas that need someone
 
 - More to do at the real places: the Community Center pool, the Sports Park fields, the disc golf course.
-- Seasons and weather: bluebonnets in spring, fireflies on summer evenings.
+- Seasons and weather: bluebonnets in spring, a rain shower, autumn leaves.
 - More animals: deer, armadillos, turtles on the logs.
 - Sounds and music (that you made or that are free to reuse).
 - A neighborhood near you that looks wrong or empty.

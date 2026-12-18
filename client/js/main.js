@@ -139,6 +139,7 @@ async function start(wantOnline) {
   store('bca_name', name);
   let joined = false;
   if (wantOnline) {
+    if (navigator.onLine === false) { $('err').textContent = NEEDS_NET; return; }
     $('btnSolo').disabled = $('btnOnline').disabled = true;
     const slow = setTimeout(() => { $('err').textContent = 'Waking up the online world. This can take a minute…'; }, 2500);
     const r = await net.connect({ t: 'join', name, look }); clearTimeout(slow); $('err').textContent = '';
@@ -152,6 +153,12 @@ async function start(wantOnline) {
   G.toast(touch ? 'Move with the arrows. Hold ↑ to run. Drag elsewhere to look.' : 'Move with WASD or arrows. Hold W or ↑ to run. Drag to look. E = action, Space = jump.');
 }
 let retries = 0;
+const NEEDS_NET = 'Playing with everyone needs the internet. You can still play alone!';
+// When the internet comes back: clear that note, and rejoin the online world if we had stopped trying.
+addEventListener('online', () => {
+  if ($('err').textContent === NEEDS_NET) $('err').textContent = '';
+  if (playing && online && !net.open && retries > 6) { retries = 0; retry(); }
+});
 function retry() { if (retries++ > 6) return; setTimeout(async () => { const r = await net.connect({ t: 'join', name: G.me.name, look, re: 1 }); if (r.t === 'joined') { retries = 0; G.toast('Back online!'); } else if (r.m === 'offline') retry(); }, 3000); }
 $('btnSolo').onclick = () => start(false); $('btnOnline').onclick = () => start(true);
 

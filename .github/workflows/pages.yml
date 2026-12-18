@@ -28,6 +28,10 @@ jobs:
           sed -i -E "s#(from '\./[a-z]+\.js)'#\1?v=$V'#g; s#data/map\.json#data/map.json?v=$V#" client/js/*.js
           sed -i -E "s#href=\"style\.css\"#href=\"style.css?v=$V\"#; s#src=\"config\.js\"#src=\"config.js?v=$V\"#; s#src=\"js/main\.js\"#src=\"js/main.js?v=$V\"#" client/index.html
           grep -c "?v=$V" client/index.html client/js/*.js
+      # The game keeps a copy of itself on each device for playing offline (client/sw.js).
+      # This lists every file with a fingerprint, so a device only takes a new version whole.
+      - name: List the files to keep for playing offline
+        run: node tools/offline-files.js client "${GITHUB_SHA::8}"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: client

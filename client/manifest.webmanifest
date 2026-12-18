@@ -1,1 +1,17 @@
-{ "name": "Brushy Creek Adventures", "short_name": "Brushy Creek", "start_url": ".", "display": "fullscreen", "orientation": "landscape", "background_color": "#bfe4ff", "theme_color": "#4fb043", "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
+{
+  "name": "Brushy Creek Adventures",
+  "short_name": "Brushy Creek",
+  "description": "A gentle open-world game for kids on the real map of Brushy Creek, Texas.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#bfe4ff",
+  "theme_color": "#4fb043",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

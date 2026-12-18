@@ -64,7 +64,15 @@ Things to try:
 - Visit Marsala Springs Drive, rebuilt to look like the real street, with a backyard pool you can swim in.
 - Open the map to jump to a place or a friend, or tap anywhere on the map to drop a pin and go there.
 
-On an iPad, tap Share → "Add to Home Screen" in Safari to play full screen.
+### Install it and play offline
+
+You can put the game on your home screen like an app. Open it once with the internet on, wait about a minute so the game can save its copy, and after that **Play alone** works with no internet, and your scrapbook is still there.
+
+- **iPad or iPhone:** open the game in Safari, tap Share, then "Add to Home Screen".
+- **Android tablet or phone:** open the game in Chrome, tap the ⋮ menu, then "Add to Home screen" or "Install app".
+- **Computer:** in Chrome or Edge, click the install button at the end of the address bar.
+
+**Play online with everyone** still needs the internet. When there is a new version of the game, it is fetched quietly and used once the game has been closed and opened again. It never restarts in the middle of playing.
 
 ## For parents: what to know
 
@@ -121,6 +129,7 @@ Then open `http://localhost:8080`. The server also prints a Wi-Fi address (`http
 - `client/` is the whole game: plain JavaScript and three.js, no build step. Edit a file, reload the page.
 - `client/data/map.json` is the world, generated from OpenStreetMap by the scripts in `tools/`.
 - `server/server.js` is the small server that connects players in the online world.
+- `client/sw.js` keeps a copy of the published game on each device (about 6 MB) so it opens with no internet.
 
 The streets, parks, water, trails and building footprints are real. The ground is flat and houses share one style.
 

@@ -32,6 +32,10 @@ jobs:
       # This lists every file with a fingerprint, so a device only takes a new version whole.
       - name: List the files to keep for playing offline
         run: node tools/offline-files.js client "${GITHUB_SHA::8}"
+      # A page that has been open for a while asks for this file to learn that a newer build is live
+      # (client/js/update.js). Keep the name and shape: {"v":"<the same 8 letters as ?v= above>"}.
+      - name: Publish this build's id
+        run: printf '{"v":"%s"}\n' "${GITHUB_SHA::8}" > client/version.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: client

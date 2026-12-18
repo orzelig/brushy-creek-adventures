@@ -25,6 +25,7 @@ import { initFossils } from './fossils.js';
 import { hyp, clamp, angDiff } from './util.js';
 import { initAtlas } from './atlas.js';
 import { defaultUnits, getUnits, setUnits } from './units.js';
+import { initUpdate, takeResume } from './update.js';
 
 const $ = id => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -158,13 +159,18 @@ async function start(wantOnline) {
 }
 let retries = 0;
 const NEEDS_NET = 'Playing with everyone needs the internet. You can still play alone!';
+let gaveUp = false;
 // When the internet comes back: clear that note, and rejoin the online world if we had stopped trying.
 addEventListener('online', () => {
   if ($('err').textContent === NEEDS_NET) $('err').textContent = '';
-  if (playing && online && !net.open && retries > 6) { retries = 0; retry(); }
+  if (playing && online && !net.open && gaveUp) { gaveUp = false; retries = 0; retry(); }
 });
-function retry() { if (retries++ > 6) return; setTimeout(async () => { const r = await net.connect({ t: 'join', name: G.me.name, look, re: 1 }); if (r.t === 'joined') { retries = 0; G.toast('Back online!'); } else if (r.m === 'offline') retry(); }, 3000); }
+// Try again soon, then less often (1, 2, 4, 8, then every 10 seconds) for several minutes. The key lets the server give you back your place.
+function retry() { gaveUp = false; if (retries > 40) { retries = 0; gaveUp = true; return onNet({ t: 'gone' }); } const wait = Math.min(10000, 1000 * 2 ** Math.min(retries++, 4));
+  setTimeout(async () => { if (!playing || !online || G.online) return; const r = await net.connect({ t: 'join', name: G.me.name, look, re: 1, key: G.netKey });
+    if (r.t === 'joined') { retries = 0; G.toast('Back online!'); } else if (r.m === 'offline') retry(); else { retries = 0; gaveUp = true; onNet({ t: 'gone', m: r.m }); } }, wait); }
 $('btnSolo').onclick = () => start(false); $('btnOnline').onclick = () => start(true);
+initUpdate(() => playing ? (online ? 'online' : 'solo') : null);   // the "new version" bubble (update.js)
 
 // ---------- panels ----------
 function openPanel(id) { resetControls(); for (const p of ['codePanel', 'mapPanel', 'settings']) $(p).hidden = p !== id; $('emoteMenu').hidden = $('packMenu').hidden = true; if (id === 'mapPanel') { trails?.listOnMap($('trailsGoing'), () => { $('mapPanel').hidden = true; }); drawBigMap(true); } if (id === 'codePanel') G.onPlayers(); }
@@ -549,5 +555,6 @@ function loop() {
     window.BCA = { G, W, teleport, renderer, scene, camera, updateGame, updateWorld, trails };
     $('loadmsg').hidden = true; $('turn').hidden = false;
     renderer.setAnimationLoop(loop);
+    const again = takeResume(); if (again) start(again === 'online');   // straight back in after tapping Refresh
   } catch (err) { console.error(err); $('loadmsg').textContent = "The map didn't load. Check the connection and reload the page."; }
 })();

@@ -578,7 +578,7 @@ export function teleport(x, z) {
 // ---------- network ----------
 export function onNet(m) {
   switch (m.t) {
-    case 'joined': G.me.id = m.id; G.me.name = m.name; G.online = true; for (const o of G.others.values()) dropOther(o); G.others.clear(); for (const p of m.players) addOther(p); for (const [id, e] of Object.entries(m.ents || {})) applyEnt(id, e); { const v = G.me.veh || G.summon && G.summon.e; if (v) { v.holder = m.id; G.net && G.net.send({ t: 'take', id: v.id }); } } G.onPlayers(); break;
+    case 'joined': G.me.id = m.id; G.me.name = m.name; G.netKey = m.key; G.online = true; for (const o of G.others.values()) dropOther(o); G.others.clear(); for (const p of m.players) addOther(p); for (const [id, e] of Object.entries(m.ents || {})) applyEnt(id, e); { const v = G.me.veh || G.summon && G.summon.e; if (v) { v.holder = m.id; G.net && G.net.send({ t: 'take', id: v.id }); } } G.onPlayers(); break;
     case 'in': addOther(m); G.toast(`${m.name} is here!`); G.sfx('win'); G.onPlayers(); break;
     case 'out': { for (const e of G.ents.values()) if (e.holder === m.id) e.holder = 0; const o = G.others.get(m.id); if (o) { G.toast(`${o.name} left.`); dropOther(o); G.others.delete(m.id); G.onPlayers(); } break; }
     case 'u': for (const id in m.p) { const o = G.others.get(+id); if (o) { const s = m.p[id]; if (!o.has) { o.x = s[0]; o.z = s[1]; o.y = s[2]; o.h = s[3]; o.has = true; o.model.visible = true; } o.tx = s[0]; o.tz = s[1]; o.ty = s[2]; o.th = s[3]; o.anim = s[4]; o.v = s[5]; o.item = s[6]; o.speed = s[7] || 0; o.ride = s[8] || 0; o.seat = typeof s[9] === 'number' ? s[9] : 0; o.dest = destinationName(s[9]); } } break;
@@ -597,7 +597,9 @@ export function onNet(m) {
     case 'ball': { const e = G.ents.get(m.id); if (e) { e.x = m.x; e.z = m.z; e.vx = m.vx; e.vz = m.vz; e.bvy = m.vx || m.vz ? 3 : 0; e.mine = 0; e.back = 0; } break; }
     case 'deny': if (G.summon && G.summon.e.id === m.id) { G.summon.e.holder = -2; G.summon = null; G.toast('A friend took that Cybercab. Call another one.'); }
       if (G.me.veh && G.me.veh.id === m.id) { const e = G.me.veh; G.me.veh = null; detachVeh(G.me); e.holder = -2; G.toast('A friend got there first!'); } break;
-    case 'closed': G.online = false; for (const o of G.others.values()) dropOther(o); G.others.clear(); G.onPlayers(); G.toast('Lost the connection. You can keep exploring on your own.'); break;
+    // A dropped connection is usually back within seconds (the server restarts after an update), so friends stay on screen while it reconnects.
+    case 'closed': G.online = false; G.onPlayers(); G.toast('Reconnecting to the online world…'); break;
+    case 'gone': G.online = false; for (const o of G.others.values()) dropOther(o); G.others.clear(); G.onPlayers(); G.toast(m.m || 'Lost the connection. You can keep exploring on your own.'); break;
   }
 }
 function applyEnt(id, s) { const e = G.ents.get(id); if (!e) return; if (typeof s.x === 'number') { e.x = s.x; e.z = s.z; if (typeof s.h === 'number') e.h = s.h; } if (typeof s.vx === 'number') { e.vx = s.vx; e.vz = s.vz; } if (s.holder !== undefined && G.me.veh !== e) e.holder = s.holder; e.idle = 0; }
@@ -626,14 +628,24 @@ function alight(why) { const me = G.me, r = me.ride; if (!r) return; me.ride = n
   if (why) G.toast(why); G.sfx('pop'); }
 const _seat = {};
 function rideAlong(dt) {
-  const me = G.me, r = me.ride, o = r.o = G.others.get(r.o.id) || r.o;
-  if (!G.online || !G.others.has(o.id) || o.v !== r.id) return alight(`${o.name} got out, so you hop out too.`);
+  const me = G.me, r = me.ride, now = G.online ? G.others.get(r.o.id) : null;
+  if (now && now.v !== r.id && now.has) return alight(`${now.name} got out, so you hop out too.`);
+  if (now && now.v === r.id) { r.o = now; r.lost = r.off = 0; }
+  else {      // the driver's connection (or mine) dropped for a moment: stay in your seat while it comes back
+    let back = null; if (G.online) for (const q of G.others.values()) if (q.v === r.id && q.has) back = q;      // they came back with a new number
+    if (back) { r.o = back; r.lost = r.off = 0; }
+    else if (!G.online) { r.lost = 0; if (!r.off) r.off = G.t; if (G.t - r.off > 60) return alight('The connection is lost, so you hop out.'); }
+    else { r.off = 0; if (!r.lost) r.lost = G.t; if (G.t - r.lost > 8) return alight(`${r.o.name} got out, so you hop out too.`); }      // back online: give the driver a few seconds to come back too
+  }
+  const o = r.o;
   for (const q of ridersOf(r.id)) if (q.seat === r.seat && q.id < me.id) { r.seat = freeSeat(r.id, r.type); if (r.seat < 0) return alight('That one is full.'); }      // two friends picked the same seat
-  const px = me.x, pz = me.z; seatAt(o, r.type, r.seat, _seat); me.x = _seat.x; me.z = _seat.z; me.h = o.h; me.y = o.y; me.vy = 0; me.speed = o.speed; me.anim = 3; me.dive = false; me.depth = 0;
+  const px = me.x, pz = me.z; seatMe(); me.vy = 0; me.anim = 3; me.dive = false; me.depth = 0;
   if (hyp(me.x - px, me.z - pz) > 120) { G.forceWorld = true; W.tuftAt = [1e9, 1e9]; G.cam.yaw = me.h + Math.PI; }      // the cab skipped ahead on a far trip
   G.input.jump = false; G.jumpLabel = 'Jump'; const ic = r.type === 'cab'; if (ic !== !!G.inCab) { G.inCab = ic; G.onCab && G.onCab(ic); }
-  me.model.position.set(me.x, me.y + VEH[r.type].seat, me.z); me.model.rotation.y = me.h; poseKid(me.model, 3, G.t, 0); poseMotorSeat(me.model, r.type); ripple.visible = false;
+  poseKid(me.model, 3, G.t, 0); poseMotorSeat(me.model, r.type); ripple.visible = false;
 }
+// Seat the passenger where the car is drawn this frame. It runs again after the driver moves, so the passenger never trails behind the car.
+function seatMe() { const me = G.me, r = me.ride, o = r.o; seatAt(o, r.type, r.seat, _seat); me.x = _seat.x; me.z = _seat.z; me.h = o.h; me.y = o.y; me.speed = o.speed; me.model.position.set(me.x, me.y + VEH[r.type].seat, me.z); me.model.rotation.y = me.h; }
 export function cabRide() { const r = G.me.ride; return r ? { name: r.o.name, dest: r.o.dest || '' } : null; }
 
 // ---------- calling a Cybercab to where you are ----------
@@ -826,7 +838,7 @@ function updateOthers(dt) {
     if (o.bub && G.t > o.bubUntil) { removeDrawing(o.bub); o.bub = null; }
     poseGarden(o, G.t);
   }
-  const me = G.me; if (me.bub && G.t > me.bubUntil) { removeDrawing(me.bub); me.bub = null; }
+  const me = G.me; if (me.ride) seatMe(); if (me.bub && G.t > me.bubUntil) { removeDrawing(me.bub); me.bub = null; }
 }
 const inUse = new Set();                                    // vehicles somebody is sitting in right now
 // Three.js hides a mesh only for literal false. A missing summon used to

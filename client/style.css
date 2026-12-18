@@ -410,3 +410,30 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 }
 #act[data-sport-status="Now!"] { background: #96f19c; box-shadow: 0 4px 0 #0003, 0 0 0 3px #245c3e; animation: none; }
 #act[data-sport-status="Now!"]::after { background: #245c3e; }
+
+/* The "new version" bubble (js/update.js). Top centre on the start screen and on wide screens;
+   on phones it sits under the map and the gear, clear of the place name and the hints. */
+#updateBubble { position: fixed; z-index: 21; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content;
+  max-width: calc(100vw - 28px - env(safe-area-inset-left) - env(safe-area-inset-right)); pointer-events: none; }
+#updateBubble .pill { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 5px 5px 5px 16px; background: #fff7d6; border: 3px solid #fff; color: #163950; line-height: 1.2; animation: rise .25s; }
+#updateBtn { flex: none; min-height: 40px; padding: 0 16px; border-radius: 999px; background: #287937; color: #fff; font-size: 15px; font-weight: 800; }
+#updateBtn:focus-visible { outline: 3px solid #105ba7; outline-offset: 2px; }
+body.hasUpdate #lobby { padding-top: calc(max(10px, env(safe-area-inset-top)) + 58px); }
+@media (min-aspect-ratio: 6/5) and (max-height: 520px) {      /* short landscape: keep the whole card in view */
+  body.hasUpdate #lobby { padding-top: max(6px, env(safe-area-inset-top)); }
+  body.hasUpdate #portrait { padding-top: 60px; }
+  body:has(#lobby:not([hidden])) #updateBubble { left: max(10px, env(safe-area-inset-left)); transform: none; top: max(6px, env(safe-area-inset-top)); }
+}
+body:has(#hud:not([hidden])) #updateBubble { z-index: 12; top: calc(max(14px, env(safe-area-inset-top)) + 54px); }
+@media (max-width: 720px), (max-height: 520px) {
+  body:has(#hud:not([hidden])) #updateBubble { --map: 102px; left: auto; right: max(14px, env(safe-area-inset-right)); transform: none;
+    top: calc(max(14px, env(safe-area-inset-top)) + var(--map) + 68px); max-width: 190px; }
+  body:has(#hud:not([hidden])) #updateBubble .pill { flex-direction: column; align-items: stretch; gap: 5px; padding: 7px; border-radius: 18px; font-size: 13px; text-align: center; }
+  #updateBtn { min-height: 44px; }
+}
+@media (max-height: 380px) {
+  body:has(#hud:not([hidden])) #updateBubble { --map: 84px; top: calc(max(14px, env(safe-area-inset-top)) + var(--map) + 60px); }
+  body:has(#hud:not([hidden])) #updateBubble .pill { padding: 5px; gap: 3px; }
+  #updateBtn { min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) { #updateBubble .pill { animation: none; } }

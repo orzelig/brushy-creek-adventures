@@ -1,5 +1,7 @@
 // Small math and geometry helpers shared by every module.
 export const hyp = Math.hypot;
+// "an Old Boot", "an Acorn", "a Ladybug": the little word before a find's name.
+export const aOrAn = name => (/^[aeiou]/i.test(name) ? 'an ' : 'a ') + name;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));

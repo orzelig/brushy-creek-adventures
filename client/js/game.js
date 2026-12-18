@@ -13,7 +13,7 @@ import { route } from './roads.js';
 import { duckSnacks, fishingRig } from './shore.js';
 import { destinationCode, destinationName } from './destinations.js';
 import { makeKid, poseKid, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck, makeDog, makeKite, makeRod, gardenTool } from './models.js';
-import { hyp, clamp, angDiff, rng, at } from './util.js';
+import { hyp, clamp, angDiff, rng, at, aOrAn } from './util.js';
 import { showFind } from './finds.js';
 import { poseGarden, startBloom, POUR, SWEEP } from './garden.js';
 import { nearEntry, enterRoom, goOut, roomFree, indoorAction, updateIndoor } from './indoor.js';
@@ -282,7 +282,7 @@ function bugs() {
   me.then = () => {
     if (!firstTry('bug') && Math.random() >= .65) return G.toast('It flew away. Try again!');
     const i = Math.floor(Math.random() * Math.random() * BUGS.length);
-    G.toast(`You caught a ${BUGS[i]}! You let it go again.`);
+    G.toast(`You caught ${aOrAn(BUGS[i])}! You let it go again.`);
     showFind(me, BUGS[i], G.t, true);
     note(BUGS[i]);
     G.sfx('win');
@@ -337,7 +337,7 @@ function birds() {
     const i = Math.floor(Math.random() * Math.random() * list.length), sighting = list[i];
     if (!first && Math.random() >= .75) return G.toast('Nothing yet. Keep looking, or try near the water.');
     showFieldCard(me, G.t, sighting);
-    G.toast(`You spotted a ${sighting}!`); note(sighting); G.sfx('win');
+    G.toast(`You spotted ${aOrAn(sighting)}!`); note(sighting); G.sfx('win');
     G.net && G.net.send({ t: 'fx', k: 5, d: wet ? 100 + WATERBIRDS.indexOf(sighting) : i });
   };
 }
@@ -492,7 +492,7 @@ function reel() {
   if (f?.state !== 'bite') return; // Two quick taps can reach the same action.
   const i = Math.floor(Math.random() * Math.random() * FISH.length);
   const size = i < 7 ? ` (${howBig((8 + Math.floor(Math.random() * 40)) / 100)})` : '';
-  G.toast(`You caught a ${FISH[i]}${size}!` + (i < 7 ? ' You let it swim away.' : ''));
+  G.toast(`You caught ${aOrAn(FISH[i])}${size}!` + (i < 7 ? ' You let it swim away.' : ''));
   note(FISH[i]);
   G.sfx('win');
   G.net?.send({ t: 'fx', k: 1, d: i });
@@ -587,12 +587,12 @@ export function onNet(m) {
       if (m.k >= 20 && m.k <= 29) { sportFx(o, m.k, m.d); break; }
       if (m.k === 8 && o.has && (m.d === 0 || m.d === 1)) launchPlane(o, m.d === 1);
       else if (m.k === 40 && TRAILS[m.d]) G.toast(`${o.name} solved a treasure hunt and found the ${TRAILS[m.d].treasure.name}!`);
-      else if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught a ${FISH[m.d]}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up a ${FINDS[m.d]}!`); else if (m.k === 3) blow(o); else if (m.k === 7 && Number.isInteger(m.d) && ALL[m.d]) {
+      else if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught ${aOrAn(FISH[m.d])}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up ${aOrAn(FINDS[m.d])}!`); else if (m.k === 3) blow(o); else if (m.k === 7 && Number.isInteger(m.d) && ALL[m.d]) {
         const [name, icon, anim] = ALL[m.d].t;
         bubble(o, icon);
         if (o.vehModel && o.v) o.vehModel.userData.rideTrick = { name, start: G.t };
         else if (!o.v && anim) o.emote = { anim, until: G.t + 2.2 };
-      } else if (m.k === 4 && BUGS[m.d]) G.toast(`${o.name} caught a ${BUGS[m.d]}!`); else if (m.k === 5) { const b = m.d >= 100 ? WATERBIRDS[m.d - 100] : BIRDS[m.d]; if (b) G.toast(`${o.name} spotted a ${b}!`); } break; }
+      } else if (m.k === 4 && BUGS[m.d]) G.toast(`${o.name} caught ${aOrAn(BUGS[m.d])}!`); else if (m.k === 5) { const b = m.d >= 100 ? WATERBIRDS[m.d - 100] : BIRDS[m.d]; if (b) G.toast(`${o.name} spotted ${aOrAn(b)}!`); } break; }
     case 'ent': applyEnt(m.id, m); break;
     case 'ball': { const e = G.ents.get(m.id); if (e) { e.x = m.x; e.z = m.z; e.vx = m.vx; e.vz = m.vz; e.bvy = m.vx || m.vz ? 3 : 0; e.mine = 0; e.back = 0; } break; }
     case 'deny': if (G.summon && G.summon.e.id === m.id) { G.summon.e.holder = -2; G.summon = null; G.toast('A friend took that Cybercab. Call another one.'); }

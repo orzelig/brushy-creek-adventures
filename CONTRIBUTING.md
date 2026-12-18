@@ -109,9 +109,10 @@ A maintainer reads the change and plays it. You may get questions or requests; p
 | `client/js/sums.js` | The duckling counting puzzles at the classroom whiteboard. |
 | `client/js/treasures.js` | The six keepsakes in the backpack's Treasures pocket and the clue for each. |
 | `client/js/birds.js`, `client/js/birdart.js` | The Bird Detective quiz: the questions, hints and facts, and the bird drawings. |
-| `client/js/trail.js`, `client/js/laketrail.js` | The treasure trail around the lake: the chest and compass, and the stops, clues and prizes. |
+| `client/js/trails.js` | The treasure hunts as data (where each chest is, its clues, hints and treasure) and the rules for solving a clue. Add a hunt by adding an entry to `TRAILS`. |
+| `client/js/trail.js` | The treasure hunts in the world: the chests, flags, raft and gold chest, the clue card with its hints, answers and music lock, and the clue pill at the top. |
 | `client/js/evening.js` | The optional sunset: the light, the glow on the lake and the fireflies. |
-| `client/js/progress.js` | Loading and saving the scrapbook and diving gear in the browser. |
+| `client/js/progress.js` | Loading and saving the scrapbook, diving gear and the treasure hunt being followed in the browser. |
 | `client/js/destinations.js` | The places the map and the Cybercab can go, and the short names shared between online players. |
 | Change how streets, houses, trees or park equipment look | `client/js/world.js` |
 | Change how stores, schools and other real places look, or what you can do at their doors | `client/js/places.js` (looks), `client/js/game.js` (what the button does) |
@@ -123,6 +124,7 @@ Two things to keep in mind when changing the world:
 
 - **Everyone must see the same world.** Anything placed by chance uses the seeded random helper (`rng` in `client/js/util.js`), never `Math.random()`, so it lands in the same spot for every player.
 - **The map is real.** Don't hand-edit `client/data/map.json`; it is generated from OpenStreetMap.
+- **Treasure hunt clues must be true.** A clue may only describe what is really drawn in the game at that spot, every place must be somewhere you can stand (the browser console warns if one is inside a building or in water), and clues never send a child onto a road. Keep the words short: `test/trails.test.js` checks the length of every word and sentence.
 
 ## Ideas that need someone
 

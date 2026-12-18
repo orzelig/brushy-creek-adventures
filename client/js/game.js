@@ -20,6 +20,7 @@ import { nearEntry, enterRoom, goOut, roomFree, indoorAction, updateIndoor } fro
 import { paintChalk, walkOnChalk } from './chalk.js';
 import { drive, isDriver, rideLabel } from './driving.js';
 import { loadProgress } from './progress.js';
+import { TRAILS } from './trails.js';
 import { SKIP, SKIPS, SKIP_TIME, TRICKS, TRICK_TIME } from './stringtoys.js';
 import { poseOptic, SCAN, SNAP, INSPECT } from './optics.js';
 import { showFieldCard, developPrint } from './fieldcard.js';
@@ -363,6 +364,7 @@ export function currentAction() {
   }
   { const sb = sportBusy(); if (sb) return sb; }
   if (!G.gear && !me.veh && hyp(me.x - G.gearAt.x, me.z - G.gearAt.z) < 2.8) return { label: 'Take the diving gear', icon: '🤿', hot: true, fn: takeGear };
+  { const hunt = G.trailAction?.(); if (hunt) return hunt; }                       // a treasure chest or a clue (trail.js)
   if (G.in) { const a = indoorAction(); if (a) return a; } else { const en = nearEntry(); if (en) return { label: 'Go inside', icon: '🚪', hot: true, fn: () => enterRoom(en) }; }
   { const rd = G.online && nearRide(); if (rd) return { label: 'Ride with ' + rd.name, passenger: true, cue: 'ride', icon: rideIcons[G.ents.get(rd.v)?.type], hot: true, fn: () => board(rd) }; }
   const e = nearEnt(); if (e) return { label: e.type === 'car' ? 'Drive ' + TESLA[e.n % 5] : VEH[e.type].label, cue: 'ride', icon: rideIcons[e.type], fn: () => mount(e) };
@@ -581,6 +583,7 @@ export function onNet(m) {
     case 'fx': { const o = G.others.get(m.id); if (!o) break;
       if (m.k >= 20 && m.k <= 29) { sportFx(o, m.k, m.d); break; }
       if (m.k === 8 && o.has && (m.d === 0 || m.d === 1)) launchPlane(o, m.d === 1);
+      else if (m.k === 40 && TRAILS[m.d]) G.toast(`${o.name} solved a treasure hunt and found the ${TRAILS[m.d].treasure.name}!`);
       else if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught a ${FISH[m.d]}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up a ${FINDS[m.d]}!`); else if (m.k === 3) blow(o); else if (m.k === 7 && Number.isInteger(m.d) && ALL[m.d]) {
         const [name, icon, anim] = ALL[m.d].t;
         bubble(o, icon);

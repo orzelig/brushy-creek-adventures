@@ -5,7 +5,8 @@ import { TOTAL, HINTS } from './things.js';
 import { isDriver } from './driving.js';
 import { initCab } from './cab.js';
 import { PLACES } from './destinations.js';
-import { initTrail } from './trail.js';
+import { initTrails } from './trail.js';
+import { trailBook } from './trails.js';
 import { prepRoutes } from './roads.js';
 import { initIndoor, mapAt, standAtDoor } from './indoor.js';
 import { initDive, updateDive } from './dive.js';
@@ -121,6 +122,7 @@ function ambience(dt) { const me = G.me, drive = !!(me.veh && (me.veh.type === '
 G.toast = text => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; const box = $('toasts'); box.append(d); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => d.remove(), 3800); };
 
 // ---------- lobby ----------
+let trails;
 const parts = { skin: SKIN, hair: HAIR, shirt: SHIRT, pants: PANTS, hat: HATS };
 const look = explorerLook(store('bca_look'), parts);
 const portrait = previewCamera(camera);
@@ -156,7 +158,7 @@ function retry() { if (retries++ > 6) return; setTimeout(async () => { const r =
 $('btnSolo').onclick = () => start(false); $('btnOnline').onclick = () => start(true);
 
 // ---------- panels ----------
-function openPanel(id) { resetControls(); for (const p of ['codePanel', 'mapPanel', 'settings']) $(p).hidden = p !== id; $('emoteMenu').hidden = $('packMenu').hidden = true; if (id === 'mapPanel') drawBigMap(true); if (id === 'codePanel') G.onPlayers(); }
+function openPanel(id) { resetControls(); for (const p of ['codePanel', 'mapPanel', 'settings']) $(p).hidden = p !== id; $('emoteMenu').hidden = $('packMenu').hidden = true; if (id === 'mapPanel') { trails?.listOnMap($('trailsGoing'), () => { $('mapPanel').hidden = true; }); drawBigMap(true); } if (id === 'codePanel') G.onPlayers(); }
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => { b.closest('.overlay').hidden = true; };
 $('friendsPill').onclick = () => openPanel('codePanel'); $('map').onclick = () => openPanel('mapPanel'); $('gear').onclick = () => openPanel('settings');
 $('map').tabIndex = 0;
@@ -218,7 +220,11 @@ $('packBtn').onclick = () => {
     shown.add(where);
     chip(`Try: ${label} (${where})`, 'hint');
   }
-  const found = all.filter(k => k.startsWith('📍')), keys = all.filter(k => !k.startsWith('📍') && !k.startsWith('✅'));
+  const hunts = trailBook(G.journal);
+  chip(`Treasure hunts: ${hunts.found} of ${hunts.total}`, 'head');
+  if (hunts.found < hunts.total) chip('Try: Look for a treasure chest out in the world. Walk up to it!', 'hint');
+  for (const text of [...hunts.going, ...hunts.treasures]) chip(text);
+  const found = all.filter(k => k.startsWith('📍')), keys = all.filter(k => !/^(📍|✅|🧭|💎 )/u.test(k));
   chip(`Places found: ${found.length} of ${W.placeNames.size}`, 'head');
   if (!keys.length) chip('Go fishing, digging or exploring to fill your scrapbook.');
   for (const k of keys) chip(`${k} × ${G.journal[k]}`);
@@ -449,7 +455,6 @@ const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefau
 tap($('act'), doAction); tap($('jump'), () => { G.input.jump = true; });
 
 // ---------- main loop ----------
-let updateTrail;
 const clock = new THREE.Clock(); let frame = 0, lastPlace = '', fpsT = 0, fpsN = 0, slow = 0; const seen = new Set(), mctx = $('map').getContext('2d');
 function loop() {
   const dt = Math.min(.1, clock.getDelta()), me = G.me; frame++;
@@ -497,7 +502,7 @@ function loop() {
   }
   if (playing && (!lastPlace || frame % 30 === 0)) { const p = G.in ? G.in.name : whereAmI(me.x, me.z); if (p !== lastPlace) { lastPlace = p; $('place').textContent = p; }
     if (!G.in && (me.x < BOUNDS[0] + 12 || me.x > BOUNDS[2] - 12 || me.z < BOUNDS[1] + 12 || me.z > BOUNDS[3] - 12)) G.toast('This is the edge of the map. Turn around to keep exploring.'); }
-  if (playing && frame % 3 === 0) { updateTrail?.(); drawMinimap(mctx, me, at); }
+  if (playing && frame % 3 === 0) { trails.update(); drawMinimap(mctx, me, at); }
   renderer.render(scene, camera);
   G.shutter?.(renderer.domElement);
   // step graphics down automatically on slower tablets
@@ -514,8 +519,8 @@ function loop() {
     $('loadmsg').textContent = 'Pick your explorer, then play alone or with everyone online.'; $('btnSolo').disabled = $('btnOnline').disabled = false;
     updateEvening = initEvening({ scene, sky, sun, sunDir, ambient, world: W });
     initCab({ W, places: PLACES, getPin: () => pin });
-    updateTrail = initTrail(scene, resetControls);
-    window.BCA = { G, W, teleport, renderer, scene, camera, updateGame, updateWorld };
+    trails = initTrails(scene, resetControls, i => $('items').children[i].click());
+    window.BCA = { G, W, teleport, renderer, scene, camera, updateGame, updateWorld, trails };
     $('loadmsg').hidden = true; $('turn').hidden = false;
     renderer.setAnimationLoop(loop);
   } catch (err) { console.error(err); $('loadmsg').textContent = "The map didn't load. Check the connection and reload the page."; }

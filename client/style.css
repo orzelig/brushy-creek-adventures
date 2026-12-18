@@ -137,18 +137,20 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 .chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; } .chips span { background: #e8f3dc; border-radius: 999px; padding: 5px 11px; font-size: 13px; font-weight: 700; }
 .bigcode { font-size: 64px; font-weight: 800; letter-spacing: 10px; color: #1f5a2a; background: #e8f3dc; border-radius: 20px; padding: 6px 0; }
 .seg { display: flex; gap: 6px; } .seg button { flex: 1; background: #f2eee2; border-radius: 14px; padding: 10px 4px; font-weight: 800; font-size: 14px; } .seg button.on { background: #146dad; color: #fff; }
-/* The treasure trail lives on the map. Swap the place label for a compass while walking. */
-#trailBtn:not([hidden]), #trailGuide:not([hidden]), #trailCard header {
+/* Treasure hunts are found in the world. The pill at the top holds the clue; the map lists hunts already begun. */
+.trailBtn, #trailGuide:not([hidden]), #trailCard header {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
-#trailBtn { background: #154760; color: #fff; padding: 8px 13px; border-radius: 15px; flex: none; }
-#trailBtn span { flex: 1; text-align: left; font-size: 16px; font-weight: 800; }
-#trailScore { display: block; color: #ffdf76; }
+#trailsGoing:empty { display: none; }
+.trailBtn { background: #154760; color: #fff; padding: 8px 13px; border-radius: 15px; width: 100%; min-height: 46px; margin-bottom: 6px; }
+.trailBtn span { flex: 1; text-align: left; font-size: 16px; font-weight: 800; }
+.trailBtn small { display: block; color: #ffdf76; }
 #trailGuide { left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%);
-  padding: 5px 12px 5px 7px; min-height: 44px; border: 2px solid #fff; background: #ffda55; color: #153950; }
+  padding: 5px 14px 5px 12px; min-height: 44px; border: 2px solid #fff; background: #ffda55; color: #153950; }
+#trailNeedle[hidden] { display: none; }
 #hud:has(#trailGuide:not([hidden])) #place { display: none; }
 #trailCard { width: min(400px, 94vw); max-height: 94dvh; border: 0; border-radius: 24px;
-  color: #173e53; background: #fff9e4; padding: 0; box-shadow: 0 6px 0 #123b53; touch-action: pan-y; }
+  color: #173e53; background: #fff9e4; padding: 0; box-shadow: 0 6px 0 #123b53; touch-action: pan-y; overflow-y: auto; }
 #trailCard::backdrop { background: #102d47ab; }
 #trailCard header { background: #154760; color: white; padding: 10px 16px; }
 #trailTitle { font-size: 21px; margin: 0; }
@@ -156,15 +158,32 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 .trailBody { padding: 14px 16px 16px; }
 #trailArt { display: block; width: 100%; border-radius: 16px; }
 .stamp circle { stroke: #154760; fill: #fff9e4; stroke-width: 3; }
-.stamp text { text-anchor: middle; fill: #154760; font-size: 21px; font-weight: 900; }
+.stamp text { text-anchor: middle; fill: #154760; font-size: 17px; font-weight: 900; }
 .stamp.current circle { fill: #ffdb45; stroke-width: 5; }
 .stamp.found circle { fill: #107050; }
 .stamp.found text { fill: white; }
+#trailSay { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: #d8f3c9; color: #14512f; font-weight: 800; }
 #trailStep { margin: 12px 0 4px; font-size: 19px; }
-#trailClue { margin: 0 0 14px; line-height: 1.35; font-weight: 600; }
-#trailStart, #trailPause { width: 100%; border-radius: 14px; min-height: 46px; padding: 8px; font-weight: 800; }
+#trailClue { margin: 0 0 10px; line-height: 1.4; font-weight: 600; font-size: 17px; }
+#trailHints { margin: 0 0 10px; padding: 0; list-style: none; }
+#trailHints li { margin-top: 6px; padding: 7px 11px; border-radius: 12px; background: #ffefb5; font-weight: 600; line-height: 1.3; }
+#trailHints li::before { content: "💡 "; }
+#trailChoices { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+#trailChoices:empty { display: none; }
+#trailChoices p { flex-basis: 100%; margin: 0; font-weight: 800; }
+#trailChoices button { flex: 1; min-width: 56px; min-height: 52px; border-radius: 14px; background: #fff; border: 3px solid #154760; font-size: 20px; font-weight: 800; color: #154760; }
+#trailChoices .pad { font-size: 28px; color: #fff; border-color: #0003; }
+#trailChoices .pad[data-pad="0"] { background: #e2533d; } #trailChoices .pad[data-pad="1"] { background: #2f8fd8; }
+#trailChoices .pad[data-pad="2"] { background: #2f9d62; } #trailChoices .pad[data-pad="3"] { background: #b0660f; }
+#trailChoices .pad:disabled { opacity: .55; }
+#trailChoices .pad.lit { opacity: 1; border-color: #fff; box-shadow: 0 0 0 5px #ffdb45; transform: scale(1.08); }
+#trailChoices .pad ~ button:not(.pad) { flex-basis: 100%; font-size: 16px; min-height: 44px; }
+#trailCard button:focus-visible { outline: 3px solid #1c55aa; outline-offset: 2px; }
+#trailStart, #trailHint, #trailPause { width: 100%; border-radius: 14px; min-height: 46px; padding: 8px; font-weight: 800; }
 #trailStart { background: #ffce3e; }
+#trailHint { background: #fff; border: 2px solid #154760; margin-top: 6px; }
 #trailPause { background: transparent; margin-top: 5px; }
+#trailHint[hidden], #trailPause[hidden] { display: none; }
 @media (max-width: 720px) {
   #trailGuide { left: max(14px, env(safe-area-inset-left)); top: calc(max(14px, env(safe-area-inset-top)) + 48px);
     transform: none; font-size: 14px; }

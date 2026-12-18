@@ -7,10 +7,14 @@ test('a valid scrapbook and diving gear round trip with the existing keys', () =
   const storage = () => ({ getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) });
   const game = loadProgress(storage);
   game.journal.Ladybug = 1;
-  game.saveJournal(); game.saveGear();
+  assert.equal(game.trail, '');
+  game.saveJournal(); game.saveGear(); game.saveTrail('lake');
   const saved = loadProgress(storage);
   assert.equal(saved.canSave, true);
   assert.equal(saved.gear, true);
+  assert.equal(saved.trail, 'lake');
+  data.set('bca_trail', '<b>Not a hunt</b>');
+  assert.equal(loadProgress(storage).trail, '');
   assert.deepEqual({ ...saved.journal }, { Mallard: 2, Ladybug: 1 });
 });
 

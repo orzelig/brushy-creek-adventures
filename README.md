@@ -13,7 +13,7 @@ This is a community game. Kids just play. Parents and neighbors are welcome to h
 
 ## For kids: how to play
 
-Pick how your explorer looks, type a name, then choose **Play alone** or **Play online with everyone**.
+Pick how your explorer looks (you see the whole explorer as you choose, can turn them round, or tap **Mix outfit** for a surprise), type a name, then choose **Play alone** or **Play online with everyone**.
 
 | | Tablet | Keyboard |
 |---|---|---|
@@ -35,6 +35,13 @@ Things to try:
 - Cybercab rides are smooth: the cab finds its way at once, pulls away gently, slows for bends and pulls over at the kerb. Far trips fade to a little map of the route and back again near the end (or choose to drive the whole way).
 - Swim in the lake and the creek: you float on top with your head and backpack showing. Find the diving gear (a red bag at the end of the fishing dock in Brushy Creek Lake Park) and the Jump button becomes Dive: under the water there are fish, water weeds, rocks, the odd treasure chest and six things to do.
 - Open the backpack for a kite, fishing rod, shovel, duck food, bubbles, a bug net or binoculars.
+- Each backpack tool does something you can see: cast the fishing rod, wait for the tug and tap **Reel in!** to see your catch; scatter duck food and the ducks gather to eat; fly the kite in loops; blow a stream of rainbow bubbles; play a little tune on the harmonica; dig up a sticker with the shovel; catch a bug in the net; or water a flower and watch it grow.
+- Look closely: the binoculars show an illustrated print of the bird you spotted, the magnifier shows a picture card of what you found, and the camera frames a photo of the scene that fades after a few seconds (it is never saved or sent, and friends' names are left out of it).
+- Build for Pip the turtle: tap **Backpack → Creek Builder** and stack wood, stone, grass and flower blocks on a little 5 × 5 creek to make a bridge, a staircase and a flower patch, one star each. Undo, turn to the top view or clear the creek and start again; your stars stay.
+- Stitch trail patches: tap **Backpack → Treasures → Make patches**. Each patch takes two of your treasure pins (you keep both), and there are three to make: Glow wings, Sun trail and Pearl cove. Pin your favourite to your backpack pocket.
+- Every ride has its own tricks: ring the bike bell then pop a wheelie, hop or tailwhip a scooter, ollie or kickflip a skateboard, spin a shopping cart or a kayak. The round button names the next trick. Bikes have pedals your feet stay on, scooters get a proper push, and kayaks leave a curving wake behind them.
+- Throw the paper plane and watch both wingtips trace its loop through the sky.
+- Solve a sum at a classroom whiteboard: help the ducklings get together in three counting puzzles.
 - Tap **Backpack → Treasures** for six illustrated keepsakes. Tap a mystery shape to see a clue and grab the right tool. Try the binoculars first, then tap **Look for birds**. Your first valid bird search, bug hunt and dig always find something. Past discoveries in your scrapbook count too.
 - Play Bird Detective: tap **Backpack → Bird quiz**, compare three pictures and pick the bird that matches the clue. Ask for a hint, try again, and learn a fact about each of the six birds.
 - Follow the treasure trail: tap the map, then **Treasure trail**, for three picture clues around the lake. A compass shows how far the next chest is; walk up to it for the dock key, the splash crystal and the golden acorn.
@@ -47,13 +54,13 @@ Things to try:
 - More real games: disc golf (the same timed throw at a basket), baseball (“Hit a home run” sends a pitch; tap “Swing!” as it arrives, and a friend can run to the yellow ring to catch it), a 50 metre dash and a long jump on the running tracks, and tetherball, four square and hopscotch on the Great Oaks blacktop. A friend standing next to you joins the dash, the tetherball and the four square.
 - Nothing stays lost: a bike, car, bus, kayak or ball left far from where it lives goes back there after a few minutes with nobody near it (sooner if it is stuck in water or a wall), and cabs never park on top of another vehicle.
 - Call a Cybercab from the Backpack ("🚕 Call a Cybercab"): a free cab drives to the street nearest you and waits.
-- Drive the school buses parked at the schools and the fire trucks at the fire stations. They are big and slow, and the horn is gentle.
+- Drive the school buses parked at the schools and the fire trucks at the fire stations. They are big and slow, and the horn is gentle. On the fire truck, try on a helmet, spray the hose or climb the ladder; on the bus, sit in the driver's seat or sing the bus song.
 - Ride together online: walk up to a friend's Cybercab, car, bus or fire truck and tap "Ride with …". A Cybercab takes one friend (whoever got in first picks where it goes); cars, buses and fire trucks take four friends plus the driver.
 - Things are solid: cars, bikes, trees, lamp posts, mailboxes and other people stop you instead of letting you pass through. Traffic keeps its distance and steers round parked cars.
 - Neighbours walk the paths and sidewalks, some with a dog, and say hi when you come close.
 - Sound works on phones even with the ring switch off: steps, the hum of the car, bumps and birds, all made by the page with no audio files.
 - Work through the list of 199 different things to do: check a mailbox, skip a stone, do a cartwheel in a park, cannonball into a pool, pop a wheelie (ring the bell, then tap Wheelie), have a picnic at a table… The scrapbook counts each activity once, even if you can do it in several places, and suggests what to try next.
-- New in the backpack: chalk, a camera, a watering can, a magnifier, a harmonica, a jump rope, a paper plane and a yo-yo.
+- Also in the backpack: chalk, a camera, a watering can, a magnifier, a harmonica, a jump rope, a paper plane and a yo-yo. The big action button shows a picture of what it will do next.
 - Visit Marsala Springs Drive, rebuilt to look like the real street, with a backyard pool you can swim in.
 - Open the map to jump to a place or a friend, or tap anywhere on the map to drop a pin and go there.
 

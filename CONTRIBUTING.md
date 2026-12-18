@@ -95,6 +95,18 @@ A maintainer reads the change and plays it. You may get questions or requests; p
 | `client/js/dive.js` | What you see under the water when you dive: the bottom, weeds, rocks and fish. |
 | `client/js/indoor.js` | The rooms inside buildings (grocery store, fire station, school, community center, restaurant) and how you walk in and out |
 | `client/js/sports.js` | The real games (soccer, basketball, disc golf, net rallies, ping-pong, four square, tetherball, hopscotch, baseball, the dash and long jump) and how two players share them |
+| `client/js/outfit.js` | The explorer picker on the first screen: the parts, colours, **Mix outfit** and the turning preview. |
+| `client/js/driving.js` | How cars, buses, fire trucks and golf carts steer, brake and reverse, and the trick names on the round button. |
+| `client/js/smallrides.js`, `client/js/motors.js` | How bikes, scooters, skateboards, carts and kayaks look and do their tricks; the moving parts of the cars, bus and fire truck. |
+| `client/js/sprint.js` | The 2× run when you hold forward. |
+| `client/js/kayakwake.js`, `client/js/glider.js` | The kayak's wake and the paper plane's flight and wingtip trails. |
+| `client/js/shore.js` | The fishing line, the catch and the ducks coming for duck food. |
+| `client/js/kite.js`, `client/js/breath.js`, `client/js/stringtoys.js` | The kite, the bubbles and harmonica, and the jump rope and yo-yo. |
+| `client/js/garden.js`, `client/js/chalk.js` | Digging, the bug net and the watering can; chalk drawings. |
+| `client/js/optics.js`, `client/js/fieldcard.js`, `client/js/finds.js` | The binoculars, magnifier and camera, the picture cards they show, and the small drawing for each find. |
+| `client/js/builder.js`, `client/js/builderart.js` | The Creek Builder puzzle and its block drawings. |
+| `client/js/patches.js` | The trail patches made from treasure pins. |
+| `client/js/sums.js` | The duckling counting puzzles at the classroom whiteboard. |
 | `client/js/treasures.js` | The six keepsakes in the backpack's Treasures pocket and the clue for each. |
 | `client/js/birds.js`, `client/js/birdart.js` | The Bird Detective quiz: the questions, hints and facts, and the bird drawings. |
 | `client/js/trail.js`, `client/js/laketrail.js` | The treasure trail around the lake: the chest and compass, and the stops, clues and prizes. |

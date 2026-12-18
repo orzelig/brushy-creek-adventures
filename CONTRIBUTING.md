@@ -78,7 +78,7 @@ GitHub prints a link to open the pull request, or go to your fork on github.com 
 A maintainer reads the change and plays it. You may get questions or requests; push more commits to the same branch to answer them. When the PR is merged:
 
 - Changes in `client/` are live at the play link within a couple of minutes.
-- Changes in `server/` go live when a maintainer redeploys the online server (see [docs/HOSTING.md](docs/HOSTING.md)).
+- Changes in `server/` go live a few minutes after they are merged: the online server redeploys by itself (see [docs/HOSTING.md](docs/HOSTING.md)).
 
 ## Where things are
 

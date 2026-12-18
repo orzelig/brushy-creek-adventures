@@ -12,6 +12,7 @@ function solve(q, journal, wrong = false) {
   if (s.by === 'water') me.veh = { type: 'kayak' };
   if (s.kind === 'go') return q.walk(me);
   if (s.kind === 'use') return q.use(me);
+  if (s.kind === 'do' && s.did) { if (wrong) assert.equal(q.did('wave'), undefined); return q.did(s.did[0]); }
   if (s.kind === 'do') { journal[s.keys[0]] = (journal[s.keys[0]] || 0) + 1; return q.walk({ x: 0, z: 0 }); }
   if (s.kind === 'ask') { if (wrong) assert.equal(q.answer((s.answer + 1) % s.choices.length), undefined); return q.answer(s.answer); }
   if (s.kind === 'tune') { if (wrong) assert.equal(q.play(q.tune.map(n => (n + 1) % 4)), undefined); return q.play([...q.tune]); }
@@ -33,10 +34,13 @@ test('every hunt is well formed, inside the map and written in short words', () 
         assert.ok(text.length <= 150, where + ' is short enough to read');
         for (const word of text.split(/[^A-Za-z]+/)) assert.ok(word.length <= 10, `${where}: “${word}” is a long word`);
       }
-      if (s.kind !== 'do') assert.ok(inside(s) && s.r >= 3, where);
+      const placed = s.x !== undefined;
+      if (s.kind !== 'do' && !(s.kind === 'ask' && !placed)) assert.ok(placed, where + ' has a place');
+      if (placed) assert.ok(inside(s) && s.r >= 3, where);
+      if (s.peek) assert.ok(inside(s.peek) && s.peek.r >= 2 && placed, where);
       if (s.kind === 'use') assert.ok(Number.isInteger(s.item) && s.item > 0 && s.label, where);
       if (s.kind === 'ask') assert.ok(s.q && s.choices.length >= 3 && s.choices[s.answer] !== undefined, where);
-      if (s.kind === 'do') assert.ok(s.keys.length, where);
+      if (s.kind === 'do') assert.ok(s.keys?.length || s.did?.length, where);
       if (s.kind === 'tune') assert.ok(s.notes >= 3 && s.notes <= 5, where);
       if (s.from) assert.ok(inside(s.from), where);
     }
@@ -44,20 +48,40 @@ test('every hunt is well formed, inside the map and written in short words', () 
   }
 });
 
-test('the lake hunt can be played from the chest to the treasure, wrong guesses and all', () => {
-  const journal = {}, q = play(lake, journal);
-  assert.equal(q.walk({ x: lake.steps[0].x, z: lake.steps[0].z }), undefined, 'nothing happens before the chest is opened');
+test('there are six hunts, each starting far from the others', () => {
+  assert.equal(TRAILS.length, 6);
+  for (const a of TRAILS) for (const b of TRAILS)
+    if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 500, `${a.id} and ${b.id} are far apart`);
+});
+
+for (const trail of TRAILS) test(`the ${trail.id} hunt can be played from the chest to the treasure, wrong guesses and all`, () => {
+  const journal = {}, q = play(trail, journal), first = trail.steps[0];
+  assert.equal(q.walk({ x: first.x ?? 0, z: first.z ?? 0 }), undefined, 'nothing happens before the chest is opened');
   q.start();
-  for (let i = 0; i < lake.steps.length; i++) {
+  for (let i = 0; i < trail.steps.length; i++) {
     assert.equal(q.count, i);
     const r = solve(q, journal, true);
-    assert.equal(r.step, lake.steps[i]);
-    assert.equal(r.won, i === lake.steps.length - 1);
-    assert.equal(journal['🧭 lake'], i + 1);
+    assert.equal(r.step, trail.steps[i]);
+    assert.equal(r.won, i === trail.steps.length - 1);
+    assert.equal(journal['🧭 ' + trail.id], i + 1);
   }
-  assert.equal(journal['💎 lake'], 1);
+  assert.equal(journal['💎 ' + trail.id], 1);
   assert.equal(q.active, false);
   assert.equal(q.done, true);
+});
+
+test('a mini game only counts for the clue that asks for it, after it is read', () => {
+  const sports = TRAILS.find(t => t.id === 'sports'), journal = {}, q = play(sports, journal);
+  assert.equal(q.did('goal'), undefined, 'not before the hunt starts');
+  q.start();
+  solve(q, journal);
+  assert.deepEqual(q.step.did, ['goal']);
+  assert.equal(q.did('hit'), undefined, 'a hit is not a goal');
+  assert.ok(q.did('goal'));
+  const fire = TRAILS.find(t => t.id === 'fire'), fj = {}, f = play(fire, fj);
+  f.start();
+  while (f.step.x !== undefined || f.step.kind !== 'ask') assert.ok(solve(f, fj));
+  assert.ok(f.here({ x: 0, z: 0 }), 'a memory question can be answered anywhere');
 });
 
 test('a clue only counts in the right place, the right way, with the right tool', () => {
@@ -143,7 +167,7 @@ test('something a clue asks you to do must be done after the clue is read', () =
 
 test('the scrapbook counts hunts without saying where the others are', () => {
   assert.deepEqual(trailBook({}), { found: 0, total: TRAILS.length, treasures: [], going: [] });
-  assert.deepEqual(trailBook({ '🧭 lake': 2 }).going, ['Lake treasure hunt: clue 3 of 8']);
+  assert.deepEqual(trailBook({ '🧭 lake': 2 }).going, [`${lake.name}: clue 3 of 8`]);
   const done = trailBook({ '🧭 lake': 8, '💎 lake': 1 });
   assert.equal(done.found, 1);
   assert.deepEqual(done.treasures, ['🏮 Lake lantern']);

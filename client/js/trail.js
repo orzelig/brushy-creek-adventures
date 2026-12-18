@@ -132,13 +132,13 @@ export function initTrails(scene, resetControls, equip) {
     for (const h of q.needle ? [...q.hints, ARROW] : q.hints) { const li = document.createElement('li'); li.textContent = h; hints.append(li); }
     $('trailStart').textContent = 'Keep hunting';
     $('trailHint').hidden = !q.moreHints; $('trailPause').hidden = false; $('trailPause').textContent = 'Stop for now';
-    const here = q.near(me) && q.ready(me) && outside();
+    const here = q.here(me) && (s.x === undefined || outside());
     if (s.kind === 'ask') {
       const ask = document.createElement('p');
       ask.textContent = here ? s.q : 'Go there to answer.';
       box.append(ask);
       if (here) s.choices.forEach((text, i) => box.append(button(text, () => {
-        const r = q.answer(i);
+        const r = q.answer(i, me);
         if (r) return solved(q, r);
         G.sfx('pop'); paintCard('Not quite. Have another look.');
       })));
@@ -197,6 +197,9 @@ export function initTrails(scene, resetControls, equip) {
   };
   $('trailStart').onclick = () => shown.active || shown.done ? card.close() : begin(shown);
 
+  // A real game in sports.js was played (a goal, a hit, a catch, a hopscotch).
+  G.did = name => { const r = active?.did(name); if (r) solved(active, r); };
+
   // ----- the round action button -----
   const useTool = (q, s) => () => {
     if (me.busy > 0) return;
@@ -242,12 +245,15 @@ export function initTrails(scene, resetControls, equip) {
     const q = active, s = q?.step, hide = !s || !outside();
     if (guide.hidden !== hide) guide.hidden = hide;
     if (!s) return;
+    const busy = !!document.querySelector('dialog[open]');                           // e.g. the duckling sum: wait until it closes
+    if (s.kind === 'do' && !busy) { const r = q.walk(me); if (r) return solved(q, r); }   // indoors too
+    if (s.peek && !G.in && distance(me, s.peek) <= s.peek.r) q.seen = s;                // a hidden thing, once seen, stays
     const kind = s.mark || 'flag', d = s.x === undefined ? 0 : distance(me, s);
     for (const [k, m] of Object.entries(marks)) {
-      m.visible = k === kind && !G.in && d < (s.see || 45);
+      m.visible = k === kind && !G.in && d < (s.see || 45) && (!s.peek || q.seen === s);
       if (m.visible) { m.position.set(s.x, k === 'raft' ? .04 * Math.sin(G.t * 1.7) : 0, s.z); if (k === 'chest') { goldGem.position.y = 1.8 + .12 * Math.sin(G.t * 2.4); goldGem.rotation.y = G.t; } }
     }
-    if (hide || card.open) return;
+    if (hide || busy) return;
     const r = q.walk(me);
     if (r) return solved(q, r);
     const steps = s.from ? '👣 ' + Math.round(distance(me, s.from)) + ' steps' : `Clue ${q.count + 1} of ${q.trail.steps.length}`;

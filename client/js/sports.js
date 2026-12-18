@@ -11,6 +11,7 @@ let G, W, scene, thing, note, EAST = 1e9;
 const tally = new Map(), best = new Map(), rallies = new Map(), shots = [];
 let aim = null, ring = null, pulseRing = null, touches = 0, lastTouch = 0, lastBall = null, jumped = 0, hinted = 0;
 
+// G.did(name) tells a treasure hunt (trail.js) that a real game was played: goal, hit, catch, hopscotch.
 export function initSports(o) { ({ G, W, scene, thing, note } = o); EAST = o.east; }
 const send = (k, d) => G.net && G.online && G.net.send({ t: 'fx', k, d });
 const tick = (kind, i) => { if (!G.journal['✅ ' + THINGS[kind].list[i][0]]) thing(kind, i); };
@@ -39,7 +40,7 @@ function soccer(balls) {
       const cs = Math.cos(g.r), sn = Math.sin(g.r), u = dx * cs - dz * sn, v = dx * sn + dz * cs;
       if (Math.abs(u) > 2.9 || v > -.15 || v < -1.7 || b.by > 2.2 || b.vx * sn + b.vz * cs > 0) continue;
       b.vx = b.vz = 0;                                                         // the net catches it
-      if (b.mine) { b.back = G.t + 2.5; const n = count(b.id, 'You'); G.sfx('win'); if (G.journal['✅ ' + THINGS.goal.list[0][0]]) { G.toast(`GOAL! ⚽ ${n}`); me.emote = { anim: 7, until: G.t + 1.5 }; } else thing('goal', 0); send(FX.goal, +b.id.slice(1) || 0); }
+      if (b.mine) { b.back = G.t + 2.5; const n = count(b.id, 'You'); G.sfx('win'); G.did?.('goal'); if (G.journal['✅ ' + THINGS.goal.list[0][0]]) { G.toast(`GOAL! ⚽ ${n}`); me.emote = { anim: 7, until: G.t + 1.5 }; } else thing('goal', 0); send(FX.goal, +b.id.slice(1) || 0); }
       break;
     }
   }
@@ -218,7 +219,7 @@ function hopStart() { const S = school(), me = G.me, [x, z] = S.Q(4, -11.6); me.
 function hopTap() {
   if (hop.t < 1) return; const n = hop.i + hop.dir;
   if (n > 7) { if (G.journal['✅ ' + THINGS.hopscotch.list[0][0]]) G.toast('All eight squares! Now hop back.'); else thing('hopscotch', 0); hop.dir = -1; G.me.h += Math.PI; return; }
-  if (n < 0) { if (G.journal['✅ ' + THINGS.hopscotch.list[1][0]]) { G.toast('There and back again. Well hopped!'); G.sfx('win'); } else thing('hopscotch', 1); hop = null; return; }
+  if (n < 0) { G.did?.('hopscotch'); if (G.journal['✅ ' + THINGS.hopscotch.list[1][0]]) { G.toast('There and back again. Well hopped!'); G.sfx('win'); } else thing('hopscotch', 1); hop = null; return; }
   hopTo(n);
 }
 function hopscotch(dt) {
@@ -251,8 +252,8 @@ function baseball(dt) {
     const f = flies[i], was = f.t; f.t += dt / f.dur; const t = Math.min(1, f.t); f.m.position.set(f.from[0] + (f.to[0] - f.from[0]) * t, f.from[1] + (f.to[1] - f.from[1]) * t + f.arc * 4 * t * (1 - t), f.from[2] + (f.to[2] - f.from[2]) * t);
     if (was < 1 && f.t >= 1) {
       const got = f.catcher && !me.veh && hyp(me.x - f.to[0], me.z - f.to[2]) < 3;
-      if (got) { f.m.visible = false; G.sfx('win'); me.emote = { anim: 7, until: G.t + 1.5 }; if (G.journal['✅ ' + THINGS.ball.list[2][0]]) G.toast(f.by === 'drill' ? 'Got it! Right in the glove. 🧤' : `You caught ${f.by}'s hit! 🧤`); else thing('ball', 2); if (f.by !== 'drill') send(FX.caught, 0); }
-      else if (f.by === 'me') { if (f.dist >= 60) { if (G.journal['✅ ' + THINGS.ball.list[0][0]]) G.toast(`HOME RUN! ⚾ It flew ${f.dist} metres.`); else thing('ball', 0); G.sfx('win'); } else G.toast(`Crack! ⚾ It flew ${f.dist} metres. Swing right as it arrives for a home run.`); }
+      if (got) { f.m.visible = false; G.sfx('win'); G.did?.('catch'); me.emote = { anim: 7, until: G.t + 1.5 }; if (G.journal['✅ ' + THINGS.ball.list[2][0]]) G.toast(f.by === 'drill' ? 'Got it! Right in the glove. 🧤' : `You caught ${f.by}'s hit! 🧤`); else thing('ball', 2); if (f.by !== 'drill') send(FX.caught, 0); }
+      else if (f.by === 'me') { G.did?.('hit'); if (f.dist >= 60) { if (G.journal['✅ ' + THINGS.ball.list[0][0]]) G.toast(`HOME RUN! ⚾ It flew ${f.dist} metres.`); else thing('ball', 0); G.sfx('win'); } else G.toast(`Crack! ⚾ It flew ${f.dist} metres. Swing right as it arrives for a home run.`); }
       else if (f.by === 'drill') { G.toast('It dropped just out of reach. Try again!'); G.sfx('plop'); }
     }
     if (f.t > 1.5) { gone(f.m); gone(f.mark); flies.splice(i, 1); }

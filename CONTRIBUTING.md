@@ -124,7 +124,7 @@ Two things to keep in mind when changing the world:
 
 - **Everyone must see the same world.** Anything placed by chance uses the seeded random helper (`rng` in `client/js/util.js`), never `Math.random()`, so it lands in the same spot for every player.
 - **The map is real.** Don't hand-edit `client/data/map.json`; it is generated from OpenStreetMap.
-- **Treasure hunt clues must be true.** A clue may only describe what is really drawn in the game at that spot, every place must be somewhere you can stand (the browser console warns if one is inside a building or in water), and clues never send a child onto a road. Keep the words short: `test/trails.test.js` checks the length of every word and sentence.
+- **Treasure hunt clues must be true.** A clue may only describe what is really drawn in the game at that spot, every place must be somewhere you can stand (the browser console warns if one is inside a building or in water), and clues never send a child onto a road. Keep the words short: `test/trails.test.js` checks the length of every word and sentence. A clue that needs a mini game uses `did` with an event name the game reports through `G.did(name)` (goal, hit, catch and hopscotch so far, in `sports.js`); every hunt is played from start to finish in the tests.
 
 ## Ideas that need someone
 

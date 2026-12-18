@@ -3,9 +3,11 @@
 import * as THREE from 'three';
 import { Acc, C, fill, ribbon, disc, dashes, box, cyl, blob, walls, appendExtrude } from './geo.js';
 import { hyp, rng, hash2, pip, bbox, centroid, area, chaikin, pathLen, at, clamp } from './util.js';
+import { hoopRim, discTarget } from './sporttargets.js';
 import { STREETS, addHomePool, setupStreets, drawHomeProp } from './streets.js';
 import { addSchool, setupSchool, drawSchoolProp } from './school.js';
 import { KIND, setupPlaces, landmark, drawPlaceProp, boardMesh } from './places.js';
+import { createMeadow } from './meadow.js';
 
 export const CH = 256;                                   // chunk size in metres
 export const BOUNDS = [-1700, -2500, 5700, 2200];        // playable area (x0, z0, x1, z1)
@@ -20,7 +22,6 @@ function rasterLine(p, w, code, force = false) { const r = Math.max(1, w / 2); f
 const ckey = (x, z) => Math.floor(x / CH) + ',' + Math.floor(z / CH);
 const inBounds = (x, z) => x > BOUNDS[0] && x < BOUNDS[2] && z > BOUNDS[1] && z < BOUNDS[3];
 
-const noFlip = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
 // Surface detail is painted by the shader, so walls get boards or bricks, roofs get shingles and roads get grain
 // without any texture files. Acc.m picks the kind: 1 siding, 2 brick, 3 shingles, 5 asphalt, 6 concrete, 7 plaster.
 const HASH = 'float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat n21(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }\n';
@@ -51,12 +52,19 @@ const lawn = s => {
     float near = 1.0 - smoothstep(40.0, 110.0, length(vWP - cameraPosition)), m = floor(vMt + .5);
     diffuseColor.rgb *= 1.0 + gk * (smoothstep(-0.2, 0.2, blot) * 0.12 - 0.06 + smoothstep(0.55, 0.75, fine) * 0.08 + (n21(vWP.xz * 5.0) - .5) * .09 * near);
     if (m == 5.0) diffuseColor.rgb *= 1.0 + (n21(vWP.xz * 14.0) - .5) * .10 * near + (n21(vWP.xz * .7) - .5) * .10;
+    else if (m == 9.0) {
+      // Fine grain and mottled sand brighten and darken the trail in place.
+      float grain = n21(vWP.xz * 13.0);
+      diffuseColor.rgb *= 1.0 + (n21(vWP.xz * .8) - .5) * .12;
+      diffuseColor.rgb *= 1.0 + (grain - .5) * .20 * near;
+    }
     else if (m == 6.0) { vec2 g = fract(vWP.xz / 1.7); diffuseColor.rgb *= (1.0 - max(step(g.x, .03), step(g.y, .03)) * .13 * near) * (1.0 + (n21(vWP.xz * 9.0) - .5) * .07 * near + (h21(floor(vWP.xz / 1.7)) - .5) * .05); }`);
 };
 const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); solidMat.onBeforeCompile = detail;
+let updateMeadow;
 const flatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); flatMat.onBeforeCompile = lawn;
 
-const K = { park: C(0x9bdc68), grass: C(0x8fd35f), golf: C(0xa9e274), green: C(0xb9ec7c), fairway: C(0xa3e06c), wood: C(0x6dbb4c), sand: C(0xf0dfa6), foam: C(0xffffff), curb: C(0xdcd8cc), road: C(0x636a75), service: C(0x7a808a), trail: C(0xecd9a8), concrete: C(0xe4e0d4), lot: C(0x727983), yellow: C(0xffd84a), white: C(0xffffff), chip: C(0xd9a86a), pool: C(0x4fd6e8), plank: C(0xc79a62), plank2: C(0xb58850), post: C(0x8a6238) };
+const K = { park: C(0x93d66b), grass: C(0x88cf62), golf: C(0xa9e274), green: C(0xb9ec7c), fairway: C(0xa3e06c), wood: C(0x6dbb4c), sand: C(0xf0dfa6), foam: C(0xffffff), curb: C(0xdcd8cc), road: C(0x636a75), service: C(0x7a808a), trail: C(0xe0c28b), concrete: C(0xe4e0d4), lot: C(0x727983), yellow: C(0xffd84a), white: C(0xffffff), chip: C(0xd9a86a), pool: C(0x4fd6e8), plank: C(0xc79a62), plank2: C(0xb58850), post: C(0x8a6238) };
 const SW = { river: 11, stream: 4.5, canal: 5, drain: 2 };
 const RW = { primary: 15, primary_link: 7, secondary: 12, secondary_link: 6, tertiary: 9.5, tertiary_link: 6, residential: 7.5, living_street: 6, service: 4.5, cycleway: 3, footway: 2, pedestrian: 4, path: 1.8, track: 3, steps: 2, unclassified: 7.5 };
 export const isPath = k => /footway|path|cycleway|track|steps|pedestrian/.test(k);
@@ -101,8 +109,12 @@ export async function initWorld(scene, progress = () => {}) {
   for (const s of M.streams) ribbon(flat, s.p, SW[s.k] + 4, .10, K.sand);
   for (const w of M.water) ribbon(flat, w.p, 6, .10, K.sand, false);
   await tick();
+  // A narrow warm edge separates unpaved paths from the bright lawn.
+  for (const r of M.roads) if (r.w && isPath(r.k) && r.k !== 'footway' && r.k !== 'pedestrian') {
+    ribbon(flat, r.p, r.w + .38, .184, C(0xbc9868));
+  }
   for (const r of M.roads) { if (!r.w) continue;
-    flat.m = 6; if (isPath(r.k)) { if (r.k !== 'footway' && r.k !== 'pedestrian') flat.m = 0; ribbon(flat, r.p, r.w, .19, flat.m ? K.concrete : K.trail); continue; }
+    flat.m = 6; if (isPath(r.k)) { if (r.k !== 'footway' && r.k !== 'pedestrian') flat.m = 9; ribbon(flat, r.p, r.w, .19, flat.m === 6 ? K.concrete : K.trail); continue; }
     if (r.k !== 'service') ribbon(flat, r.p, r.w + 3.2, .17, K.curb); }
   flat.m = 0;
   for (const r of M.roads) { if (!r.w || isPath(r.k)) continue; const y = { service: .2, residential: .21, tertiary: .22, secondary: .23, primary: .24 }[r.k] || .215;
@@ -368,36 +380,14 @@ function initShared(scene) {
   const fluffy = new THREE.SphereGeometry(1, 12, 8), fp = fluffy.attributes.position;       // a lumpy ball, so a canopy reads as clumps of leaves
   for (let k = 0; k < fp.count; k++) { const x = fp.getX(k), y = fp.getY(k), z = fp.getZ(k), d = 1 + .13 * Math.sin(x * 5.1 + 1.3) * Math.sin(y * 4.7 + .4) * Math.sin(z * 5.3 + 2.1) + .07 * Math.sin(x * 9 + y * 7) * Math.sin(z * 8 - y * 5); fp.setXYZ(k, x * d, y * d, z * d); }
   G = { trunk, blob: new THREE.IcosahedronGeometry(1, 1), blobHi: fluffy, cone, trunkMat: new THREE.MeshLambertMaterial({ color: 0x8a5d3b }), leafMat: lm(), coneMat: lm() };
-  const fa = new Acc(), fw = C(0xffffff); cyl(fa, 0, 0, 0, .016, .014, .17, C(0x4fa83f), 4, false); disc(fa, .07, .05, .02, .08, C(0x5cb84a), 5); disc(fa, -.06, .07, -.03, .07, C(0x5cb84a), 5);
-  for (let k = 0; k < 5; k++) { const a = k * 1.2566; disc(fa, Math.cos(a) * .085, .17 + (k % 2) * .004, Math.sin(a) * .085, .075, fw, 7); } disc(fa, 0, .182, 0, .05, C(0xffc21a), 7);
-  const flowerMat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }); flowerMat.onBeforeCompile = sh => { noFlip(sh); sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', 'vColor = color;\n#ifdef USE_INSTANCING_COLOR\n if (min(color.r, min(color.g, color.b)) > .9) vColor *= instanceColor;\n#endif'); };   // only the petals take the flower's colour
-  const tg = new THREE.BufferGeometry(), tp = [], tn = [];
-  for (let i = 0; i < 3; i++) { const a = i * 2.1, t = (i - 1) * .4, bx = Math.cos(a) * .07, bz = Math.sin(a) * .07, tx = Math.sin(t) * .22 * Math.cos(a + 1.57), tz = Math.sin(t) * .22 * Math.sin(a + 1.57); tp.push(-bx, 0, -bz, bx, 0, bz, tx, .32, tz); tn.push(0, 1, 0, 0, 1, 0, 0, 1, 0); }
-  tg.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); tg.setAttribute('normal', new THREE.Float32BufferAttribute(tn, 3));
-  const tm = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }); tm.onBeforeCompile = noFlip;
-  W.tufts = new THREE.InstancedMesh(tg, tm, 7000); W.tufts.count = 0; W.tufts.frustumCulled = false; W.tufts.receiveShadow = true; scene.add(W.tufts);
-  W.flowers = new THREE.InstancedMesh(fa.geometry(), flowerMat, 3600); W.flowers.count = 0; W.flowers.frustumCulled = false; scene.add(W.flowers);
-  W.tuftAt = [1e9, 1e9];
+  updateMeadow = createMeadow(scene, cell, W.M, SW);
 }
 const _col = new THREE.Color();
 function put(m, x, y, z, ry, sx, sy, sz, color) { _d.position.set(x, y, z); _d.rotation.set(0, ry, 0); _d.scale.set(sx, sy, sz); _d.updateMatrix(); m.setMatrixAt(m.count, _d.matrix); if (color !== undefined) m.setColorAt(m.count, _col.set(color)); m.count++; }
-const TG = [0x6fbd4a, 0x79c653, 0x62b043, 0x8fd35f], FC = [0x3d4fd8, 0x4b5ce6, 0x5a6cf0, 0xff5a3c, 0xffd83a, 0xffffff, 0xff8ac0];
-function updateTufts(px, pz) {
-  if (hyp(px - W.tuftAt[0], pz - W.tuftAt[1]) < 22) return; W.tuftAt = [px, pz];
-  const t = W.tufts, f = W.flowers, max = W.quality.tufts, R = max > 3000 ? 95 : 70, S = 3; t.count = 0; f.count = 0;
-  if (max) for (let gz = Math.floor((pz - R) / S); gz <= (pz + R) / S; gz++) for (let gx = Math.floor((px - R) / S); gx <= (px + R) / S; gx++) {
-    const h = hash2(gx, gz); if (h > .62) continue; const x = gx * S + hash2(gx + 91, gz) * S, z = gz * S + hash2(gx, gz + 57) * S; if (hyp(x - px, z - pz) > R || cell(x, z) !== 0) continue;
-    if (t.count < max) { const s = .7 + h * 1.4; put(t, x, .03, z, h * 40, s, s, s, TG[(h * 97 | 0) % 4]); }
-    const patch = hash2(Math.floor(x / 26) + 7, Math.floor(z / 26) + 3);
-    if (patch < .34 && h < .36 && f.count < 3590) { const c = FC[(patch * 23 | 0) % FC.length]; for (let k = 0; k < 4; k++) { const s = 1.1 + hash2(gx + k, gz - k) * .9; put(f, x + hash2(gx * 3 + k, gz) * 1.8 - .9, .02, z + hash2(gx, gz * 3 + k) * 1.8 - .9, k * 1.7, s, s, s, k === 3 ? FC[(patch * 61 | 0) % FC.length] : c); } }
-  }
-  t.instanceMatrix.needsUpdate = f.instanceMatrix.needsUpdate = true; if (t.instanceColor) t.instanceColor.needsUpdate = true; if (f.instanceColor) f.instanceColor.needsUpdate = true;
-}
-
 // ---------- chunks ----------
 const chunks = new Map(); let signTex = new Map();
 export function updateWorld(px, pz, t, force = false) {
-  W.waterMat.uniforms.uT.value = W.leafT.value = t; updateSplash(t); updateTufts(px, pz);
+  W.waterMat.uniforms.uT.value = W.leafT.value = t; updateSplash(t); updateMeadow(px, pz, t, W.quality.tufts);
   if ((W._lt || 0) < t - 1) { W._lt = t; updateLabels(px, pz); }
   const R = W.quality.radius, cx = Math.floor(px / CH), cz = Math.floor(pz / CH); let todo = null, bd = 1e9;
   for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) { const k = (cx + dx) + ',' + (cz + dz), ring = Math.max(Math.abs(dx), Math.abs(dz)), lod = ring <= 1 ? 1 : 0, c = chunks.get(k); if (!c || c.lod < lod) { const d = dx * dx + dz * dz; if (d < bd) { bd = d; todo = [cx + dx, cz + dz, lod, k]; } } }
@@ -518,7 +508,7 @@ function drawProp(a, o, lod, boards) {
     case 'stop': cyl(a, x, 0, z, .06, .06, 2.4, C(0x9aa0a8), 6); box(a, x, 2.5, z, .84, .84, .06, 0, C(0xffffff)); box(a, x, 2.5, z, .84, .84, .06, .785, C(0xffffff)); box(a, x, 2.5, z, .76, .76, .08, 0, C(0xd8342c)); box(a, x, 2.5, z, .76, .76, .08, .785, C(0xd8342c)); break;
     case 'mail': cyl(a, x, 0, z, .06, .06, 1.05, C(0x7a5a3a), 8); box(a, x, 1.14, z, .28, .18, .5, 0, C(0x4a5a6a)); blob(a, x, 1.23, z, .14, .13, .25, C(0x4a5a6a), 8); box(a, x + .16, 1.3, z, .03, .22, .12, 0, C(0xd8342c)); break;
     case 'flag': cyl(a, x, 0, z, .03, .03, 2.4, C(0xf4f4f4), 5); box(a, x + .3, 2.2, z, .6, .36, .03, 0, C(0xe2392f)); disc(a, x, .16, z, .12, C(0x222222), 8); break;
-    case 'basket': cyl(a, x, 0, z, .05, .05, 1.5, C(0x9aa0a8), 6); cyl(a, x, .7, z, .32, .36, .25, C(0xf2c21a), 10); cyl(a, x, 1.35, z, .3, .3, .1, C(0xf2c21a), 10); break;
+    case 'basket': discTarget(a, x, z); break;
     case 'car': parkedCar(a, x, z, r, o.c); break;
     case 'hydrant': { const c = C(o.c ? 0xf2c21a : 0xd8342c); cyl(a, x, 0, z, .2, .2, .07, c, 10); cyl(a, x, 0, z, .14, .13, .62, c, 10); blob(a, x, .64, z, .16, .14, .16, c, 8); cyl(a, x, .78, z, .05, .04, .08, C(0xb9bec6), 6); for (const s of [-1, 1]) blob(a, x + s * .17, .42, z, .08, .07, .07, C(0xb9bec6), 6); break; }
     case 'trash': { const c = C(o.c ? 0x3f7fbf : 0x4a6a4a); for (const s of [-.38, .38]) { const [px, pz] = L(s, 0); box(a, px, .62, pz, .62, 1.05, .7, r, s > 0 ? c : C(0x4a5560)); box(a, px, 1.19, pz, .68, .1, .78, r, C(s > 0 ? 0x2f5f9f : 0x353c45).lerp(c, .2)); const [wx, wz] = L(s, -.36); cyl(a, wx - .0, 0, wz, .1, .1, .2, C(0x25252b), 8); } break; }
@@ -527,7 +517,15 @@ function drawProp(a, o, lod, boards) {
     case 'slide': { const yel = C(0xffd23f), red = C(0xff5a4f), blue = C(0x3f8fe0); box(a, x, 1.8, z, 1.7, .15, 1.7, r, yel); for (const s of [-.7, .7]) for (const t of [-.7, .7]) { const [px, pz] = L(s, t); cyl(a, px, 0, pz, .09, .09, 2.6, red, 6); } for (let i = 0; i < 7; i++) { const [sx, sz] = L(0, 1.1 + i * .45); box(a, sx, 1.7 - i * .24, sz, .95, .1, .5, r, blue); const [lx, lz] = L(0, -1 - i * .22); if (i < 6) box(a, lx, 1.55 - i * .28, lz, .8, .08, .24, r, red); } box(a, x, 2.75, z, 1.9, .12, 1.9, r, C(0x4fb043)); break; }
     case 'spring': { cyl(a, x, 0, z, .12, .12, .45, C(0x555555), 6); blob(a, x, .75, z, .55, .32, .3, C(0xff8a3c), 7); const [hx, hz] = L(.45, 0); blob(a, hx, 1.0, hz, .22, .22, .2, C(0xff8a3c), 6); break; }
     case 'goal': { const w = C(0xffffff); for (const s of [-3, 3]) { const [px, pz] = L(s, 0); cyl(a, px, 0, pz, .07, .07, 2.3, w, 6); const [bx, bz] = L(s, -1.4); box(a, (px + bx) / 2, 1.15, (pz + bz) / 2, .05, .05, 2.7, r + .9 * 0, C(0xe8e8e8)); } box(a, x, 2.3, z, 6.1, .12, .12, r, w); { const [nx, nz] = L(0, -1.4); box(a, nx, 1.1, nz, 6, 2.2, .04, r, C(0xeef4f8)); } break; }
-    case 'hoop': { cyl(a, x, 0, z, .1, .1, 3.2, C(0x555b63), 6); const [bx, bz] = L(0, .5); box(a, bx, 3.2, bz, 1.5, 1, .08, r, C(0xffffff)); box(a, bx, 3.05, bz, .5, .4, .1, r, C(0xff5a3c)); const [hx, hz] = L(0, .95); cyl(a, hx, 2.78, hz, .26, .3, .06, C(0xff6a2c), 10, false); break; }
+    case 'hoop': {
+      cyl(a, x, 0, z, .1, .1, 3.2, C(0x555b63), 6);
+      const [bx, bz] = L(0, .5), [hx, hz] = L(0, .95), [sx, sz] = L(0, .56);
+      box(a, bx, 3.2, bz, 1.5, 1, .08, r, C(0xffffff));
+      for (const dy of [-.2, .2]) box(a, sx, 3.05 + dy, sz, .54, .04, .02, r, C(0xf4663b));
+      for (const dx of [-.25, .25]) { const [nx, nz] = L(dx, .56); box(a, nx, 3.05, nz, .04, .4, .02, r, C(0xf4663b)); }
+      hoopRim(a, hx, 2.8, hz);
+      break;
+    }
     case 'net': { const hw = (o.w || 10) / 2, hgt = o.hi ? 2.3 : 1; for (const s of [-hw, hw]) { const [px, pz] = L(s, 0); cyl(a, px, 0, pz, .06, .06, hgt + .1, C(0x444a52), 6); } box(a, x, o.hi ? 1.9 : .55, z, hw * 2, o.hi ? .9 : .9, .04, r, C(0xf2f2f2)); break; }
     case 'ramp': { const g = C(0xaab0b8); for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) { const [px, pz] = L(s * (4 + i * .6), 0); box(a, px, .2 + i * .18, pz, .7, .4 + i * .36, 5, r, g); } } box(a, x, .25, z, 2.4, .3, .5, r, C(0xff8a3c)); break; }
     case 'shelter': { const p = o.p, n = p.length / 2 - 1, post = C(0x8a6238); for (let i = 0; i < n; i++) cyl(a, p[i * 2], 0, p[i * 2 + 1], .14, .14, 3, post, 6); const sh = new THREE.Shape(); sh.moveTo(p[0], -p[1]); for (let i = 1; i < n; i++) sh.lineTo(p[i * 2], -p[i * 2 + 1]); const g = new THREE.ExtrudeGeometry(sh, { depth: .05, bevelEnabled: true, bevelThickness: 1.1, bevelSize: 2.2, bevelOffset: -1.6, bevelSegments: 1 }); g.translate(0, 0, 3.4); appendExtrude(a, g, C(0x9a4f3c)); break; }

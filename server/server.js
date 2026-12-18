@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { nameOk, randomName } from '../client/js/names.js';
 import { destinationName } from '../client/js/destinations.js';
+import { requestPath, typedName, cleanLook, num, entityId, validState } from './inputs.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLIENT = path.join(ROOT, 'client');
@@ -22,7 +23,8 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 // ---------- static files ----------
 const cache = new Map();
 function serve(req, res) {
-  let url = decodeURIComponent((req.url || '/').split('?')[0]);
+  let url = requestPath(req.url);
+  if (url === null) { res.writeHead(400); return res.end('Bad request'); }
   if (url === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
   if (url === '/') url = '/index.html';
   let file = null;
@@ -47,9 +49,6 @@ const server = http.createServer(serve);
 // ---------- rooms ----------
 const rooms = new Map();
 // Letters, digits and spaces only, 12 at most. A rude name is swapped for a friendly ready-made one.
-const cleanName = n => { const c = String(n || '').replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 12); return c && nameOk(c) ? c : randomName(); };
-const cleanLook = l => { const o = {}; for (const k of ['skin', 'hair', 'shirt', 'pants', 'hat']) o[k] = Math.max(0, Math.min(15, (l && l[k]) | 0)); return o; };
-const num = v => typeof v === 'number' && Number.isFinite(v);
 const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
 const cast = (room, m, except) => { const s = JSON.stringify(m); for (const p of room.players.values()) if (p.ws !== except && p.ws.readyState === 1) p.ws.send(s); };
 
@@ -62,8 +61,8 @@ function freeName(room, base) {                              // "Maya" → "Maya
   return base;
 }
 function enter(ws, room, msg) {
-  const typed = String(msg.name || '').replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 12);
-  let name = cleanName(msg.name);
+  const typed = typedName(msg.name);
+  let name = typed && nameOk(typed) ? typed : randomName();
   if (freeName(room, name) !== name) {
     // A name the player really typed is theirs to change. One we picked for them, or a reconnect, just gets a number.
     if (name === typed && !msg.re) return send(ws, { t: 'err', m: `Someone online is already called ${name}. Please pick a different name.` });
@@ -88,7 +87,7 @@ function handle(ws, msg) {
   if (!room) {
     if (msg.t === 'join' || msg.t === 'create') {            // everyone who plays online shares the one world
       let r = rooms.get(WORLD);
-      if (!r) { r = { code: WORLD, players: new Map(), ents: {}, nextId: 1, emptySince: 0 }; rooms.set(WORLD, r); }
+      if (!r) { r = { code: WORLD, players: new Map(), ents: Object.create(null), nextId: 1, emptySince: 0 }; rooms.set(WORLD, r); }
       if (r.players.size >= MAX_PLAYERS) return send(ws, { t: 'err', m: 'The online world is full right now. Try again in a little while, or play alone.' });
       enter(ws, r, msg);
     }
@@ -97,7 +96,7 @@ function handle(ws, msg) {
   const me = room.players.get(ws.pid); if (!me) return;
   switch (msg.t) {
     case 's':
-      if (Array.isArray(msg.s) && msg.s.length <= 10 && msg.s.every(v => num(v) || typeof v === 'string' && v.length <= 16)) {
+      if (validState(msg.s)) {
         // Slot 9 holds a passenger's seat number or a driver's preset destination.
         if (typeof msg.s[9] === 'string' && !destinationName(msg.s[9])) msg.s[9] = 0;
         me.s = msg.s;
@@ -106,17 +105,20 @@ function handle(ws, msg) {
     case 'e': if (num(msg.k)) cast(room, { t: 'e', id: me.id, k: msg.k | 0 }, ws); break;
     case 'fx': if (num(msg.k) && num(msg.d)) cast(room, { t: 'fx', id: me.id, k: msg.k | 0, d: msg.d | 0 }, ws); break;
     case 'take': {
-      const id = String(msg.id || '').slice(0, 16), e = room.ents[id];
+      if (!entityId(msg.id)) return;
+      const id = msg.id, e = room.ents[id];
       if (e && e.holder && room.players.has(e.holder) && e.holder !== me.id) return send(ws, { t: 'deny', id });
       room.ents[id] = { ...(e || {}), holder: me.id }; cast(room, { t: 'ent', id, holder: me.id }, ws); break;
     }
     case 'drop': {
-      const id = String(msg.id || '').slice(0, 16), e = room.ents[id];
+      if (!entityId(msg.id)) return;
+      const id = msg.id, e = room.ents[id];
       if (!e || e.holder !== me.id || !num(msg.x) || !num(msg.z) || !num(msg.h)) return;
       room.ents[id] = { x: msg.x, z: msg.z, h: msg.h, holder: 0 }; cast(room, { t: 'ent', id, ...room.ents[id] }, ws); break;
     }
     case 'ball': {
-      const id = String(msg.id || '').slice(0, 16);
+      if (!entityId(msg.id)) return;
+      const id = msg.id;
       if (![msg.x, msg.z, msg.vx, msg.vz].every(num)) return;
       room.ents[id] = { x: msg.x, z: msg.z, vx: msg.vx, vz: msg.vz, holder: 0 }; cast(room, { t: 'ball', id, x: msg.x, z: msg.z, vx: msg.vx, vz: msg.vz }, ws); break;
     }
@@ -132,7 +134,7 @@ wss.on('connection', ws => {
   ws.on('message', data => {
     if (++ws.count > 80) return;                       // per-second flood guard (reset below)
     let msg; try { msg = JSON.parse(data); } catch { return; }
-    if (msg && typeof msg === 'object') handle(ws, msg);
+    if (msg && typeof msg === 'object' && !Array.isArray(msg)) handle(ws, msg);
   });
   ws.on('close', () => leave(ws));
   ws.on('error', () => {});

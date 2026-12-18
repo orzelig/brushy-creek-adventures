@@ -10,6 +10,8 @@
 // x runs left to right across the room (0 is the middle), z runs from the back wall (0) to the door.
 import * as THREE from 'three';
 import { W, textSprite, BOUNDS } from './world.js';
+import { Acc } from './geo.js';
+import { hoopRim } from './sporttargets.js';
 import { makeVehicle } from './models.js';
 import { G, thing } from './game.js';
 
@@ -46,7 +48,12 @@ function shelf(K, x, z, len, seed) {                     // a supermarket shelf 
   K.block(x, z, 1.1, 1.9, len, 0xdad6cc);
   for (let lv = 0; lv < 3; lv++) for (let i = 0; i < Math.floor(len / .8); i++) for (const s of [-1, 1]) K.box(x + s * .52, .3 + lv * .55, z - len / 2 + .4 + i * .8, .14, .4, .62, PROD[(i * 3 + lv * 5 + seed + (s > 0 ? 2 : 0)) % 8]);
 }
-const hoop = (K, x, z, face) => { K.box(x, 2.3, z, face ? .1 : 1.5, 1, face ? 1.5 : .1, WHITE); K.box(x + (face || 0) * .45, 2.5, z + (face ? 0 : .45), .5, .06, .5, 0xff6a2a); };
+const hoop = (K, x, z, face) => {
+  K.box(x, 2.3, z, face ? .1 : 1.5, 1, face ? 1.5 : .1, WHITE);
+  const acc = new Acc();
+  hoopRim(acc, x + face * .47, 2.62, z + (face ? 0 : .47));
+  K.g.add(acc.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })));
+};
 const tune = notes => notes.forEach((n, i) => setTimeout(() => G.sfx(n), i * 190));
 
 // ---------- 1. the grocery store ----------

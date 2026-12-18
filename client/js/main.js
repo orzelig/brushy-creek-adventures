@@ -11,7 +11,7 @@ import { prepRoutes } from './roads.js';
 import { initIndoor, mapAt, standAtDoor } from './indoor.js';
 import { initDive, updateDive } from './dive.js';
 import { initEvening } from './evening.js';
-import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS, DISCOVERIES } from './game.js';
+import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS, DISCOVERIES, note } from './game.js';
 import { initTreasures } from './treasures.js';
 import { RUN_DELAY } from './sprint.js';
 import { initBirdQuiz } from './birds.js';
@@ -21,6 +21,7 @@ import { explorerLook, initOutfit, previewCamera } from './outfit.js';
 import { Net } from './net.js';
 import { randomName, nameOk } from './names.js';
 import { initSums } from './sums.js';
+import { initFossils } from './fossils.js';
 import { hyp, clamp, angDiff } from './util.js';
 import { initAtlas } from './atlas.js';
 
@@ -75,7 +76,7 @@ function applyQuality(name) {
   const q = QUALITY[name] || QUALITY.medium; qName = name;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.pr)); renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = !!q.shadow; sun.castShadow = !!q.shadow; if (q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-  W.quality.radius = q.radius; W.quality.tufts = q.tufts; if (W.tuftAt) W.tuftAt = [1e9, 1e9];
+  W.quality.radius = q.radius; W.quality.tufts = q.tufts;
   const far = (q.radius + .5) * W.CH; scene.fog.near = far * .42; scene.fog.far = far; camera.far = 3200;
   scene.traverse(o => { if (o.material && o.material.isMeshLambertMaterial) o.material.needsUpdate = true; });
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -421,6 +422,7 @@ matchMedia('(orientation: portrait)').addEventListener('change', resetControls);
 cv.addEventListener('wheel', e => { G.cam.dist = clamp(G.cam.dist * (1 + Math.sign(e.deltaY) * .08), 4.5, 18); e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('contextmenu', e => e.preventDefault());
 G.solveSum = initSums(resetControls, G.sfx);
+initFossils(G, note, () => $('items').children[3].click(), resetControls);
 let camDist = 8.5, action = null;
 function refreshAction() {
   action = currentAction();
@@ -428,9 +430,14 @@ function refreshAction() {
   const cue = action.cue || 'nearby', icon = action.icon || '⭐';
   // Timed actions (Reel in!, Throw!, Hit!) light up without changing their name.
   button.classList.toggle('hot', !!action.hot);
-  if (button.textContent === action.label && button.dataset.action === cue && button.dataset.icon === icon) return;
+  const changed = button.textContent !== action.label || button.dataset.action !== cue || button.dataset.icon !== icon;
+  const statusChanged = (button.dataset.sportStatus || '') !== (action.status || '');
+  if (!changed && !statusChanged) return;
+  if (action.status) button.dataset.sportStatus = action.status;
+  else delete button.dataset.sportStatus;
+  button.setAttribute('aria-label', action.status ? action.label + ' ' + action.status : action.label);
+  if (!changed) return;
   button.textContent = action.label;
-  button.setAttribute('aria-label', action.label);
   button.dataset.action = cue;
   button.dataset.icon = icon;
   button.toggleAttribute('data-passenger', !!action.passenger);
@@ -492,7 +499,7 @@ function loop() {
   joyEl.classList.toggle('sprinting', me.runTime === RUN_DELAY && me.speed > 7);
   // HUD
   if (playing) {
-    if (frame % 8 === 0) refreshAction();
+    if (frame % 8 === 0 || action?.status) refreshAction();
     const gear = isDriver(me.veh?.type) ? (me.reversing ? 'BACK' : me.speed > 0 ? 'GO' : 'STOP') : '';
     if (knob.textContent !== gear) knob.textContent = gear;
     const label = G.jumpLabel || 'Jump', button = $('jump');

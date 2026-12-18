@@ -1,0 +1,41 @@
+#fossilKit { width: 100%; margin: 8px 0 12px; background: #ffe2a4; color: #57341d; border-radius: 16px; padding: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#fossilBook { box-sizing: border-box; width: min(480px, 94vw); max-height: 92dvh; overflow: auto; color: #412f25; background: #fff7e5; border: 3px solid #fff; border-radius: 25px; padding: 16px; box-shadow: 0 9px 0 #6d492e; }
+#fossilBook::backdrop { background: #183847b8; }
+#fossilBook header { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+#fossilBook header h2 { margin: 0; font-size: clamp(18px, 4.8vw, 26px); }
+#fossilClose { min-width: 44px; min-height: 44px; background: #f0d8b2; color: #543a27; }
+#fossilMessage { font-size: 15px; margin: 9px 0; min-height: 2.6em; font-weight: 700; line-height: 1.3; }
+#fossilBoard { position: relative; width: min(100%, 285px); margin: 0 auto; overflow: hidden; border-radius: 19px; border: 5px solid #ac7749; box-shadow: 0 3px 0 #704728; aspect-ratio: 1; }
+#fossilCanvas { display: block; width: 100%; height: 100%; }
+#fossilTiles { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); touch-action: none; }
+#fossilTiles[hidden], #fossilBoard[hidden], #fossilChoices[hidden], #fossilStart[hidden] { display: none; }
+.soil { position: relative; border: 1px solid #96623a; border-radius: 4px; margin: 0; padding: 0; min-width: 0; min-height: 0; background: radial-gradient(ellipse at 23% 31%, #e8b571 0 5%, transparent 7%), radial-gradient(ellipse at 76% 72%, #8a532e 0 4%, transparent 6%), radial-gradient(ellipse at 60% 21%, #f4c786 0 3%, transparent 5%), linear-gradient(148deg, #ba844e, #9c673d); box-shadow: inset 3px 3px #f3c18077, inset -3px -3px #80512b77; touch-action: none; transition: opacity .17s ease-out; }
+.soil:nth-child(3n+2) { background-position: 9px 15px, -18px 12px, 7px -9px, 0 0; }
+.soil:nth-child(3n) { background-position: 16px -9px, -8px -16px, 15px 13px, 0 0; }
+.soil:active { transform: none; }
+.soil.brushed { opacity: 0; pointer-events: none; }
+.soil:focus-visible, #fossilBook button:focus-visible { outline: 3px solid #176e79; outline-offset: -4px; }
+#fossilProgress { text-align: center; font-size: 13px; font-weight: 800; color: #765133; margin: 9px 0; min-height: 1em; }
+#fossilShelf, #fossilChoices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 10px 0; }
+#fossilShelf button { display: grid; justify-items: center; gap: 3px; background: #ead6af; color: #483022; font-size: 12px; min-height: 67px; padding: 6px 3px; border-radius: 11px; }
+#fossilShelf canvas { width: 44px; height: 44px; border-radius: 50%; }
+#fossilShelf button.unknown { opacity: 1; border: 2px dashed #b09770; background: #f9eed5; color: #795b36; }
+#fossilShelf .unknown::before { content: '?'; font-size: 25px; font-weight: 900; align-self: end; color: #ae8250; }
+#fossilStart { width: 100%; background: #176e60; color: white; font-size: 16px; min-height: 46px; }
+#fossilChoices button { background: #f3dfb6; color: #583c25; font-size: 14px; min-height: 48px; padding: 6px; border-radius: 12px; }
+#fossilBook small { display: block; color: #705738; font-size: 12px; margin-top: 9px; line-height: 1.3; }
+@media (orientation: landscape) and (max-height: 540px) {
+  #fossilBook { width: min(700px, 94vw); padding: 10px 13px; }
+  #fossilBody { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 10px; }
+  #fossilBoard { width: min(100%, 224px, 57vh); }
+  #fossilBook header h2 { font-size: 19px; }
+  #fossilMessage { font-size: 14px; min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .soil { transition: none; } }
+
+#fossilCancel { margin-top: 7px; width: 100%; min-height: 42px; color: #6f492a; background: #efe1c7; }
+#fossilCancel[hidden] { display: none; }
+.soil.brushed:focus-visible { opacity: 1; background: transparent; box-shadow: none; }
+@media (orientation: landscape) and (max-height: 540px) {
+  #fossilBody:has(#fossilBoard[hidden]) { display: block; }
+}

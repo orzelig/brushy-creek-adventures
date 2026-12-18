@@ -18,6 +18,7 @@
 { "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/examples/jsm/" } }
 </script>
 <link rel="stylesheet" href="patches.css">
+<link rel="stylesheet" href="fossils.css">
 </head>
 <body>
 <div id="vig"></div>
@@ -161,6 +162,7 @@
   <div class="packHead"><h2 id="treasureTitle">Treasure pocket</h2><button id="backToPack" aria-label="Back to backpack">✕</button></div>
   <p id="treasureCount"></p>
   <button id="makePatches" aria-haspopup="dialog"><span id="pocketPatch"></span>Make patches<span id="patchReady"></span></button>
+  <button id="fossilKit" aria-haspopup="dialog">🪨 Fossil field kit <span id="fossilTally"></span></button>
   <div class="pocketBody">
     <div id="charms"></div>
     <div class="clue">
@@ -219,6 +221,24 @@
       <div id="patchPreview" hidden></div>
       <p id="patchHint" role="status"></p>
       <button id="stitchPatch"></button>
+    </div>
+  </div>
+</dialog>
+<dialog id="fossilBook" aria-labelledby="fossilTitle">
+  <header><h2 id="fossilTitle">Fossil field kit</h2><button id="fossilClose" aria-label="Close fossil field kit">✕</button></header>
+  <div id="fossilBody">
+    <div id="fossilBoard" hidden>
+      <canvas id="fossilCanvas" width="360" height="360" role="img" aria-label="Fossil illustration"></canvas>
+      <div id="fossilTiles" role="group" aria-label="Brush away nine soil patches"></div>
+    </div>
+    <div>
+      <p id="fossilMessage" role="status"></p>
+      <p id="fossilProgress" aria-live="polite"></p>
+      <div id="fossilChoices" role="group" aria-label="Identify the fossil" hidden></div>
+      <div id="fossilShelf" aria-label="Fossil collection"></div>
+      <button id="fossilStart">Take my shovel</button>
+      <button id="fossilCancel" hidden>Stop looking for fossils</button>
+      <small>Make-believe finds. Leave real fossils where you found them and tell an adult or park ranger.</small>
     </div>
   </div>
 </dialog>

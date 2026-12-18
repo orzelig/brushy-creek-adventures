@@ -183,7 +183,7 @@ export function initTrails(scene, resetControls, equip) {
   guide.onkeydown = e => { if (e.key === ' ') e.stopPropagation(); };
   guide.onclick = () => active && open(active);
   $('trailClose').onclick = () => card.close();
-  $('trailHint').onclick = () => { shown.hint(); paintCard(); $('trailStart').focus(); };
+  $('trailHint').onclick = () => { if (!shown) return; shown.hint(); paintCard(); $('trailStart').focus(); };
   function begin(q) {
     const story = q.done || !q.saved;
     if (active && active !== q) active.pause();
@@ -192,11 +192,12 @@ export function initTrails(scene, resetControls, equip) {
   }
   $('trailPause').onclick = () => {
     const q = shown;
+    if (!q) return card.close();
     if (!q.active) return begin(q);                 // "Play again" on a finished hunt
     q.pause(); setActive(null); card.close();
     G.toast(q.saved ? 'Your clues are saved. Open the map to go on with the hunt.' : 'Come back to the chest when you want to hunt.');
   };
-  $('trailStart').onclick = () => shown.active || shown.done ? card.close() : begin(shown);
+  $('trailStart').onclick = () => !shown || shown.active || shown.done ? card.close() : begin(shown);
 
   // A real game in sports.js was played (a goal, a hit, a catch, a hopscotch).
   G.did = name => { const r = active?.did(name); if (r) solved(active, r); };

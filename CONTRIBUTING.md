@@ -116,6 +116,7 @@ A maintainer reads the change and plays it. You may get questions or requests; p
 | `client/sw.js`, `client/offline.js` | Playing with no internet: `sw.js` keeps a copy of the game on the device, `offline.js` starts it and says when a new version is waiting. |
 | `tools/offline-files.js` | Lists every file in `client/` for that copy when the game is published. A new file is picked up by itself. |
 | `client/manifest.webmanifest`, `client/icons/` | The name, colours and pictures used when the game is added to a home screen. The pictures are drawn from `client/icon.svg`. |
+| `client/js/update.js` | The “A new version is ready!” bubble with its Refresh button: how an open page notices a newer game, and the one place the page reloads. |
 | `client/js/destinations.js` | The places the map and the Cybercab can go, and the short names shared between online players. |
 | Change how streets, houses, trees or park equipment look | `client/js/world.js` |
 | Change how stores, schools and other real places look, or what you can do at their doors | `client/js/places.js` (looks), `client/js/game.js` (what the button does) |

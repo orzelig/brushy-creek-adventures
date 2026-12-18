@@ -75,6 +75,8 @@ You can put the game on your home screen like an app. Open it once with the inte
 
 **Play online with everyone** still needs the internet. When there is a new version of the game, it is fetched quietly and used once the game has been closed and opened again. It never restarts in the middle of playing.
 
+The game gets new things often. When a bubble at the top says **A new version is ready!**, tap **Refresh** to get them; your scrapbook and backpack stay, and the game never reloads by itself.
+
 ## For parents: what to know
 
 - **No violence.** No weapons, nothing to lose or fail. Cars drive slowly and always stop for players.

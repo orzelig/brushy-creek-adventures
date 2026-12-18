@@ -8,6 +8,8 @@ import { listFiles, stampOffline } from '../tools/offline-files.js';
 
 const CLIENT = fileURLToPath(new URL('../client', import.meta.url));
 const read = rel => fs.readFileSync(path.join(CLIENT, rel), 'utf8');
+// Written by the Pages workflow when the game is published, and always asked of the internet (js/update.js).
+const PUBLISHED = new Set(['version.json']);
 
 // Walks the game the way a browser does: the page, its styles and scripts, what they import and fetch.
 function filesTheGameLoads() {
@@ -19,7 +21,7 @@ function filesTheGameLoads() {
     const prefix = Object.keys(bare).find(key => address === key || (key.endsWith('/') && address.startsWith(key)));
     const rel = prefix ? path.posix.normalize(bare[prefix] + address.slice(prefix.length))
       : path.posix.join(path.posix.dirname(from), address.split(/[?#]/)[0]);
-    if (seen.has(rel)) return;
+    if (seen.has(rel) || PUBLISHED.has(rel)) return;
     seen.add(rel);
     assert.ok(fs.existsSync(path.join(CLIENT, rel)), `${from} asks for ${rel}, which is not in client/`);
     const text = /\.(js|css|webmanifest)$/.test(rel) ? read(rel) : '';

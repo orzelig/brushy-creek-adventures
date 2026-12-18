@@ -178,7 +178,7 @@ export function initTrails(scene, resetControls, equip) {
     open(q, r.step.win);
   }
   card.onkeydown = e => e.stopPropagation();
-  card.addEventListener('close', quiet);
+  card.addEventListener('close', () => { if (!card.open) quiet(); });   // the event comes later: the card may be open again
   guide.onkeydown = e => { if (e.key === ' ') e.stopPropagation(); };
   guide.onclick = () => active && open(active);
   $('trailClose').onclick = () => card.close();

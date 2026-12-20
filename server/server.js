@@ -19,6 +19,9 @@ const CLIENT = path.join(ROOT, 'client');
 const VENDOR = { '/vendor/three/': path.join(ROOT, 'node_modules', 'three') + path.sep };
 const PORT = Number(process.env.PORT) || 8080;
 const MAX_PLAYERS = Number(process.env.MAX_PLAYERS) || 40, WORLD = 'WORLD', EMPTY_ROOM_TTL = 30 * 60 * 1000;
+// Where the game page lives. On Render the page itself is published by GitHub Pages, so this server only
+// runs online play there and sends anyone who opens its address to the up-to-date game. GAME_URL overrides it.
+export const GAME_URL = (process.env.GAME_URL ?? (process.env.RENDER ? 'https://orzelig.github.io/brushy-creek-adventures/' : '')).trim();
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
 
 // ---------- static files ----------
@@ -27,6 +30,7 @@ function serve(req, res) {
   let url = requestPath(req.url);
   if (url === null) { res.writeHead(400); return res.end('Bad request'); }
   if (url === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
+  if (GAME_URL) { res.writeHead(302, { location: new URL('.' + url, GAME_URL).href, 'cache-control': 'no-cache' }); return res.end(); }
   if (url === '/') url = '/index.html';
   let file = null;
   for (const [prefix, dir] of Object.entries(VENDOR)) if (url.startsWith(prefix)) { file = path.join(dir, url.slice(prefix.length)); if (!file.startsWith(dir)) file = null; }

@@ -25,3 +25,6 @@ services:
       # for example https://yourname.github.io, so only your page can connect.
       - key: ALLOWED_ORIGINS
         sync: false
+      # Opening this server's own address sends people to the game on GitHub Pages (see server/server.js).
+      - key: GAME_URL
+        value: https://orzelig.github.io/brushy-creek-adventures/

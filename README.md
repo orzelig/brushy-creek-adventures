@@ -5,7 +5,7 @@ No tasks, no story, no fighting. Walk, ride, paddle, fish, dig and fly a kite â€
 
 **â–¶ Play now: https://orzelig.github.io/brushy-creek-adventures/**
 
-[![A kid on a scooter beside Brushy Creek Lake, with the fishing dock, a golf cart and kayaks on the shore](docs/screenshot.jpg)](https://orzelig.github.io/brushy-creek-adventures/)
+[![An explorer with an orange backpack in a field of wildflowers beside Brushy Creek Lake, with the fishing dock, kayaks, a golf cart, a bike and a treasure chest](docs/screenshot.jpg)](https://orzelig.github.io/brushy-creek-adventures/)
 
 It runs in the browser on tablets, phones and computers. Nothing to install and no account to make.
 

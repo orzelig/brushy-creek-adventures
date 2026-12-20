@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- The app icon: an explorer from behind, looking out over the creek. Export it as a 1024×1024 PNG (no transparency) to App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png; iOS rounds the corners. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7cc6f5"/>
+      <stop offset="1" stop-color="#cdeeff"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5cc3f2"/>
+      <stop offset="1" stop-color="#2f9fe0"/>
+    </linearGradient>
+    <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8fd35c"/>
+      <stop offset="1" stop-color="#5fb641"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#sky)"/>
+  <circle cx="800" cy="190" r="124" fill="#fff6c2" opacity=".55"/>
+  <circle cx="800" cy="190" r="92" fill="#ffe066"/>
+  <ellipse cx="250" cy="200" rx="110" ry="40" fill="#fff" opacity=".9"/>
+  <ellipse cx="320" cy="175" rx="80" ry="45" fill="#fff" opacity=".9"/>
+
+  <!-- far hills and trees -->
+  <path d="M0 470 Q200 400 420 450 T1024 430 V600 H0Z" fill="#6cbf4a"/>
+  <g fill="#3f9a3a">
+    <circle cx="120" cy="440" r="38"/><circle cx="170" cy="430" r="44"/>
+    <circle cx="560" cy="440" r="34"/><circle cx="610" cy="432" r="40"/>
+    <circle cx="930" cy="425" r="42"/>
+  </g>
+  <path d="M870 460 L905 360 L940 460Z" fill="#2f8a3c"/>
+
+  <!-- grass and the creek winding toward us -->
+  <rect y="480" width="1024" height="544" fill="url(#grass)"/>
+  <path d="M430 480 C520 480 600 500 600 540 C600 600 380 610 380 690 C380 790 760 800 820 1024 L1024 1024 L1024 980 C900 760 560 760 560 690 C560 640 760 600 760 545 C760 495 600 480 520 480Z" fill="url(#water)"/>
+
+  <!-- big round tree -->
+  <rect x="122" y="560" width="44" height="150" rx="14" fill="#8a5a36"/>
+  <circle cx="145" cy="520" r="120" fill="#4caf45"/>
+  <circle cx="205" cy="470" r="80" fill="#5fc04f"/>
+
+  <!-- flowers -->
+  <g fill="#ffcc33"><circle cx="300" cy="780" r="16"/><circle cx="880" cy="640" r="14"/><circle cx="240" cy="900" r="16"/><circle cx="930" cy="760" r="13"/></g>
+  <g fill="#e8503a"><circle cx="300" cy="780" r="6"/><circle cx="880" cy="640" r="5"/><circle cx="240" cy="900" r="6"/><circle cx="930" cy="760" r="5"/></g>
+
+  <!-- the explorer, from behind -->
+  <ellipse cx="512" cy="1000" rx="170" ry="30" fill="#2f7a2f" opacity=".35"/>
+  <rect x="440" y="860" width="62" height="150" rx="26" fill="#2b4f86"/>
+  <rect x="522" y="860" width="62" height="150" rx="26" fill="#2b4f86"/>
+  <rect x="368" y="720" width="56" height="150" rx="28" fill="#f0c79a" transform="rotate(10 396 720)"/>
+  <rect x="600" y="720" width="56" height="150" rx="28" fill="#f0c79a" transform="rotate(-10 628 720)"/>
+  <rect x="398" y="690" width="228" height="210" rx="70" fill="#1f9e6a"/>
+  <circle cx="512" cy="585" r="118" fill="#f0c79a"/>
+  <path d="M394 585 A118 118 0 0 1 630 585 Q632 650 512 660 Q392 650 394 585Z" fill="#6b3f22"/>
+  <!-- backpack -->
+  <rect x="414" y="700" width="196" height="40" rx="20" fill="#ffc83d"/>
+  <rect x="424" y="720" width="176" height="200" rx="44" fill="#f2642c"/>
+  <rect x="424" y="720" width="176" height="200" rx="44" fill="none" stroke="#1c2b3a" stroke-width="10"/>
+  <circle cx="512" cy="822" r="52" fill="#1c2b3a"/>
+  <path d="M512 778 L524 810 L556 822 L524 834 L512 866 L500 834 L468 822 L500 810Z" fill="#f6e7c8"/>
+</svg>

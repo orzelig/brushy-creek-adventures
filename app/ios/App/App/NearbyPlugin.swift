@@ -2,16 +2,16 @@ import Foundation
 import MultipeerConnectivity
 import Capacitor
 
-// "Play with an iPad nearby": iPads in the same room find each other and talk directly over
+// "Play with a friend nearby": iPhones and iPads in the same room find each other and talk directly over
 // Bluetooth and Wi-Fi (Apple's Multipeer Connectivity). No internet, router or server is needed,
-// and only iPads close by can see a game. The game itself (client/js/nearby.js) decides what is sent.
+// and only devices close by can see a game. The game itself (client/js/nearby.js) decides what is sent.
 //
 // From JavaScript: Capacitor.nativePromise('Nearby', method, options) and Capacitor.addListener('Nearby', event, cb).
-//   host {name}        let nearby iPads see this iPad's game (it accepts up to MAX_GUESTS of them)
+//   host {name}        let devices nearby see this one's game (it accepts up to MAX_GUESTS of them)
 //   browse {name}      look for games nearby: "found" {id, name} and "lost" {id} events
 //   join {id}          ask to play in a game that was found
-//   send {to?, data}   send text to one iPad (its id) or, without "to", to every connected iPad
-//   drop {id}          disconnect one iPad
+//   send {to?, data}   send text to one device (its id) or, without "to", to every connected one
+//   drop {id}          disconnect one device
 //   stop               stop everything
 // Events: "peer" {id, name, state: connecting | connected | gone}, "message" {from, data}.
 @objc(NearbyPlugin)
@@ -28,13 +28,13 @@ public class NearbyPlugin: CAPPlugin, CAPBridgedPlugin, MCSessionDelegate, MCNea
     ]
 
     static let service = "bca-nearby"           // must match NSBonjourServices in Info.plist
-    static let maxGuests = 3                    // four iPads in one game
+    static let maxGuests = 3                    // four players in one game
 
     private var me: MCPeerID?
     private var session: MCSession?
     private var advertiser: MCNearbyServiceAdvertiser?
     private var browser: MCNearbyServiceBrowser?
-    private var ids: [MCPeerID: String] = [:]   // each iPad we meet gets a short id for JavaScript
+    private var ids: [MCPeerID: String] = [:]   // each device we meet gets a short id for JavaScript
     private var peers: [String: MCPeerID] = [:]
     private let lock = NSLock()
 
@@ -113,7 +113,7 @@ public class NearbyPlugin: CAPPlugin, CAPBridgedPlugin, MCSessionDelegate, MCNea
         DispatchQueue.main.async { self.notifyListeners(event, data: data) }
     }
 
-    // MARK: hosting: accept iPads that ask, while there is room
+    // MARK: hosting: accept devices that ask, while there is room
     public func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didReceiveInvitationFromPeer peerID: MCPeerID, withContext context: Data?, invitationHandler: @escaping (Bool, MCSession?) -> Void) {
         guard let s = session else { return invitationHandler(false, nil) }
         invitationHandler(s.connectedPeers.count < NearbyPlugin.maxGuests, s)
@@ -136,7 +136,7 @@ public class NearbyPlugin: CAPPlugin, CAPBridgedPlugin, MCSessionDelegate, MCNea
     public func session(_ session: MCSession, didReceive data: Data, fromPeer peerID: MCPeerID) {
         guard session === self.session, data.count <= 4096, let text = String(data: data, encoding: .utf8) else { return }
         lock.lock(); let known = ids[peerID]; lock.unlock()
-        guard let id = known else { return }                // an iPad we dropped
+        guard let id = known else { return }                // a device we dropped
         tell("message", ["from": id, "data": text])
     }
     public func session(_ session: MCSession, didReceive stream: InputStream, withName streamName: String, fromPeer peerID: MCPeerID) {}

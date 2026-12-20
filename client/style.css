@@ -559,7 +559,7 @@ body:has(#hud:not([hidden])) #updateBubble { z-index: 12; top: calc(max(14px, en
   #packMenu .packActions .book b { font-size: 18px; } #creekBuilder svg { width: 20px; height: 18px; }
   #callCab { flex: 1.3 1 0; flex-basis: auto; font-size: 12px; min-height: 40px; }
 }
-/* Play with an iPad nearby (iPad app only, nearby.js). */
+/* Play with a friend nearby (iPhone and iPad app only, nearby.js). */
 #nearbyPanel { justify-content: center; z-index: 30; }
 #nearbyPanel .card { display: grid; gap: 10px; width: min(420px, 92vw); max-height: 92dvh; overflow-y: auto; }
 #nearbyPanel h2, #nearbyPanel h3, #nearbyPanel p { margin: 0; }
@@ -567,7 +567,7 @@ body:has(#hud:not([hidden])) #updateBubble { z-index: 12; top: calc(max(14px, en
 #nearbyList button { min-height: 48px; font-size: 16px; }
 #nearbyMsg:empty { display: none; }
 #btnNearby[hidden] { display: none; }
-/* With the third button (iPad app), short landscape screens put Play alone above the two ways to play together. */
+/* With the third button (iPhone and iPad app), short landscape screens put Play alone above the two ways to play together. */
 @media (max-height: 430px) and (orientation: landscape) {
   .playModes:has(#btnNearby:not([hidden])) { grid-template-columns: 1fr 1fr; gap: 6px; }
   .playModes:has(#btnNearby:not([hidden])) #btnSolo { grid-column: 1 / -1; }

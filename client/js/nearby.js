@@ -1,17 +1,17 @@
-// Play with an iPad nearby (iPad app only). One iPad starts a game and keeps the shared world for everyone
-// (the same rules the online server uses, room.js); up to three more iPads close by join it. They talk
+// Play with a friend nearby (iPhone and iPad app only). One iPhone or iPad starts a game and keeps the shared world for everyone
+// (the same rules the online server uses, room.js); up to three more close by join it, iPhones and iPads alike. They talk
 // directly over Bluetooth and Wi-Fi through the app's native part (NearbyPlugin.swift): no internet,
 // no server, and nobody outside the room. NearbyNet works like Net (net.js), so the game can't tell the difference.
 import { createRoom } from './room.js';
 
 const cap = () => window.Capacitor;
-/** True in the iPad app, where the native part is there. */
+/** True in the iPhone and iPad app, where the native part is there. */
 export const nearbyAvailable = () => !!(window.BCA_APP && cap()?.isPluginAvailable?.('Nearby'));
 const call = (method, options = {}) => cap().nativePromise('Nearby', method, options);
 const on = (event, fn) => cap().addListener('Nearby', event, fn);
 const newKey = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 
-export const FULL = 'This game is full. Four iPads can play together.';
+export const FULL = 'This game is full. Four players can play together.';
 
 export class NearbyNet {
   constructor(onMsg) { this.on = onMsg; this.open = false; this.subs = []; this.timer = 0; this.host = null; this.room = null; }
@@ -58,7 +58,7 @@ export class NearbyNet {
       this.listen('peer', ({ id: who, state }) => {
         if (who !== this.host) return;                         // other guests in the game don't matter here
         if (state === 'connected' && !this.open) { this.open = true; call('send', { to: id, data: JSON.stringify(first) }); }
-        if (state === 'gone') { const was = this.open; this.open = false; finish({ t: 'err', m: 'offline' }); if (was) this.on({ t: 'gone', m: 'The other iPad stopped the game. You can keep exploring on your own.' }); }
+        if (state === 'gone') { const was = this.open; this.open = false; finish({ t: 'err', m: 'offline' }); if (was) this.on({ t: 'gone', m: 'The game you joined has ended. You can keep exploring on your own.' }); }
       });
       this.listen('message', ({ from, data }) => {
         if (from !== this.host) return;

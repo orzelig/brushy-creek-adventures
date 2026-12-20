@@ -153,7 +153,7 @@ The streets, parks, water, trails and building footprints are real. The ground i
 
 How the public copy is hosted (GitHub Pages plus a free Render server) is in [docs/HOSTING.md](docs/HOSTING.md).
 
-There is also an iPad app you can put on your own iPads from a Mac. It has **Play alone** and **Play online with everyone** like the website, plus **Play with an iPad nearby**: up to four iPads in the same room play together over Bluetooth and Wi‑Fi, with no internet. See [docs/IPAD-APP.md](docs/IPAD-APP.md).
+There is also an iPhone and iPad app you can put on your own devices from a Mac. It has **Play alone** and **Play online with everyone** like the website, plus **Play with a friend nearby**: up to four iPhones or iPads in the same room play together over Bluetooth and Wi‑Fi, with no internet. See [docs/APP.md](docs/APP.md).
 
 ## Use at your own risk
 

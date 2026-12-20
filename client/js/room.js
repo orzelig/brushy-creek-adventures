@@ -1,6 +1,6 @@
 // One shared world: who is in it, what they hold, and what they may send. No networking here.
-// The online server (server/server.js) runs one for everyone online, and in the iPad app the iPad that
-// starts "Play with an iPad nearby" runs one for the iPads next to it (nearby.js).
+// The online server (server/server.js) runs one for everyone online, and in the app the iPhone or iPad that
+// starts "Play with a friend nearby" runs one for the devices next to it (nearby.js).
 // A connection is any object with send(text) and close(); the room keeps its own notes on it.
 import { nameOk, randomName } from './names.js';
 import { destinationName } from './destinations.js';

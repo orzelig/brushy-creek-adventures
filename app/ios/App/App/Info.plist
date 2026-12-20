@@ -30,7 +30,7 @@
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>To find iPads nearby so you can explore Brushy Creek together.</string>
+	<string>To find friends nearby so you can explore Brushy Creek together.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_bca-nearby._tcp</string>

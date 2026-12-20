@@ -78,6 +78,15 @@ function face(code) {
     <g pointer-events="none"><path d="M-43 0 0-27 43 0" fill="none" stroke="#fff" opacity=".55" stroke-width="3"/>${accents[code]}</g>`;
 }
 
+const flatFace = code => `<g transform="matrix(.8125 -.8125 1.3 1.3 0 0)">${face(code)}</g>`;
+
+export function mirrorTile(code) {
+  return `<svg aria-hidden="true" viewBox="-39 -39 78 78">
+    ${flatFace(code === '.' ? 'water' : code)}
+    ${code === 'f' ? '<g transform="translate(0 10) scale(1.3)">' + flower + '</g>' : ''}
+  </svg>`;
+}
+
 export function tileArt(i, stack, water, flat, animate) {
   const topCode = stack.at(-1) || (water ? 'water' : 'g');
   let base = '', detail = '';
@@ -89,7 +98,7 @@ export function tileArt(i, stack, water, flat, animate) {
   else if (topCode === 'f') detail = flower;
   else if (topCode === 'water' && (i === 1 || i === 23)) detail = '<ellipse cx="9" cy="-5" rx="15" ry="8" fill="#42ab70"/><ellipse cx="7" cy="-7" rx="13" ry="6" fill="#a2de59"/>';
   if (flat && stack) detail += `<circle cx="22" cy="22" r="13" fill="#103e43"/><text x="22" y="28" text-anchor="middle" fill="white" font-size="18" font-weight="800">${stack.length}</text>`;
-  const surface = flat ? `<g transform="matrix(.8125 -.8125 1.3 1.3 0 0)">${face(topCode)}</g>` : face(topCode);
+  const surface = flat ? flatFace(topCode) : face(topCode);
   return base + `<g class="${animate ? 'buildPop' : ''}">${surface}<g pointer-events="none">${detail}</g></g>`;
 }
 

@@ -16,7 +16,9 @@ import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, te
 import { initTreasures } from './treasures.js';
 import { RUN_DELAY } from './sprint.js';
 import { initBirdBook, NATURE_BOX } from './birdbook.js';
+import { initMirror, MIRROR_SPOT } from './mirror.js';
 const BOOK_SPOT = { kind: 'book', icon: '📖', label: 'Bird book', group: 'adventure', x: NATURE_BOX.x, z: NATURE_BOX.z };
+const MIRROR_MAP = { kind: 'mirror', icon: '🪞', label: 'Mirror Lake', group: 'adventure', x: MIRROR_SPOT.x, z: MIRROR_SPOT.z };
 import { initBuilder } from './builder.js';
 import { initBoards, boardBook, BOARDS } from './boards.js';
 import { playSpots, adventureSpots } from './poi.js';
@@ -130,7 +132,7 @@ function ambience(dt) { const me = G.me, drive = !!(me.veh && (me.veh.type === '
 G.toast = text => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; const box = $('toasts'); box.append(d); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => d.remove(), 3800); };
 
 // ---------- lobby ----------
-let trails, boards, birdBook, spotReal, spots = [];
+let trails, boards, birdBook, mirror, spotReal, spots = [];
 const parts = { skin: SKIN, hair: HAIR, shirt: SHIRT, pants: PANTS, hat: HATS };
 const look = explorerLook(store('bca_look'), parts);
 const portrait = previewCamera(camera);
@@ -309,7 +311,7 @@ const paintMap = initAtlas($('bigMap'), W, mapAt,
     G.sfx('pop');
     drawBigMap();
   },
-  () => [...adventureSpots(BOARDS, TRAILS, G.journal), BOOK_SPOT, ...spots]);
+  () => [...adventureSpots(BOARDS, TRAILS, G.journal), BOOK_SPOT, MIRROR_MAP, ...spots]);
 function visit(point) {
   const d = W.doors.get(point.n);
   teleport(d ? d[0] : point.x, d ? d[1] : point.z);
@@ -376,7 +378,7 @@ function drawMinimap(c, me, at) {
   if (G.t - nearAt > .5 || G.t < nearAt) {
     nearAt = G.t;
     const reach = (me.veh || me.ride ? 210 : 90) * 1.5;
-    nearSpots = [...adventureSpots(BOARDS, TRAILS, G.journal), BOOK_SPOT, ...spots].filter(s => Math.abs(s.x - at.x) < reach && Math.abs(s.z - at.z) < reach);
+    nearSpots = [...adventureSpots(BOARDS, TRAILS, G.journal), BOOK_SPOT, MIRROR_MAP, ...spots].filter(s => Math.abs(s.x - at.x) < reach && Math.abs(s.z - at.z) < reach);
   }
   const mm = W.minimap, radius = me.veh || me.ride ? 210 : 90, R = radius * mm.MS;
   c.fillStyle = '#b5dbae'; c.fillRect(0, 0, 300, 300);
@@ -563,7 +565,7 @@ function loop() {
   }
   if (playing && (!lastPlace || frame % 30 === 0)) { const p = G.in ? G.in.name : whereAmI(me.x, me.z); if (p !== lastPlace) { lastPlace = p; $('place').textContent = p; }
     if (!G.in && (me.x < BOUNDS[0] + 12 || me.x > BOUNDS[2] - 12 || me.z < BOUNDS[1] + 12 || me.z > BOUNDS[3] - 12)) G.toast('This is the edge of the map. Turn around to keep exploring.'); }
-  if (playing && frame % 3 === 0) { trails.update(); boards.update(); birdBook.update(); spotReal.update(); drawMinimap(mctx, me, at); }
+  if (playing && frame % 3 === 0) { trails.update(); boards.update(); birdBook.update(); mirror.update(); spotReal.update(); drawMinimap(mctx, me, at); }
   renderer.render(scene, camera);
   G.shutter?.(renderer.domElement);
   // step graphics down automatically on slower tablets
@@ -583,6 +585,7 @@ function loop() {
     trails = initTrails(scene, resetControls, i => $('items').children[i].click());
     spots = playSpots(W);
     birdBook = initBirdBook({ game: G, scene, note, resetControls });
+    mirror = initMirror({ game: G, scene, sound: G.sfx, resetControls, note });
     boards = initBoards(G, scene, DISCOVERIES, ITEMS, resetControls, i => $('items').children[i].click());
     spotReal = initSpotReal(scene, G, W);   // the "Real things here" card in named parks
     window.BCA = { G, W, teleport, renderer, scene, camera, updateGame, updateWorld, trails, spotReal };

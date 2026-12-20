@@ -215,6 +215,19 @@
   </div>
   <p id="buildOffline" hidden>This creek lasts until you leave this page.</p>
 </dialog>
+<dialog id="mirrorBook" aria-labelledby="mirrorTitle" aria-describedby="mirrorHint mirrorPosition">
+  <header>
+    <h2 id="mirrorTitle">Mirror Lake</h2>
+    <svg id="mirrorPip" viewBox="-40 -50 80 80" aria-hidden="true"></svg>
+    <button id="mirrorClose" aria-label="Close Mirror Lake">✕</button>
+  </header>
+  <div id="mirrorPics" role="group" aria-label="Pick a picture"></div>
+  <div class="buildGoal">
+    <div role="status"><strong id="mirrorTask"></strong><p id="mirrorHint"></p><span id="mirrorPosition"></span></div>
+    <button id="mirrorHelp">Hint</button>
+  </div>
+  <div id="mirrorGrid" role="group" aria-label="Mirror tiles" aria-describedby="mirrorHint"></div>
+</dialog>
 <dialog id="birdBook" aria-labelledby="birdTitle" aria-describedby="birdIntro">
   <div class="packHead">
     <h2 id="birdTitle">🪶 Bird book</h2>

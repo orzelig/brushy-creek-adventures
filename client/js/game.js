@@ -375,6 +375,7 @@ export function currentAction() {
   { const hunt = G.trailAction?.(); if (hunt) return hunt; }                       // a treasure chest or a clue (trail.js)
   { const board = G.boardAction?.(); if (board) return board; }                   // a play board (boards.js)
   { const book = G.bookAction?.(); if (book) return book; }                       // the nature box with the bird book (birdbook.js)
+  { const mirror = G.mirrorAction?.(); if (mirror) return mirror; }               // the Mirror Lake easel (mirror.js)
   if (G.in) { const a = indoorAction(); if (a) return a; } else { const en = nearEntry(); if (en) return { label: 'Go inside', icon: '🚪', hot: true, fn: () => enterRoom(en) }; }
   { const rd = G.online && nearRide(); if (rd) return { label: 'Ride with ' + rd.name, passenger: true, cue: 'ride', icon: rideIcons[G.ents.get(rd.v)?.type], hot: true, fn: () => board(rd) }; }
   // A big parked bus is wide: by its side, the little library or garden next to it comes first.

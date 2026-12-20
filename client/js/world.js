@@ -231,8 +231,10 @@ export async function initWorld(scene, progress = () => {}) {
     else addProp({ t: t.k, x: t.x, z: t.z, r: t.k === 'statue' ? 0 : r, d: t.d }); }
   for (const pt of M.pitches) { const p = pt.p, n = p.length / 2 - 1; let bl = 0, ang = 0; for (let i = 0; i < n; i++) { const dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1], L = hyp(dx, dz); if (L > bl) { bl = L; ang = Math.atan2(dz, dx); } }
     const [x, z] = centroid(p.slice(0, n * 2)), ux = Math.cos(ang), uz = Math.sin(ang); let half = 0, wide = 0; for (let i = 0; i < n; i++) { half = Math.max(half, Math.abs((p[i * 2] - x) * ux + (p[i * 2 + 1] - z) * uz)); wide = Math.max(wide, Math.abs(-(p[i * 2] - x) * uz + (p[i * 2 + 1] - z) * ux)); }
-    if (pt.s === 'soccer' || pt.s === 'american_football') { for (const s of [-1, 1]) addProp({ t: 'goal', x: x + ux * (half - .6) * s, z: z + uz * (half - .6) * s, r: -ang + (s > 0 ? Math.PI : 0) }); W.seeds.balls.push([x, z, 0]); }
-    else if (pt.s === 'basketball') { for (const s of [-1, 1]) addProp({ t: 'hoop', x: x + ux * (half - .8) * s, z: z + uz * (half - .8) * s, r: -ang + (s > 0 ? Math.PI : 0) }); W.seeds.balls.push([x, z, 1]); }
+    // A goal or hoop at end s (-1 or 1) faces the middle of the pitch: a prop's front is (sin r, cos r).
+    const face = s => Math.PI / 2 - ang + (s > 0 ? Math.PI : 0);
+    if (pt.s === 'soccer' || pt.s === 'american_football') { for (const s of [-1, 1]) addProp({ t: 'goal', x: x + ux * (half - .6) * s, z: z + uz * (half - .6) * s, r: face(s) }); W.seeds.balls.push([x, z, 0]); }
+    else if (pt.s === 'basketball') { for (const s of [-1, 1]) addProp({ t: 'hoop', x: x + ux * (half - .8) * s, z: z + uz * (half - .8) * s, r: face(s) }); W.seeds.balls.push([x, z, 1]); }
     else if (pt.s === 'tennis' || pt.s === 'pickleball' || /volleyball/.test(pt.s)) addProp({ t: 'net', x, z, r: -ang + Math.PI / 2, w: wide * 2, l: half * 2, hi: /volley/.test(pt.s) });
     else if (pt.s === 'skateboard') { addProp({ t: 'ramp', x, z, r: -ang }); for (let i = 0; i < 4; i++) W.seeds.boards.push([x + i * 1.2 - 2, z + half * .5]); } }
   for (const sh of M.shelters) { const [x, z] = centroid(sh.p); addProp({ t: 'shelter', x, z, p: sh.p }); addProp({ t: 'table', x, z, r: 0 }); }

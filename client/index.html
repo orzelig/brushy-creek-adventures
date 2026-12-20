@@ -104,6 +104,9 @@
             <ellipse cx="45" cy="41" rx="31" ry="22" fill="#278cad" stroke="#fffcd2" stroke-width="4" stroke-dasharray="9 5"/>
             <path d="M36 41h18m-9-9v18" fill="none" stroke="#fffcd2" stroke-width="5" stroke-linecap="round"/>
           </g>
+          <g id="duckWake" fill="none" stroke="#fff9c4" stroke-width="5" stroke-linecap="round">
+            <path d="M18 45q12-10 24 0t24 0M29 58q12-9 24 0"/>
+          </g>
           <g id="duckling">
             <ellipse cx="43" cy="59" rx="36" ry="7" fill="#2797aa"/>
             <g stroke="#57361e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -133,8 +136,11 @@
         <output id="duckSum"></output>
         <button id="duckPlus" aria-label="Add one duckling">+</button>
       </div>
+      <div id="duckAnswers" role="group" aria-label="Choose a number" hidden></div>
       <p id="duckClue" role="status"></p>
-      <button id="duckCheck"></button>
+      <div class="duckActions">
+        <button id="duckCheck"></button>
+      </div>
     </div>
   </div>
 </dialog>

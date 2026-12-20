@@ -44,6 +44,7 @@ Things to try:
 - Every ride has its own tricks: ring the bike bell then pop a wheelie, hop or tailwhip a scooter, ollie or kickflip a skateboard, spin a shopping cart or a kayak. The round button names the next trick. Bikes have pedals your feet stay on, scooters get a proper push, and kayaks leave a curving wake behind them.
 - Throw the paper plane and watch both wingtips trace its loop through the sky.
 - Solve a sum at a classroom whiteboard: help the ducklings get together in three counting puzzles.
+- Read a pond story in a school library: a little duck story with three numbers to pick from. Read as many as you like, in any order.
 - Tap **Backpack → My pocket** for your treasure hunt prizes and six illustrated charms. Tap a mystery shape to see a clue and grab the right tool. Try the binoculars first, then tap **Look for birds**. Your first valid bird search, bug hunt and dig always find something. Past discoveries in your scrapbook count too.
 - Find the bird book in a little nature box by Brushy Creek Lake. Every bird you spot with your binoculars gets a page with its picture and a fun fact. Open it any time from **Backpack → Bird book**. Tap **Look closer** on a page and touch a circle to explore how that animal uses its beak, feet or feathers. Try as often as you like.
 - Find a treasure hunt: six treasure chests with a golden gem above them are hidden out in the world. Walk up to one and tap **Open the chest** to start its hunt. Each hunt has its own kind of puzzle and its own prize for the backpack:

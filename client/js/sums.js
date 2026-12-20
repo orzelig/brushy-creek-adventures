@@ -13,6 +13,29 @@ export function pondClue(target, count) {
     : `Take away ${n}. Try the minus button.`;
 }
 
+// Each story shows a different part of the same idea: two groups make a whole.
+export function pondStories(random = Math.random) {
+  return [4 + Math.floor(random() * 3), 8, 10].map((total, i) => {
+    const away = 2 + Math.floor(random() * (i + 2)), here = total - away;
+    const answer = [total, here, away][i];
+    const first = Math.min(8, answer - Math.floor(random() * 3));
+    return {
+      total, here, answer, choices: [first, first + 1, first + 2],
+      question: [
+        `${here} ${here === 1 ? 'duck meets' : 'ducks meet'} ${away} more. How many now?`,
+        `${total} ducks. ${away} swim home. How many stay?`,
+        `${total} ducks. Only ${here} stay. How many swam home?`,
+      ][i],
+      clue: [
+        `Count both groups. Add ${here} and ${away}.`,
+        `Count who stayed. Try ${total} minus ${away}.`,
+        `Count the bright trails. Try ${total} minus ${here}.`,
+      ][i],
+      equation: [`${here} + ${away} = ${total}`, `${total} − ${away} = ${here}`, `${total} − ${here} = ${away}`][i],
+    };
+  });
+}
+
 export function initSums(resetControls, sound) {
   const $ = id => document.getElementById(id);
   const book = $('duckMath'), pond = $('duckGroup'), check = $('duckCheck');
@@ -25,7 +48,53 @@ export function initSums(resetControls, sound) {
     pond.append(duck);
     cells.push(duck);
   }
-  let rounds, index, count, solved, hint, credit;
+  const answers = $('duckAnswers');
+  let rounds, index, count, solved, hint, credit, credited;
+
+  function storyMode(on) {
+    book.classList.toggle('stories', on);
+    $('duckTitle').textContent = on ? 'Pond stories' : 'Duckling math';
+    book.querySelector('.duckControls').hidden = on;
+    answers.hidden = !on;
+    $('duckRound').hidden = on;
+    water.disabled = on;
+    water.setAttribute('aria-label', on ? 'Duckling picture' : 'Add a duckling to the pond');
+  }
+
+  function story() {
+    const round = rounds[index];
+    $('duckGoal').textContent = round.question;
+    clue.textContent = 'Pick a number or ask for a clue.';
+    check.textContent = 'Show a clue';
+    solved = false;
+    cells.forEach((cell, i) => {
+      const gone = index > 0 && i >= round.here;
+      cell.setAttribute('href', i >= round.total ? '#duckRipple' : gone ? '#duckWake' : '#duckling');
+      cell.style.color = i < round.here ? '#fffbee' : '#ffd137';
+    });
+    answers.replaceChildren();
+    for (const n of round.choices) {
+      const button = document.createElement('button');
+      button.textContent = n;
+      button.onclick = () => {
+        if (n !== round.answer) {
+          clue.textContent = (n < round.answer ? 'Try more. ' : 'Try fewer. ') + round.clue;
+          return;
+        }
+        solved = true;
+        button.className = 'right';
+        for (const b of answers.children) b.disabled = true;
+        clue.textContent = round.equation + ' · You found it!';
+        check.textContent = 'Another story';
+        check.focus();
+        // One scrapbook entry for the story spot, however many stories are read.
+        if (!credited) { credited = true; credit(); } else sound('win');
+      };
+      answers.append(button);
+    }
+    $('duckGoal').focus();
+  }
+
 
   function paint() {
     const { start, target } = rounds[index];
@@ -60,6 +129,11 @@ export function initSums(resetControls, sound) {
   minus.onclick = () => { count--; paint(); sound('pop'); };
   $('duckClose').onclick = () => book.close();
   check.onclick = () => {
+    if (!answers.hidden) {
+      if (!solved) clue.textContent = rounds[index].clue;
+      else { rounds = pondStories(); index = (index + 1) % rounds.length; story(); }   // a fresh story of the next kind
+      return;
+    }
     if (solved) {
       if (++index === rounds.length) book.close();
       else showRound();
@@ -74,12 +148,26 @@ export function initSums(resetControls, sound) {
     else sound('win');
     check.textContent = index === rounds.length - 1 ? 'Done' : 'Next pond';
   };
-  return onSolve => {
+  const ponds = onSolve => {
     resetControls();
     credit = onSolve;
+    storyMode(false);
     rounds = duckPonds();
     index = 0;
     book.showModal();
     showRound();
   };
+  // Pond stories have their own spot (a picture book in the school library):
+  // one story at a time, any kind, as many as you like.
+  ponds.stories = onSolve => {
+    resetControls();
+    credit = onSolve;
+    credited = false;
+    storyMode(true);
+    rounds = pondStories();
+    index = Math.floor(Math.random() * rounds.length);
+    book.showModal();
+    story();
+  };
+  return ponds;
 }

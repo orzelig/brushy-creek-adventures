@@ -238,6 +238,7 @@ export const THINGS = {
   in_library: { where: 'in a school library', list: [
     ['Read a picture book', '📖', 3, 'The one about the armadillo who learns to swim.'],
     ['Find a book about bats', '🦇', 0, 'Austin has a million and a half of them!'],
+    ['Read a pond story', '🦆', 3, 'Two little groups make one big pond family.', 'story'],
     ['Whisper very quietly', '🤫', 0, 'Shhh… people are reading.']] },
   in_gym: { where: 'in a school gym', list: [
     ['Shoot a basket', '🏀', 16, 'Swish! Nothing but net.'],

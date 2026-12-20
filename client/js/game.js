@@ -395,6 +395,9 @@ export function currentAction() {
       if (q.t[4] === 'sum') {
         me.speed = 0;
         G.solveSum(() => doThing(q));
+      } else if (q.t[4] === 'story') {
+        me.speed = 0;
+        G.solveSum.stories(() => doThing(q));
       } else doThing(q);
     } };
   }

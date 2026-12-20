@@ -12,7 +12,7 @@ import { prepRoutes } from './roads.js';
 import { initIndoor, mapAt, standAtDoor } from './indoor.js';
 import { initDive, updateDive } from './dive.js';
 import { initEvening } from './evening.js';
-import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS, DISCOVERIES, note } from './game.js';
+import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS, DISCOVERIES, FIND_GROUPS, note } from './game.js';
 import { initTreasures } from './treasures.js';
 import { RUN_DELAY } from './sprint.js';
 import { initBirdBook, NATURE_BOX } from './birdbook.js';
@@ -20,7 +20,8 @@ import { initMirror, MIRROR_SPOT } from './mirror.js';
 const BOOK_SPOT = { kind: 'book', icon: '📖', label: 'Bird book', group: 'adventure', x: NATURE_BOX.x, z: NATURE_BOX.z };
 const MIRROR_MAP = { kind: 'mirror', icon: '🪞', label: 'Mirror Lake', group: 'adventure', x: MIRROR_SPOT.x, z: MIRROR_SPOT.z };
 import { initBuilder } from './builder.js';
-import { initBoards, boardBook, BOARDS } from './boards.js';
+import { initBoards, boardProgress, BOARDS } from './boards.js';
+import { initScrapbook } from './scrapbook.js';
 import { playSpots, adventureSpots } from './poi.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { explorerLook, initOutfit, previewCamera } from './outfit.js';
@@ -193,6 +194,10 @@ $('map').onkeydown = e => {
 G.onPlayers = () => { const n = G.others.size; $('friendsPill').textContent = !online ? 'Playing alone' : n ? `Online · ${n} other${n > 1 ? 's' : ''}` : 'Online · just you'; $('whoMsg').textContent = online ? 'Everyone playing online shares this world.' : 'You are playing alone. Leave this world from Settings to go online.'; const who = $('who'); who.textContent = ''; for (const nm of [G.me.name + ' (you)', ...[...G.others.values()].map(o => o.name)]) { const s = document.createElement('span'); s.textContent = nm; who.append(s); } };
 initBuilder(resetControls, G.sfx);
 initTreasures(G, DISCOVERIES, ITEMS, i => $('items').children[i].click(), () => openPanel('mapPanel'));
+const scrapbook = initScrapbook({ game: G, groups: FIND_GROUPS, hints: HINTS, parkNames: () => new Set([...(W.M.parks || []).map(p => p.n), ...(W.M.labels || []).filter(l => l.k === 'park').map(l => l.n)].filter(Boolean)), thingsDone,
+  hunts: () => trailBook(G.journal), boards: () => boardProgress(G.journal, DISCOVERIES), openBoard: id => G.openBoard?.(id), resetControls,
+  realHere: () => spotReal?.list() });
+$('scrapBtn').addEventListener('click', () => { $('packMenu').hidden = true; });
 EMOTES.forEach((e, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${e.icon}</b>`; b.append(e.label); b.onclick = () => { emote(i); $('emoteMenu').hidden = true; }; $('emoteMenu').append(b); });
 $('callCab').onclick = () => { $('packMenu').hidden = true; summonCab(); };
 const itemHints = {
@@ -226,32 +231,6 @@ $('packBtn').onclick = () => {
   if (menu.hidden) return;
   menu.scrollTop = 0;
   $('saveHint').hidden = G.progress.canSave;
-  const box = $('journal'), all = Object.keys(G.journal);
-  box.textContent = '';
-  const chip = (text, kind = '') => {
-    const span = document.createElement('span');
-    span.className = kind; span.textContent = text; box.append(span);
-  };
-  // Four sections, one count each: things done, finds, places, and treasures with stamps.
-  chip(`✅ Things done: ${thingsDone()} of ${TOTAL}`, 'head');
-  const left = HINTS.filter(([label]) => !G.journal['✅ ' + label]);
-  const offset = Math.floor(Math.random() * left.length), shown = new Set();
-  for (let j = 0; j < left.length && shown.size < 3; j++) {
-    const [label, where] = left[(offset + j) % left.length];
-    if (shown.has(where)) continue;
-    shown.add(where);
-    chip(`Try: ${label} (${where})`, 'hint');
-  }
-  const found = all.filter(k => k.startsWith('📍')), keys = all.filter(k => !/^(📍|✅|🧭|💎 |🪧 |📖 )/u.test(k));
-  chip('🔎 Finds', 'head');
-  if (!keys.length) chip('Go fishing, digging, bug catching or bird spotting to fill this page.', 'hint');
-  for (const k of keys) chip(`${k} × ${G.journal[k]}`);
-  chip(`📍 Places: ${found.length} of ${W.placeNames.size}`, 'head');
-  for (const k of found) chip(k);
-  const hunts = trailBook(G.journal), played = boardBook(G.journal, DISCOVERIES);
-  chip('💎 Treasures and stamps', 'head');
-  for (const text of [...hunts.treasures, ...hunts.going, ...played]) chip(text);
-  if (hunts.found < hunts.total) chip('Try: Look for a treasure chest or a play board out in the world. Walk up to it!', 'hint');
 };
 for (const [n, q] of Object.entries(QUALITY)) { const b = document.createElement('button'); b.textContent = q.label; b.dataset.q = n; b.onclick = () => { qManual = true; store('bca_quality', n); applyQuality(n); }; $('qual').append(b); }
 for (const on of [true, false]) { const b = document.createElement('button'); b.textContent = on ? 'On' : 'Off'; if (on === soundOn) b.classList.add('on'); b.onclick = () => { soundOn = on; store('bca_sound', on); for (const c of $('snd').children) c.classList.toggle('on', c === b); if (on) { wakeSound(); setTimeout(() => G.sfx('win'), 80); } else if (silent) silent.pause(); }; $('snd').append(b); }

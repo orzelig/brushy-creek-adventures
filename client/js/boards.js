@@ -87,7 +87,7 @@ function makeBoard(color) {
 
 export function initBoards(game, scene, discoveries, items, resetControls, equip) {
   const $ = id => document.getElementById(id);
-  const me = game.me, book = $('playBook'), launcher = $('playBtn');
+  const me = game.me, book = $('playBook');
   const list = $('playList'), detail = $('playDetail');
   const cardFor = board => list.querySelector(`[data-board="${board.id}"]`);
   let progress = boardProgress(game.journal, discoveries), selected = null, t0;
@@ -123,7 +123,6 @@ export function initBoards(game, scene, discoveries, items, resetControls, equip
 
   function renderList() {
     const found = progress.filter(b => b.found);
-    launcher.hidden = !found.length;
     $('playMore').hidden = found.length === BOARDS.length;
     for (const board of progress) {
       let card = cardFor(board);
@@ -206,8 +205,7 @@ export function initBoards(game, scene, discoveries, items, resetControls, equip
 
   const onDiscovery = game.onDiscovery;
   game.onDiscovery = () => { onDiscovery?.(); update(); };
-  launcher.onclick = () => open(null);
-  launcher.onkeydown = e => { if (e.code === 'Space') e.stopPropagation(); };
+  game.openBoard = open;   // the scrapbook's Stamps page opens a board from here
   book.onkeydown = e => e.stopPropagation();
   $('playClose').onclick = () => book.close();
   $('playBack').onclick = () => show(null);

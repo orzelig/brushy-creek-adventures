@@ -278,7 +278,6 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 .packHead h2 { margin: 0; }
 .packHead button, #tryClue { border-radius: 14px; min-height: 44px; padding: 8px 12px; font-size: 15px; font-weight: 800; }
 #packMenu:has(+ #treasures[open]), #packMenu:has(~ #birdBook[open]) { visibility: hidden; }
-#pocket { background: #184a62; color: #fff; }
 .pocketHead { margin: 12px 0 4px; font-size: 17px; color: #ffe58b; }
 #prizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 #prizes > div { background: #fff5c7; color: #143f56; border-radius: 16px; padding: 8px 10px; }
@@ -357,9 +356,14 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 /* under the water everything is tinted blue, darker towards the edges */
 #vig::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 38%, rgba(60,170,225,.10) 0%, rgba(8,60,120,.50) 100%); opacity: 0; transition: opacity .45s ease; } body.under #vig::after { opacity: 1; }
 /* The field guide and a closer look at each sighting. */
-.packActions { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; margin-bottom: 10px; }
-.packActions button { background: #ffd23f; border-radius: 16px; padding: 10px 4px; min-height: 46px; font-size: 15px; font-weight: 800; }
-#birdBtn { background: #176655; color: white; } #birdBtn[hidden] { display: none; }
+.packActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.packActions button { background: #ffd23f; border-radius: 16px; padding: 8px 4px; min-height: 46px; font-size: 15px; font-weight: 800; }
+.packActions .book { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; color: #fff; }
+.packActions .book b { font-size: 24px; line-height: 1; }
+.packActions .book[hidden] { display: none; }
+#scrapBtn { background: #1d6e57; } #pocket { background: #184a62; }
+#callCab { flex-basis: 100%; }
+#birdBtn { background: #8a4a2b; }
 #birdBook { touch-action: pan-y; width: min(640px, 96vw); max-height: 94vh; max-height: 94dvh; padding: clamp(10px, 3vw, 20px); border: 0; border-radius: 26px; color: #123e38; background: #fffaf0; box-shadow: 0 7px 0 #0b3a33; overflow-y: auto; overscroll-behavior: contain; }
 #birdBook::backdrop { background: #10294391; }
 #birdBook .packHead { margin: 0; gap: 10px; }
@@ -396,8 +400,6 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 }
 
 /* Play boards found in the world: mini games to try nearby, with a stamp for each board. */
-#playBtn { background: #185d74; color: white; }
-#packMenu .packActions:has(#playBtn:not([hidden])) #creekBuilder { grid-column: auto; }
 #packMenu:has(~ #playBook[open]) { visibility: hidden; }
 #playBook { width: min(620px, 94vw); max-height: 94vh; max-height: 94dvh; padding: 0; border: 0; border-radius: 25px; background: #fffaf0; color: #184154;
   box-shadow: 0 6px 0 #15384c; overflow: hidden; touch-action: pan-y; }
@@ -410,7 +412,7 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 #playScroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
 #playIntro:not([hidden]) { display: grid; gap: 6px; margin-bottom: 12px; line-height: 1.25; }
 #playIntro p { margin: 0; font-size: 15px; font-weight: 650; }
-#playMore { color: #6a5a2a; } #playMore[hidden], #playBtn[hidden] { display: none; }
+#playMore { color: #6a5a2a; } #playMore[hidden] { display: none; }
 #playList:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 #playBook [data-color=teal] { --board-color: #d4f5df; --board-ink: #1b664e; --board-rim: #75bd96; }
 #playBook [data-color=purple] { --board-color: #f0e3ff; --board-ink: #5e3982; --board-rim: #bd9adf; }
@@ -451,7 +453,6 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
   #playSteps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 }
 @media (min-width: 500px) and (max-height: 365px) {
-  #packMenu .packActions:has(#playBtn:not([hidden])) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* Stack the buttons on narrow phones so the stick stays clear. */
@@ -522,3 +523,39 @@ body:has(#hud:not([hidden])) #updateBubble { z-index: 12; top: calc(max(14px, en
   #updateBtn { min-height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { #updateBubble .pill { animation: none; } }
+
+/* The scrapbook: its own book with four tabs (scrapbook.js). */
+#packMenu:has(~ #scrapBook[open]) { visibility: hidden; }
+#scrapBook { width: min(600px, 95vw); height: min(680px, 92dvh); padding: 0; border: 0; border-radius: 24px; background: #fffaf0; color: #184154; box-shadow: 0 6px 0 #15384c; overflow: hidden; touch-action: pan-y; }
+#scrapBook::backdrop { background: #102d47b3; }
+#scrapBook[open] { display: flex; flex-direction: column; }
+#scrapBook header { display: flex; align-items: center; gap: 10px; padding: 9px 14px; background: #1d6e57; color: #fff; }
+#scrapTitle { margin: 0; flex: 1; font-size: 21px; }
+#scrapClose { width: 44px; height: 44px; border-radius: 50%; background: #fff9e6; color: #1d6e57; font-size: 22px; }
+#scrapTabs { display: flex; gap: 6px; padding: 10px 12px 0; }
+#scrapTabs button { flex: 1; min-height: 44px; border-radius: 14px 14px 0 0; background: #e9e3d2; color: #4b5b52; font-size: 14px; font-weight: 800; padding: 4px 2px; }
+#scrapTabs button[aria-selected="true"] { background: #e3f4ea; color: #1d6e57; }
+#scrapPage { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 12px 12px; padding: 12px; background: #e3f4ea; border-radius: 0 0 16px 16px; -webkit-overflow-scrolling: touch; }
+.scrapGroup { margin-bottom: 14px; } .scrapGroup h3 { margin: 0 0 6px; font-size: 16px; }
+.scrapChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.scrapChips span { background: #fff; border-radius: 999px; padding: 5px 11px; font-size: 13px; font-weight: 700; }
+.scrapChips span.got { background: #d6f2dc; color: #276942; }
+.scrapLead { margin: 0 0 8px; font-size: 14px; font-weight: 650; }
+.scrapIdeas { display: grid; gap: 6px; margin-bottom: 14px; } .scrapIdeas p { margin: 0; background: #fff3c4; border-radius: 12px; padding: 8px 11px; font-size: 14px; font-weight: 700; }
+.scrapHere { background: #fffdf6; border-radius: 14px; padding: 10px; }
+.scrapEmpty { margin: 6px 0; font-size: 14px; font-weight: 650; color: #4b5b52; }
+.scrapBoards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.scrapBoard { display: grid; justify-items: center; gap: 2px; min-height: 44px; padding: 8px; border-radius: 14px; background: #fff; color: #184154; font-size: 13px; font-weight: 700; }
+.scrapBoardIcon { font-size: 26px; }
+@media (max-width: 380px) { #scrapTabs button { font-size: 12px; } }
+/* Short landscape phones: tools in two wide rows and the books beside the Cybercab, so nothing needs scrolling. */
+@media (max-height: 520px) and (min-width: 600px) {
+  #packMenu { width: min(640px, 72vw); padding: 10px 12px; }
+  #packMenu .packHead { margin-bottom: 6px; } #packMenu .packHead h2 { font-size: 17px; }
+  #items { grid-template-columns: repeat(8, 1fr); gap: 5px; }
+  #items button { padding: 4px 2px; font-size: 10px; border-radius: 12px; } #items button b { font-size: 20px; }
+  #packMenu .packActions { flex-wrap: nowrap; margin-top: 6px; gap: 6px; }
+  #packMenu .packActions .book { flex-direction: row; gap: 5px; font-size: 12px; min-height: 40px; }
+  #packMenu .packActions .book b { font-size: 18px; } #creekBuilder svg { width: 20px; height: 18px; }
+  #callCab { flex: 1.3 1 0; flex-basis: auto; font-size: 12px; min-height: 40px; }
+}

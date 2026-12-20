@@ -49,6 +49,11 @@ const firstTry = kind => !DISCOVERIES[kind].some(name => G.journal[name]);
 const TREATS = { sample: ['Cheese Cube', 'Tortilla Chip', 'Slice of Peach', 'Tiny Cookie', 'Cup of Lemonade', 'Strawberry'], lunch: ['Chicken Taco', 'Mac and Cheese', 'Cheese Quesadilla', 'Turkey Sandwich', 'Bean Burrito', 'Fruit Cup'], treat: ['Ice Cream Cone', 'Taco', 'French Fries', 'Lemonade', 'Cookie', 'Slice of Pizza', 'Hot Cocoa'], lolly: ['Lollipop'], sticker: ['Star Sticker', 'Armadillo Sticker', 'Rainbow Sticker', 'Bluebonnet Sticker', 'Smiley Sticker', 'Rocket Sticker'] };
 const SPOT = { lunch: 'Pick a lunch', sample: 'Try a sample', treat: 'Get a treat', lolly: 'Say hello', sticker: 'Get a sticker', bell: 'Ring the bell', horn: 'Honk the horn', bus: 'Honk the bus', wash: 'Car wash!', air: 'Pump the tires', read: 'Read the sign', hoop: 'Shoot!', disc: 'Throw disc', slide: 'Slide!', zip: 'Ride the zipline' };
 const TINY = ['Ant Trail', 'Dewdrop', 'Tiny Mushroom', 'Snail', 'Spider Web', 'Sparkly Pebble', 'Blue Feather', 'Four Ants Carrying a Crumb', 'Seed Pod', 'Tiny Frog'];
+// How the scrapbook sorts finds. Anything not listed here goes under More fun.
+export const FIND_GROUPS = [
+  ['🎣', 'Fish', FISH], ['🐞', 'Bugs', BUGS], ['🐦', 'Birds', [...BIRDS, ...WATERBIRDS]], ['⛏️', 'Dug up', FINDS],
+  ['🔍', 'Tiny things', TINY], ['🍦', 'Yummy treats', [...TREATS.sample, ...TREATS.lunch, ...TREATS.treat, ...TREATS.lolly]], ['⭐', 'Stickers', TREATS.sticker],
+];
 const SWIM = 2.6, B = BOUNDS;
 
 const progress = loadProgress();

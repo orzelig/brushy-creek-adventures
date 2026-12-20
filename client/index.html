@@ -147,24 +147,30 @@
 <div id="cab" hidden></div>
 <div id="emoteMenu" class="menu" hidden></div>
 <div id="packMenu" class="menu" hidden>
-  <div class="packHead"><h2>Backpack</h2><button id="pocket" aria-haspopup="dialog">💎 My pocket</button></div>
+  <div class="packHead"><h2>Backpack</h2></div>
   <p id="saveHint" role="status" hidden>You can still play! New finds will only last until you leave this page.</p>
+  <div id="items" class="grid"></div>
   <div class="packActions">
-    <button id="callCab">🚕 Call a Cybercab</button>
-    <button id="birdBtn" aria-haspopup="dialog" hidden>🪶 Bird book</button>
-    <button id="playBtn" aria-haspopup="dialog" hidden>🪧 Play boards</button>
-    <button id="creekBuilder" aria-haspopup="dialog">
+    <button id="scrapBtn" class="book" aria-haspopup="dialog"><b aria-hidden="true">📔</b>Scrapbook</button>
+    <button id="pocket" class="book" aria-haspopup="dialog"><b aria-hidden="true">💎</b>My pocket</button>
+    <button id="birdBtn" class="book" aria-haspopup="dialog" hidden><b aria-hidden="true">🪶</b>Bird book</button>
+    <button id="creekBuilder" class="book" aria-haspopup="dialog">
       <svg viewBox="0 0 40 36" width="35" aria-hidden="true">
         <path fill="#ac5824" d="M3 11 20 2l17 9v14l-17 9-17-9z"/>
         <path fill="#f29b44" d="M3 11l17 9v14L3 25z"/>
         <path fill="#3d9139" d="M3 10l17-9 17 9v6l-17 9-17-9z"/>
         <path fill="#a8db56" d="M3 10l17-9 17 9-17 9z"/>
         <path fill="#6cb833" d="M3 10l17 9v6L3 16z"/>
-      </svg>Creek Builder
+      </svg>Builder
     </button>
+    <button id="callCab">🚕 Call a Cybercab</button>
   </div>
-  <div id="items" class="grid"></div><h2>Scrapbook</h2><div id="journal" class="chips"></div>
 </div>
+<dialog id="scrapBook" aria-labelledby="scrapTitle">
+  <header><h2 id="scrapTitle">📔 Scrapbook</h2><button id="scrapClose" aria-label="Close scrapbook">✕</button></header>
+  <div id="scrapTabs" role="tablist" aria-label="Scrapbook pages"></div>
+  <div id="scrapPage" role="tabpanel"></div>
+</dialog>
 <dialog id="treasures" aria-labelledby="treasureTitle">
   <div class="packHead"><h2 id="treasureTitle">My pocket</h2><button id="backToPack" aria-label="Back to backpack">✕</button></div>
   <h3 class="pocketHead">Treasures</h3>

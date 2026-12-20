@@ -1,0 +1,6 @@
+{
+  "appId": "io.github.orzelig.brushycreek",
+  "appName": "Brushy Creek",
+  "webDir": "app/www",
+  "ios": { "path": "app/ios", "contentInset": "never", "scrollEnabled": false }
+}

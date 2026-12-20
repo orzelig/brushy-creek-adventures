@@ -53,6 +53,7 @@
     <div class="playModes">
       <button id="btnSolo" class="primary" disabled>Play alone</button>
       <button id="btnOnline" class="blue" disabled>Play online with everyone</button>
+      <button id="btnNearby" class="blue" disabled hidden>Play with an iPad nearby</button>
     </div>
     <p id="err" class="err" role="alert"></p>
     <p class="fine">A free community game, offered as is. The online world is public and not supervised. <a href="https://github.com/orzelig/brushy-creek-adventures#use-at-your-own-risk" target="_blank" rel="noopener">Parents: read this</a></p>
@@ -295,6 +296,15 @@
     </div>
   </div>
 </dialog>
+<div id="nearbyPanel" class="overlay" hidden><div class="card center" role="dialog" aria-labelledby="nearbyTitle">
+  <h2 id="nearbyTitle">Play with an iPad nearby</h2>
+  <p class="muted">Turn on Bluetooth and Wi‑Fi on both iPads. You don't need the internet.</p>
+  <button id="nearbyHost" class="primary">Start a game on this iPad</button>
+  <h3>Or join a game nearby</h3>
+  <div id="nearbyList" class="list"></div>
+  <p id="nearbyMsg" class="muted" role="status"></p>
+  <button id="nearbyBack">Back</button>
+</div></div>
 <div id="codePanel" class="overlay" hidden><div class="card center"><h2>Who is here</h2><p id="whoMsg" class="muted"></p><div id="who" class="chips"></div><button class="primary" data-close>Close</button></div></div>
 <dialog id="trailCard" aria-labelledby="trailTitle">
   <header><h2 id="trailTitle"></h2><button id="trailClose" aria-label="Close the clue">×</button></header>

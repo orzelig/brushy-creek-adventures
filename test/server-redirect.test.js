@@ -40,3 +40,14 @@ test('on Render the game address is used even if GAME_URL is not set', async t =
   const home = await fetch(base + '/', { redirect: 'manual' });
   assert.equal(home.headers.get('location'), 'https://orzelig.github.io/brushy-creek-adventures/');
 });
+
+test('with ALLOWED_ORIGINS set, the website and the iPad app can play online but other sites cannot', async t => {
+  const base = await start(t, { ALLOWED_ORIGINS: 'https://example.github.io' });
+  const tryOrigin = origin => new Promise(done => {
+    const ws = new WebSocket(base.replace('http', 'ws') + '/ws', { origin });
+    ws.on('open', () => { ws.close(); done(true); }); ws.on('error', () => done(false));
+  });
+  assert.equal(await tryOrigin('https://example.github.io'), true);
+  assert.equal(await tryOrigin('capacitor://localhost'), true);
+  assert.equal(await tryOrigin('https://somewhere-else.example'), false);
+});

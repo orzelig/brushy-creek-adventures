@@ -26,6 +26,7 @@ import { playSpots, adventureSpots } from './poi.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { explorerLook, initOutfit, previewCamera } from './outfit.js';
 import { Net } from './net.js';
+import { NearbyNet, nearbyAvailable } from './nearby.js';
 import { randomName, nameOk } from './names.js';
 import { initThumbTaps } from './thumb.js';
 import { initSums } from './sums.js';
@@ -137,7 +138,7 @@ let trails, boards, birdBook, mirror, spotReal, spots = [];
 const parts = { skin: SKIN, hair: HAIR, shirt: SHIRT, pants: PANTS, hat: HATS };
 const look = explorerLook(store('bca_look'), parts);
 const portrait = previewCamera(camera);
-let playing = false, online = false;
+let playing = false, online = false, nearbyMode = false;
 const savedName = store('bca_name');
 $('nameIn').value = typeof savedName === 'string' ? savedName.slice(0, 12) : '';
 initOutfit(look, parts, () => {
@@ -146,12 +147,22 @@ initOutfit(look, parts, () => {
 });
 $('btnRandom').onclick = () => { $('nameIn').value = randomName(); $('err').textContent = ''; };
 const net = new Net(m => { if (m.t === 'closed' && playing && online) retry(); onNet(m); });
-async function start(wantOnline) {
+// The nickname from the start screen, or null (with a note) if it can't be used.
+function lobbyName() {
   const name = ($('nameIn').value || '').trim() || randomName(); $('err').textContent = '';
-  if (!nameOk(name)) { $('err').textContent = 'Please pick a different name. Try “Surprise me”!'; return; }
+  if (!nameOk(name)) { $('err').textContent = 'Please pick a different name. Try “Surprise me”!'; return null; }
   store('bca_name', name);
+  return name;
+}
+// viaNearby: a function that joins or starts a game with iPads nearby (iPad app only, see nearby.js).
+async function start(wantOnline, viaNearby) {
+  const name = lobbyName(); if (!name) return;
   let joined = false;
-  if (wantOnline) {
+  if (viaNearby) {
+    const r = await viaNearby({ t: 'join', name, look });
+    if (r.t === 'err') { nearby.close(); return r; }
+    joined = nearbyMode = true;
+  } else if (wantOnline) {
     if (navigator.onLine === false) { $('err').textContent = NEEDS_NET; return; }
     $('btnSolo').disabled = $('btnOnline').disabled = true;
     const slow = setTimeout(() => { $('err').textContent = 'Waking up the online world. This can take a minute…'; }, 2500);
@@ -161,8 +172,9 @@ async function start(wantOnline) {
     joined = true;
   }
   portrait.finish();
-  online = joined; G.net = joined ? net : null; G.me.name = name; playing = true; $('lobby').hidden = true; $('hud').hidden = false; G.onPlayers();
-  G.toast(joined ? 'You are in the online world. Say hi with the Say button!' : 'You are exploring on your own.');
+  $('nearbyPanel').hidden = true;
+  online = joined; G.net = joined ? (nearbyMode ? nearby : net) : null; G.me.name = name; playing = true; $('lobby').hidden = true; $('hud').hidden = false; G.onPlayers();
+  G.toast(nearbyMode ? (nearby.room ? 'Your game has started. iPads nearby can join it now!' : 'You joined the game. Say hi with the Say button!') : joined ? 'You are in the online world. Say hi with the Say button!' : 'You are exploring on your own.');
   G.toast(touch ? 'Move with the arrows. Hold ↑ to run. Drag elsewhere to look.' : 'Move with WASD or arrows. Hold W or ↑ to run. Drag to look. E = action, Space = jump.');
 }
 let retries = 0;
@@ -178,6 +190,30 @@ function retry() { gaveUp = false; if (retries > 40) { retries = 0; gaveUp = tru
   setTimeout(async () => { if (!playing || !online || G.online) return; const r = await net.connect({ t: 'join', name: G.me.name, look, re: 1, key: G.netKey });
     if (r.t === 'joined') { retries = 0; G.toast('Back online!'); } else if (r.m === 'offline') retry(); else { retries = 0; gaveUp = true; onNet({ t: 'gone', m: r.m }); } }, wait); }
 $('btnSolo').onclick = () => start(false); $('btnOnline').onclick = () => start(true);
+// ---------- play with an iPad nearby (iPad app only) ----------
+const nearby = new NearbyNet(m => { if (m.t === 'gone') { online = false; G.net = null; nearby.close(); } onNet(m); });
+function nearbyGames(list) {
+  const box = $('nearbyList'); box.textContent = '';
+  for (const g of list) {
+    const b = document.createElement('button'); b.textContent = `Join ${g.name}'s game`;
+    b.onclick = async () => {
+      for (const x of box.children) x.disabled = true; $('nearbyHost').disabled = true; $('nearbyMsg').textContent = `Asking ${g.name}'s iPad…`;
+      const r = await start(true, first => nearby.join(g.id, first));
+      if (r?.t === 'err') { $('nearbyMsg').textContent = r.m === 'offline' ? `Couldn't reach ${g.name}'s iPad. Try again, or start a game here.` : r.m; $('nearbyHost').disabled = false; nearby.look(($('nameIn').value || '').trim() || 'Explorer', nearbyGames); }
+    };
+    box.append(b);
+  }
+  if (!box.textContent && !$('nearbyMsg').textContent.startsWith('Ask')) $('nearbyMsg').textContent = 'Looking for games on iPads nearby…';
+  else if (list.length) $('nearbyMsg').textContent = '';
+}
+$('btnNearby').onclick = async () => {
+  const name = lobbyName(); if (!name) return;
+  $('nearbyPanel').hidden = false; $('nearbyHost').disabled = false; $('nearbyMsg').textContent = '';
+  nearbyGames([]);
+  try { await nearby.look(name, nearbyGames); } catch { $('nearbyMsg').textContent = "Couldn't look for iPads nearby. Check that Bluetooth and Wi‑Fi are on."; }
+};
+$('nearbyHost').onclick = () => start(true, first => nearby.startGame(first));
+$('nearbyBack').onclick = () => { $('nearbyPanel').hidden = true; nearby.close(); };
 initUpdate(() => playing ? (online ? 'online' : 'solo') : null);   // the "new version" bubble (update.js)
 
 // ---------- panels ----------
@@ -191,7 +227,7 @@ $('map').onkeydown = e => {
   e.preventDefault(); e.stopPropagation();
   if (!e.repeat) openPanel('mapPanel');
 };
-G.onPlayers = () => { const n = G.others.size; $('friendsPill').textContent = !online ? 'Playing alone' : n ? `Online · ${n} other${n > 1 ? 's' : ''}` : 'Online · just you'; $('whoMsg').textContent = online ? 'Everyone playing online shares this world.' : 'You are playing alone. Leave this world from Settings to go online.'; const who = $('who'); who.textContent = ''; for (const nm of [G.me.name + ' (you)', ...[...G.others.values()].map(o => o.name)]) { const s = document.createElement('span'); s.textContent = nm; who.append(s); } };
+G.onPlayers = () => { const n = G.others.size, where = nearbyMode ? 'Nearby' : 'Online'; $('friendsPill').textContent = !online ? 'Playing alone' : n ? `${where} · ${n} other${n > 1 ? 's' : ''}` : `${where} · just you`; $('whoMsg').textContent = nearbyMode && online ? 'Only the iPads in this game can see you.' : online ? 'Everyone playing online shares this world.': 'You are playing alone. Leave this world from Settings to go online.'; const who = $('who'); who.textContent = ''; for (const nm of [G.me.name + ' (you)', ...[...G.others.values()].map(o => o.name)]) { const s = document.createElement('span'); s.textContent = nm; who.append(s); } };
 initBuilder(resetControls, G.sfx);
 initTreasures(G, DISCOVERIES, ITEMS, i => $('items').children[i].click(), () => openPanel('mapPanel'));
 const scrapbook = initScrapbook({ game: G, groups: FIND_GROUPS, hints: HINTS, parkNames: () => new Set([...(W.M.parks || []).map(p => p.n), ...(W.M.labels || []).filter(l => l.k === 'park').map(l => l.n)].filter(Boolean)), thingsDone,
@@ -558,7 +594,8 @@ function loop() {
     await initWorld(scene, msg => { $('loadmsg').textContent = msg; });
     $('loadmsg').textContent = 'Teaching the cabs the streets…'; await new Promise(r => setTimeout(r, 30)); prepRoutes(W.M);
     initGame(scene); initDive(scene, sky); initIndoor(scene, sky); setLook({ ...look }); updateWorld(G.me.x, G.me.z, 0, true);
-    $('loadmsg').textContent = 'Pick your explorer, then play alone or with everyone online.'; $('btnSolo').disabled = $('btnOnline').disabled = false;
+    $('loadmsg').textContent = window.BCA_APP ? 'Pick your explorer, then play alone, online, or with an iPad nearby.' : 'Pick your explorer, then play alone or with everyone online.'; $('btnSolo').disabled = $('btnOnline').disabled = $('btnNearby').disabled = false;
+    $('btnNearby').hidden = !nearbyAvailable();
     updateEvening = initEvening({ scene, sky, sun, sunDir, ambient, world: W });
     initCab({ W, places: PLACES, getPin: () => pin });
     trails = initTrails(scene, resetControls, i => $('items').children[i].click());

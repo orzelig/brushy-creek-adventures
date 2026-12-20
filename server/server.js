@@ -10,9 +10,8 @@ import os from 'node:os';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { nameOk, randomName } from '../client/js/names.js';
-import { destinationName } from '../client/js/destinations.js';
-import { requestPath, typedName, cleanLook, num, entityId, validState } from './inputs.js';
+import { createRoom } from '../client/js/room.js';
+import { requestPath } from './inputs.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLIENT = path.join(ROOT, 'client');
@@ -51,131 +50,35 @@ function serve(req, res) {
 }
 const server = http.createServer(serve);
 
-// ---------- rooms ----------
-const rooms = new Map();
-// Letters, digits and spaces only, 12 at most. A rude name is swapped for a friendly ready-made one.
-const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
-const cast = (room, m, except) => { const s = JSON.stringify(m); for (const p of room.players.values()) if (p.ws && p.ws !== except && p.ws.readyState === 1) p.ws.send(s); };
-
-// Two players may not have the same name at the same time (ignoring capitals and extra spaces).
-const nameKey = n => n.toLowerCase().replace(/\s+/g, ' ').trim();
-function freeName(room, base) {                              // "Maya" → "Maya 2", kept within 12 characters
-  const taken = new Set([...room.players.values()].map(p => nameKey(p.name)));
-  if (!taken.has(nameKey(base))) return base;
-  for (let i = 2; i < 1000; i++) { const tail = ' ' + i, n = base.slice(0, 12 - tail.length).trim() + tail; if (!taken.has(nameKey(n))) return n; }
-  return base;
-}
-function enter(ws, room, msg) {
-  const typed = typedName(msg.name);
-  let name = typed && nameOk(typed) ? typed : randomName();
-  // Someone who reloaded the page comes back without their key: the place their old connection kept is let go.
-  for (const p of [...room.players.values()]) if (!p.ws && nameKey(p.name) === nameKey(name)) { clearTimeout(p.gone); gone(room, p.id); }
-  if (freeName(room, name) !== name) {
-    // A name the player really typed is theirs to change. One we picked for them, or a reconnect, just gets a number.
-    if (name === typed && !msg.re) return send(ws, { t: 'err', m: `Someone online is already called ${name}. Please pick a different name.` });
-    name = freeName(room, name);
-  }
-  const id = room.nextId++, key = randomBytes(16).toString('hex');
-  const me = { id, ws, name, key, look: cleanLook(msg.look), s: null };
-  const others = [...room.players.values()].map(p => ({ id: p.id, name: p.name, look: p.look, s: p.s }));
-  room.players.set(id, me); room.emptySince = 0; ws.room = room; ws.pid = id;
-  send(ws, { t: 'joined', code: room.code, id, name: me.name, key, players: others, ents: room.ents });
-  cast(room, { t: 'in', id, name: me.name, look: me.look }, ws);
-}
-// A player whose connection dropped for a moment comes back with the secret key they were given when they joined.
-// They keep their number, name and anything they hold, and nobody sees them leave and come back.
-const keyOk = k => typeof k === 'string' && /^[0-9a-f]{32}$/.test(k), GRACE = 20000;
-function resume(ws, room, key) {
-  for (const p of room.players.values()) if (p.key === key) {
-    const old = p.ws; if (old) { old.room = null; try { old.terminate(); } catch {} }
-    clearTimeout(p.gone); p.gone = 0; p.ws = ws; ws.room = room; ws.pid = p.id; room.emptySince = 0;
-    const others = [...room.players.values()].filter(q => q !== p).map(q => ({ id: q.id, name: q.name, look: q.look, s: q.s }));
-    send(ws, { t: 'joined', code: room.code, id: p.id, name: p.name, key, players: others, ents: room.ents });
-    return true;
-  }
-  return false;
-}
-// A closed connection keeps its place for a few seconds in case it comes straight back; then the player has really left.
-function leave(ws) {
-  const room = ws.room; if (!room) return; ws.room = null;
-  const p = room.players.get(ws.pid); if (!p || p.ws !== ws) return;
-  p.ws = null; p.gone = setTimeout(() => { if (room.players.get(p.id) === p && !p.ws) gone(room, p.id); }, GRACE);
-}
-function gone(room, pid) {
-  room.players.delete(pid);
-  for (const [id, e] of Object.entries(room.ents)) if (e.holder === pid) { e.holder = 0; cast(room, { t: 'ent', id, holder: 0, x: e.x, z: e.z, h: e.h }); }
-  cast(room, { t: 'out', id: pid });
-  if (!room.players.size) room.emptySince = Date.now();
-}
-function handle(ws, msg) {
-  const room = ws.room;
-  if (!room) {
-    if (msg.t === 'join' || msg.t === 'create') {            // everyone who plays online shares the one world
-      let r = rooms.get(WORLD);
-      if (!r) { r = { code: WORLD, players: new Map(), ents: Object.create(null), nextId: 1, emptySince: 0 }; rooms.set(WORLD, r); }
-      if (keyOk(msg.key) && resume(ws, r, msg.key)) return;
-      if (r.players.size >= MAX_PLAYERS) return send(ws, { t: 'err', m: 'The online world is full right now. Try again in a little while, or play alone.' });
-      enter(ws, r, msg);
-    }
-    return;
-  }
-  const me = room.players.get(ws.pid); if (!me) return;
-  switch (msg.t) {
-    case 's':
-      if (validState(msg.s)) {
-        // Slot 9 holds a passenger's seat number or a driver's preset destination.
-        if (typeof msg.s[9] === 'string' && !destinationName(msg.s[9])) msg.s[9] = 0;
-        me.s = msg.s;
-      }
-      break;
-    case 'e': if (num(msg.k)) cast(room, { t: 'e', id: me.id, k: msg.k | 0 }, ws); break;
-    case 'fx': if (num(msg.k) && num(msg.d)) cast(room, { t: 'fx', id: me.id, k: msg.k | 0, d: msg.d | 0 }, ws); break;
-    case 'take': {
-      if (!entityId(msg.id)) return;
-      const id = msg.id, e = room.ents[id];
-      if (e && e.holder && room.players.has(e.holder) && e.holder !== me.id) return send(ws, { t: 'deny', id });
-      room.ents[id] = { ...(e || {}), holder: me.id }; cast(room, { t: 'ent', id, holder: me.id }, ws); break;
-    }
-    case 'drop': {
-      if (!entityId(msg.id)) return;
-      const id = msg.id, e = room.ents[id];
-      if (!e || e.holder !== me.id || !num(msg.x) || !num(msg.z) || !num(msg.h)) return;
-      room.ents[id] = { x: msg.x, z: msg.z, h: msg.h, holder: 0 }; cast(room, { t: 'ent', id, ...room.ents[id] }, ws); break;
-    }
-    case 'ball': {
-      if (!entityId(msg.id)) return;
-      const id = msg.id;
-      if (![msg.x, msg.z, msg.vx, msg.vz].every(num)) return;
-      room.ents[id] = { x: msg.x, z: msg.z, vx: msg.vx, vz: msg.vz, holder: 0 }; cast(room, { t: 'ball', id, x: msg.x, z: msg.z, vx: msg.vx, vz: msg.vz }, ws); break;
-    }
-  }
-}
+// ---------- the online world ----------
+// Who is in it and what they may send lives in client/js/room.js, shared with the iPad app's nearby games.
+// The world is made when the first player arrives and forgotten after it has been empty for a while.
+let world = null;
+const theWorld = () => world ??= createRoom({ code: WORLD, max: MAX_PLAYERS, newKey: () => randomBytes(16).toString('hex') });
+// What the room sees of a WebSocket: send only while it is open; close drops it at once.
+const conn = ws => ws.conn ??= { send: s => { if (ws.readyState === 1) ws.send(s); }, close: () => ws.terminate() };
 
 // When the page is hosted elsewhere (GitHub Pages), set ALLOWED_ORIGINS to its address, e.g. https://you.github.io
 const ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map(o => o.trim().replace(/\/+$/, '')).filter(Boolean);
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048, verifyClient: ({ origin }) => !ORIGINS.length || ORIGINS.includes(String(origin || '').replace(/\/+$/, '')) });
+// The iPad app (docs/IPAD-APP.md) always connects from this address. No website can use it.
+const APP_ORIGIN = 'capacitor://localhost';
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048, verifyClient: ({ origin }) => { const o = String(origin || '').replace(/\/+$/, ''); return !ORIGINS.length || o === APP_ORIGIN || ORIGINS.includes(o); } });
 wss.on('connection', ws => {
   ws.alive = true; ws.count = 0;
   ws.on('pong', () => { ws.alive = true; });
   ws.on('message', data => {
     if (++ws.count > 80) return;                       // per-second flood guard (reset below)
     let msg; try { msg = JSON.parse(data); } catch { return; }
-    if (msg && typeof msg === 'object' && !Array.isArray(msg)) handle(ws, msg);
+    theWorld().handle(conn(ws), msg);
   });
-  ws.on('close', () => leave(ws));
+  ws.on('close', () => world?.leave(conn(ws)));
   ws.on('error', () => {});
 });
-setInterval(() => {                                    // 10 Hz world updates
-  for (const room of rooms.values()) {
-    if (room.players.size < 2) continue;
-    const p = {}; for (const pl of room.players.values()) if (pl.s) p[pl.id] = pl.s;
-    cast(room, { t: 'u', p });
-  }
-}, 100);
+setInterval(() => world?.tick(), 100);                 // 10 Hz world updates
 setInterval(() => { for (const ws of wss.clients) ws.count = 0; }, 1000);
 setInterval(() => {
   for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); }
-  const now = Date.now(); for (const [code, r] of rooms) if (!r.players.size && r.emptySince && now - r.emptySince > EMPTY_ROOM_TTL) rooms.delete(code);
+  if (world && !world.size && world.emptySince && Date.now() - world.emptySince > EMPTY_ROOM_TTL) world = null;
 }, 30000);
 
 server.listen(PORT, '0.0.0.0', () => {

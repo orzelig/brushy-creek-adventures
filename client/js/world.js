@@ -445,7 +445,7 @@ export async function initWorld(scene, progress = () => {}) {
   for (const pk of M.parks) idx(pk.p, { p: pk.p, per: /Golf/.test(pk.n || '') ? 1500 : /Greenbelt|Preserve/.test(pk.n || '') ? 170 : 430 });
   W.streamIdx = new Map(); for (const s of M.streams) { const L = pathLen(s.p); for (let d = 0; d < L; d += 7) { at(s.p, d, o); const k = ckey(o.x, o.z); let l = W.streamIdx.get(k); if (!l) W.streamIdx.set(k, l = []); l.push(o.x, o.z, o.dx, o.dz, SW[s.k]); } }
   // Walls, measured on the real outline. The grid alone lets a kid stand with the head, the backpack or a foot inside a wall or a window sill.
-  W.wall = wallIndex(M.buildings, cell);
+  W.wall = wallIndex(M.buildings.filter(b => b.h), cell);      // only buildings that are drawn have walls
   // Open water, measured on the real outline and not on the coarse grid: true only where the drawn water is, at least `margin` metres from its edge.
   { const lakes = M.water.map(w => ({ p: w.p, b: bbox(w.p) })), pools = M.pools.map(w => ({ p: w.p, b: bbox(w.p) })), creeks = M.streams.map(w => ({ p: w.p, b: bbox(w.p), w: SW[w.k] / 2 }));
     const inside = (l, x, z, pad) => x >= l.b[0] - pad && x <= l.b[2] + pad && z >= l.b[1] - pad && z <= l.b[3] + pad;

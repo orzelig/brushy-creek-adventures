@@ -327,7 +327,25 @@ let glassM = null; const basics = new Map(), basic = c => { let m = basics.get(c
 // the back half of a cabin shape, used as the Cybercab's painted fastback over its glass
 let cabShell = null; const rearOf = q => geo('rear' + q.uuid, () => { const P = q.attributes.position, N = q.attributes.normal, p = [], n = []; for (let i = 0; i < P.count; i += 3) if (Math.min(P.getZ(i), P.getZ(i + 1), P.getZ(i + 2)) < .1) for (let k = i; k < i + 3; k++) { p.push(P.getX(k), P.getY(k), Math.min(.1, P.getZ(k))); n.push(N.getX(k), N.getY(k), N.getZ(k)); } const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); return r; });
 function tesla(g, kind, n) {
-  teslaBody(g, kind, n); const sh = softShade(g, 1); sh.scale.set(1.25, 1, kind === 'cab' ? 2.3 : 2.7); sh.material = carShade || (carShade = sh.material.clone()); carShade.opacity = .34;      // one soft flat shadow, and no striped sun shadow
+  teslaBody(g, kind, n); fuseCar(g, kind + (kind === 'cab' ? '' : n % 5)); const sh = softShade(g, 1); sh.scale.set(1.25, 1, kind === 'cab' ? 2.3 : 2.7); sh.material = carShade || (carShade = sh.material.clone()); carShade.opacity = .34;      // one soft flat shadow, and no striped sun shadow
+}
+// Fewer draw calls for a car: the fixed parts of the body that have the same material become one mesh.
+// Doors, wheels, glass and each part that the game keeps a reference to stay as they are.
+const _fv = new THREE.Vector3(), _fm = new THREE.Matrix3();
+function fuseCar(g, key) {
+  const keep = new Set(), note = o => { if (!o || typeof o !== 'object') return; if (o.isObject3D) keep.add(o); else if (!o.isMaterial && !o.isBufferGeometry) for (const k in o) note(o[k]); };
+  note(g.userData);
+  const sets = new Map();
+  for (const c of g.children) { const m = c.material; if (!c.isMesh || keep.has(c) || c.children.length || !c.visible || c.renderOrder || c.name || Object.keys(c.userData).length || Array.isArray(m) || m.transparent || m.vertexColors || !c.geometry.attributes.normal) continue;
+    let l = sets.get(m); if (!l) sets.set(m, l = []); l.push(c); }
+  let gi = 0;
+  for (const [m, l] of sets) { if (l.length < 2) continue; const ck = 'fuse' + key + ':' + gi++; let total = 0; for (const c of l) total += (c.geometry.index || c.geometry.attributes.position).count;
+    let q = geos.get(ck); if (q && q.userData.src !== total) q = null;
+    if (!q) { const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3); let o = 0;
+      for (const c of l) { c.updateMatrix(); _fm.getNormalMatrix(c.matrix); const sg = c.geometry, P = sg.attributes.position, N = sg.attributes.normal, ix = sg.index, cnt = ix ? ix.count : P.count;
+        for (let i = 0; i < cnt; i++) { const j = ix ? ix.getX(i) : i; _fv.fromBufferAttribute(P, j).applyMatrix4(c.matrix); pos[o] = _fv.x; pos[o + 1] = _fv.y; pos[o + 2] = _fv.z; _fv.fromBufferAttribute(N, j).applyMatrix3(_fm).normalize(); nor[o] = _fv.x; nor[o + 1] = _fv.y; nor[o + 2] = _fv.z; o += 3; } }
+      q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(pos, 3)); q.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); q.userData.src = total; if (!geos.has(ck)) geos.set(ck, q); }
+    const one = new THREE.Mesh(q, m); one.castShadow = l[0].castShadow; one.receiveShadow = l[0].receiveShadow; for (const c of l) g.remove(c); g.add(one); }
 }
 // A door on a hinge. swing(k) moves it: 0 is closed, 1 is open.
 function hinge(g, set, sd, x, y, z, move) { const d = new THREE.Group(); d.position.set(x, y, z); d.userData.k = 0; d.userData.swing = k => { d.userData.k = k; move(d, k); }; g.add(d); (g.userData[set] || (g.userData[set] = {}))[sd] = d; return d; }

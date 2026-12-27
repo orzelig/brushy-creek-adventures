@@ -542,6 +542,8 @@ const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefau
 tap($('act'), doAction); tap($('jump'), () => { G.input.jump = true; });
 
 // ---------- main loop ----------
+// add ?fps to the address to see the frame rate, for speed tests on a real device
+const fpsBox = /[?&]fps\b/.test(location.search) ? document.body.appendChild(Object.assign(document.createElement('div'), { textContent: '… fps', style: 'position:fixed;left:50%;top:env(safe-area-inset-top,0);transform:translateX(-50%);z-index:99;padding:4px 10px;border-radius:0 0 10px 10px;background:#000a;color:#fff;font:700 16px system-ui;pointer-events:none' })) : null;
 const clock = new THREE.Clock(); let frame = 0, lastPlace = '', fpsT = 0, fpsN = 0, slow = 0; const seen = new Set(), mctx = $('map').getContext('2d');
 function loop() {
   const dt = Math.min(.1, clock.getDelta()), me = G.me; frame++;
@@ -594,7 +596,7 @@ function loop() {
   renderer.render(scene, camera);
   G.shutter?.(renderer.domElement);
   // step graphics down automatically on slower tablets
-  fpsT += dt; fpsN++; if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = fpsN = 0; if (playing && !qManual && fps < 24 && qName !== 'low') { if (++slow >= 2) { slow = 0; applyQuality(qName === 'high' ? 'medium' : 'low'); G.toast('Graphics set to ' + QUALITY[qName].label + ' so the game runs smoothly.'); } } else slow = 0; }
+  fpsT += dt; fpsN++; if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = fpsN = 0; if (fpsBox) fpsBox.textContent = `${fps.toFixed(0)} fps · ${qName}`; if (playing && !qManual && fps < 24 && qName !== 'low') { if (++slow >= 2) { slow = 0; applyQuality(qName === 'high' ? 'medium' : 'low'); G.toast('Graphics set to ' + QUALITY[qName].label + ' so the game runs smoothly.'); } } else slow = 0; }
 }
 
 // ---------- go ----------

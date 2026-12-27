@@ -190,7 +190,8 @@ export async function initWorld(scene, progress = () => {}) {
   const real = await fetch('data/real.json' + new URL(import.meta.url).search).then(r => r.ok ? r.json() : null).catch(() => null);
   W.realTrees = new Map();
   if (real) { M.buildings.forEach((b, i) => { b.eave = real.heights[i * 2]; b.ridge = real.heights[i * 2 + 1]; });
-    for (let i = 0; i < real.trees.length; i += 3) { const k = ckey(real.trees[i], real.trees[i + 1]); let a = W.realTrees.get(k); if (!a) W.realTrees.set(k, a = []); a.push(real.trees[i], real.trees[i + 1], real.trees[i + 2]); } }
+    for (let i = 0; i < real.trees.length; i += 3) { const k = ckey(real.trees[i], real.trees[i + 1]); let a = W.realTrees.get(k); if (!a) W.realTrees.set(k, a = []); a.push(real.trees[i], real.trees[i + 1], real.trees[i + 2]); }
+    for (const [k, a] of W.realTrees) W.realTrees.set(k, new Int16Array(a)); real.trees = real.heights = null; }      // compact lists, and the source lists are released
   for (const k of ['roads', 'buildings', 'water', 'streams', 'parks', 'woods', 'grass', 'pitches', 'playgrounds', 'parking', 'pools', 'golf', 'sand', 'shelters', 'piers', 'labels', 'grounds', 'markers']) M[k] = M[k] || [];
   addHomePool(M); addSchool(M);
   for (const k of ['trees', 'benches', 'bins', 'stops', 'discgolf', 'picnic', 'fitness']) M[k] = M[k] || [];

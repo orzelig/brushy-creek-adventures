@@ -298,6 +298,9 @@ let cabShell = null; const rearOf = q => geo('rear' + q.uuid, () => { const P = 
 function tesla(g, kind, n) {
   teslaBody(g, kind, n); const sh = softShade(g, 1); sh.scale.set(1.5, 1, kind === 'cab' ? 2.5 : 2.95); sh.material = carShade || (carShade = sh.material.clone()); carShade.opacity = .34;      // one soft flat shadow, and no striped sun shadow
 }
+// A door on a hinge. swing(k) moves it: 0 is closed, 1 is open.
+function hinge(g, set, sd, x, y, z, move) { const d = new THREE.Group(); d.position.set(x, y, z); d.userData.k = 0; d.userData.swing = k => { d.userData.k = k; move(d, k); }; g.add(d); (g.userData[set] || (g.userData[set] = {}))[sd] = d; return d; }
+const inside = () => lam(0x23262c);
 function teslaBody(g, kind, n) {
   const v = kind === 'cab' ? 5 : n % 5; glassM = glassM || new THREE.MeshBasicMaterial({ color: 0x7cc4ea, transparent: true, opacity: .38, depthWrite: false });
   if (v === 4) {                                        // the angular steel truck
@@ -305,6 +308,8 @@ function teslaBody(g, kind, n) {
     const body = geo('ctruck', () => { const q = new THREE.ExtrudeGeometry(sh, { depth: 2, bevelEnabled: false }); q.translate(0, 0, -1); q.rotateY(-Math.PI / 2); return q; }); add(body, lam(0xb4b9bf), 0, 0, 0, g);
     add(bx(1.8, .04, 1.9), glassM, 0, 1.56, 1.5, g).rotation.x = .38; for (const s of [-1, 1]) add(bx(.04, .34, 1.9), glassM, s * 1.01, 1.38, .1, g);
     add(bx(1.9, .05, .05), basic(0xffffff), 0, 1.0, 2.71, g); add(bx(1.9, .06, .05), basic(0xff3b30), 0, 1.2, -2.71, g);
+    for (const sd of [-1, 1]) { add(bx(.012, .42, 1), inside(), sd * 1.006, .8, .36, g);          // four normal doors: the front pair opens
+      const d = hinge(g, 'doors', sd, sd * 1.02, 0, .9, (d, k) => { d.rotation.y = -sd * 1.15 * k; }); add(bx(.05, .5, 1.06), lam(0xb4b9bf), sd * .02, .78, -.54, d); add(bx(.02, .035, .16), lam(0x2a2d33), sd * .05, .95, -.95, d); }
     fitMotor(g, 'truck', 5.4); return;
   }
   const cab = v === 5, tall = v === 1 || v === 3, len = cab ? 3.9 : v === 2 || v === 3 ? 4.8 : 4.5, c = paint(cab ? 0xd4b566 : TCOL[(n * 7 + 3) % TCOL.length]);
@@ -318,12 +323,20 @@ function teslaBody(g, kind, n) {
     add(rbox(1.96, .16, len + .06, .07), lam(0x2a2d33), 0, .45, 0, g);
   }
   add(rbox(1.7, .13, .08, .03), basic(0xff3b30), 0, .88, -len / 2 + .02, g);
-  if (!cab) {                                           // front doors on hinges, with the dark inside of the car behind them
-    g.userData.doors = {};
-    for (const sd of [-1, 1]) { add(bx(.012, .5, 1.02), lam(0x23262c), sd * .962, .74, .3, g);
-      const d = new THREE.Group(); d.position.set(sd * .97, 0, .84); g.add(d); g.userData.doors[sd] = d;
-      add(rbox(.05, .58, 1.1, .02), c, sd * .024, .73, -.55, d); add(bx(.02, .035, .16), lam(0x2a2d33), sd * .055, .9, -.92, d);
-      add(bx(.022, .34, .96), glassM, sd * -.05, 1.19, -.58, d).rotation.z = sd * .33; }
+  for (const sd of [-1, 1]) {
+    if (cab) {                                          // two butterfly doors: hinged at the top front, they swing up and out by themselves
+      add(bx(.012, .5, 1.2), inside(), sd * .962, .74, .05, g);
+      const d = hinge(g, 'doors', sd, sd * .9, 1.32, .72, (d, k) => { d.rotation.z = sd * 1.3 * k; d.rotation.y = -sd * .42 * k; });
+      add(rbox(.05, .62, 1.3, .02), c, sd * .09, -.6, -.68, d); add(bx(.025, .26, 1.05), glassM, sd * .02, -.14, -.7, d).rotation.z = sd * .3; continue; }
+    add(bx(.012, .5, 1.02), inside(), sd * .962, .74, .3, g);          // front doors on hinges, with the dark inside of the car behind them
+    const d = hinge(g, 'doors', sd, sd * .97, 0, .84, (d, k) => { d.rotation.y = -sd * 1.15 * k; });
+    add(rbox(.05, .58, 1.1, .02), c, sd * .024, .73, -.55, d); add(bx(.02, .035, .16), lam(0x2a2d33), sd * .055, .9, -.92, d);
+    add(bx(.022, .34, .96), glassM, sd * -.05, 1.19, -.58, d).rotation.z = sd * .33;
+    if (v === 3) {                                      // Model X: the rear doors are falcon wings. They are hinged at the roof, lift up, and fold in the middle
+      add(bx(.012, .5, .7), inside(), sd * .962, .74, -.66, g);
+      const up = hinge(g, 'falcon', sd, sd * .45, 1.7, -.66, (a, k) => { a.rotation.z = sd * 1.1 * k; a.children[1].rotation.z = sd * (.16 - .8 * k); });
+      add(rbox(.36, .05, .74, .02), c, sd * .17, 0, 0, up); const low = new THREE.Group(); low.position.set(sd * .34, -.01, 0); low.rotation.z = sd * .16; up.add(low);
+      add(bx(.03, .58, .72), glassM, 0, -.3, 0, low); add(rbox(.05, .62, .74, .02), c, sd * .03, -.9, 0, low); }
   }
   fitMotor(g, kind, len);
 }

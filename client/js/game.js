@@ -454,27 +454,31 @@ function boardStep(me, dt, inp) {
     me.x = ax + (b.sx - ax) * go; me.z = az + (b.sz - az) * go; me.h = turn(turn(b.h0, far > .25 ? Math.atan2(b.dx - b.x0, b.dz - b.z0) : b.h0, sm01(k / .1)), e.h, sm01((k - .3) / .4)); }
   else { open = sm01(k / .26) * (1 - sm01((k - .78) / .22)); go = 1 - sm01((k - .28) / .4); me.x = b.dx + (b.sx - b.dx) * go; me.z = b.dz + (b.sz - b.dz) * go; me.h = e.h; }
   let y = b.gy + (b.sy - b.gy) * go; me.anim = go > .78 ? VEH[e.type].anim : 0; me.speed = walk;
-  if (door) door.rotation.y = -b.side * 1.15 * open;
-  if (k >= 1 || skip) { if (door) door.rotation.y = 0; me.board = null; me.speed = 0;
+  if (door) door.userData.swing(open);
+  if (k >= 1 || skip) { if (door) door.userData.swing(0); me.board = null; me.speed = 0;
     if (!b.out) { mountNow(e); me.x = b.sx; me.z = b.sz; me.y = b.sy - VEH[e.type].seat; me.anim = VEH[e.type].anim; y = b.sy; }
     else { me.x = b.dx; me.z = b.dz; me.h = e.h; me.y = y = b.gy; me.anim = 0; settle(e); } }
   else me.y = y;
   me.model.position.set(me.x, y, me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed, true); groundShade(me.model, me.x, me.z, y, me.anim, 0, me.anim !== 0); share(dt);
-  if (me.board) { const u = me.model.userData, mid = Math.sin(Math.PI * clamp(go, 0, 1)), r = open * (1 - go), arm = u.arms[b.side < 0 ? 1 : 0];      // bend under the roof, and one hand on the door
+  if (me.board) { const u = me.model.userData, mid = Math.sin(Math.PI * clamp(go, 0, 1)), r = e.type === 'cab' ? 0 : open * (1 - go), arm = u.arms[b.side < 0 ? 1 : 0];      // bend under the roof, and one hand on the door
     u.inner.rotation.x += .6 * mid; u.inner.position.y -= .24 * mid; u.head.rotation.x += .3 * mid;
     arm.rotation.z = (b.side < 0 ? 1 : -1) * (.22 + 1.05 * r); arm.rotation.x -= .45 * r; }
 }
 // Friends: a car door opens while a friend on foot is at the door, and closes when the friend sits or goes away.
 function otherDoors(dt) {
-  for (const e of nearEnts) { const ds = e.type === 'car' && e.model && e.model.visible && e.model.userData.doors; if (!ds || G.me.board && G.me.board.e === e) continue;
+  for (const e of nearEnts) { const ds = (e.type === 'car' || e.type === 'cab') && e.model && e.model.visible && e.model.userData.doors; if (!ds || G.me.board && G.me.board.e === e) continue;
     const S = carPt(e, -(VEH.car.off || 0), 0);
     for (const sd of [-1, 1]) { const H = carPt(e, sd * 1.5, -.3); let want = 0;
       for (const o of G.others.values()) if (o.has && !o.v && !o.ride) { const dS = hyp(o.x - S.x, o.z - S.z), dH = hyp(o.x - H.x, o.z - H.z); if (dS > .3 && dS < 1.75 && dH < 1.1) want = 1; }
-      const d = ds[sd], cur = Math.abs(d.rotation.y) / 1.15; if (!want && !cur) continue; d.rotation.y = -sd * 1.15 * (cur + clamp(want - cur, -dt * 4.5, dt * 4.5)); } }
+      const d = ds[sd], cur = d.userData.k; if (!want && !cur) continue; d.userData.swing(cur + clamp(want - cur, -dt * 4.5, dt * 4.5)); } }
+  const wings = m => { const f = m && m.userData.falcon, T = f && m.userData.falconT; if (!T) return; const k = (G.t - T) / 1.5, o = k >= 1 ? 0 : sm01(k / .3) * (1 - sm01((k - .7) / .3)); for (const sd of [-1, 1]) f[sd].userData.swing(o); if (k >= 1) m.userData.falconT = 0; };
+  wings(G.me.vehModel); for (const o of G.others.values()) wings(o.vehModel);
 }
+// A friend gets into or out of the rear seats: the falcon-wing doors of a Model X lift and close again.
+function falcon(id) { const me = G.me; let m = me.veh && me.veh.id === id ? me.vehModel : null; if (!m) for (const q of G.others.values()) if (q.v === id) m = q.vehModel; if (m && m.userData.falcon) m.userData.falconT = G.t; }
 function mount(e) {
   const me = G.me; if (me.board) return;
-  if (e.type === 'car' && e.model && e.model.userData.doors && hyp(me.x - e.x, me.z - e.z) < 7) return startBoard(e, false);
+  if ((e.type === 'car' || e.type === 'cab') && e.model && e.model.userData.doors && hyp(me.x - e.x, me.z - e.z) < 7) return startBoard(e, false);
   mountNow(e);
 }
 function mountNow(e) {
@@ -509,8 +513,8 @@ function tidy(e, px, pz) {
 }
 function dismount(silent) {
   const me = G.me, e = me.veh; if (!e) return true; if (me.board) return false;
-  if (silent !== true && e.type === 'car') {                // the car stays where it is, and the driver gets out through the door
-    const off = VEH.car.off; e.h = me.h; e.x = me.x + Math.cos(me.h) * off; e.z = me.z - Math.sin(me.h) * off; e.holder = 0; me.veh = null; detachVeh(me); entAcc = 1;
+  if (silent !== true && (e.type === 'car' || e.type === 'cab')) {                // the car stays where it is, and the driver gets out through the door
+    const off = VEH[e.type].off; e.h = me.h; e.x = me.x + Math.cos(me.h) * off; e.z = me.z - Math.sin(me.h) * off; e.holder = 0; me.veh = null; detachVeh(me); entAcc = 1;
     if (e.model) { e.model.visible = true; e.model.position.set(e.x, cell(e.x, e.z) === 3 ? .2 : .03, e.z); e.model.rotation.set(0, e.h, 0); }
     G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); startBoard(e, true); return true; }
   let land = null;
@@ -700,8 +704,8 @@ const ridersOf = id => { const a = []; for (const o of G.others.values()) if (o.
 function seatAt(d, type, seat, out) { const q = SEATS[type][seat] || SEATS[type][0], c = Math.cos(d.h), sn = Math.sin(d.h); out.x = d.x + c * q[0] + sn * q[1]; out.z = d.z - sn * q[0] + c * q[1]; return out; }
 function nearRide() { const me = G.me; let best = null, bd = 3.8; for (const o of G.others.values()) { if (!o.has || !o.v) continue; const ent = G.ents.get(o.v); if (!ent || !SEATS[ent.type]) continue; const d = hyp(o.x - me.x, o.z - me.z) - (VEH[ent.type].long ? 1.5 : 0); if (d < bd && ridersOf(ent.id).length < SEATS[ent.type].length) { bd = d; best = o; } } return best; }
 function freeSeat(id, type) { const used = new Set(ridersOf(id).map(r => r.seat)); for (let i = 0; i < SEATS[type].length; i++) if (!used.has(i)) return i; return -1; }
-function board(o) { const me = G.me, ent = G.ents.get(o.v); if (!ent) return; const seat = freeSeat(ent.id, ent.type); if (seat < 0) return G.toast('That one is full.'); me.ride = { o, id: ent.id, type: ent.type, seat }; me.sit = null; me.speed = 0; me.emote = null; stopFishing(); G.sfx('pop'); G.toast(ent.type === 'cab' ? `You are riding with ${o.name}. They pick where the cab goes.` : `You are riding with ${o.name}. They are driving.`); }
-function alight(why) { const me = G.me, r = me.ride; if (!r) return; me.ride = null; me.speed = 0;
+function board(o) { const me = G.me, ent = G.ents.get(o.v); if (!ent) return; const seat = freeSeat(ent.id, ent.type); if (seat < 0) return G.toast('That one is full.'); me.ride = { o, id: ent.id, type: ent.type, seat }; falcon(ent.id); me.sit = null; me.speed = 0; me.emote = null; stopFishing(); G.sfx('pop'); G.toast(ent.type === 'cab' ? `You are riding with ${o.name}. They pick where the cab goes.` : `You are riding with ${o.name}. They are driving.`); }
+function alight(why) { const me = G.me, r = me.ride; if (!r) return; falcon(r.id); me.ride = null; me.speed = 0;
   for (const side of [1, -1, 0]) { const d = VEH[r.type].long ? 2.6 : 2.1, x = r.o.x + Math.cos(r.o.h) * d * side, z = r.o.z - Math.sin(r.o.h) * d * side; if (!side || walkable(cell(x, z))) { me.x = x; me.z = z; break; } }
   if (why) G.toast(why); G.sfx('pop'); }
 const _seat = {};
@@ -985,6 +989,7 @@ function updateOthers(dt) {
     if (hyp(o.tx - o.x, o.tz - o.z) > 30) { o.x = o.tx; o.z = o.tz; } o.x += (o.tx - o.x) * k; o.z += (o.tz - o.z) * k; o.y += (o.ty - o.y) * k; o.h += angDiff(o.th, o.h) * k;
     const ent = o.v ? G.ents.get(o.v) : null; let type = ent ? ent.type : null; if (type !== o.vehType) attachVeh(o, ent); if (o.vid && o.vid !== o.v) { const pe = G.ents.get(o.vid); if (pe && pe.holder === o.id) pe.holder = 0; } o.vid = o.v;
     if (ent) { ent.x = o.x; ent.z = o.z; ent.h = o.h; if (!ent.holder) ent.holder = o.id; if (ent.model) ent.model.visible = false; }
+    if ((o.ride || 0) !== (o.wasRide || 0)) { falcon(o.ride || o.wasRide); o.wasRide = o.ride || 0; }
     if (o.ride && !ent) { const re = G.ents.get(o.ride), me = G.me; let d = me.veh && me.veh.id === o.ride ? me : null; if (!d) for (const q of G.others.values()) if (q.v === o.ride) d = q; if (d && re && SEATS[re.type]) { seatAt(d, re.type, o.seat, o); o.h = d.h; o.y = d.y; type = re.type; } }      // a passenger sits beside whoever drives
     if (o.emote && G.t > o.emote.until) o.emote = null;
     o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed, !type); groundShade(o.model, o.x, o.z, o.y, o.anim || 0, o.speed, !!type); setHand(o, o.item);

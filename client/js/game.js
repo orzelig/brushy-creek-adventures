@@ -495,9 +495,11 @@ function hopStep(me, dt, inp) {
   if (p.slide) { const s = p.slide, u = k >= 1 || skip ? 1 : sm01(k / .5); s.e.x = s.x0 + (s.x1 - s.x0) * u; s.e.z = s.z0 + (s.z1 - s.z0) * u; if (s.e.model) s.e.model.position.set(s.e.x, s.e.model.position.y, s.e.z); }      // a kayak slides into the water first
   me.x = p.a.x + (p.b.x - p.a.x) * w; me.z = p.a.z + (p.b.z - p.a.z) * w; me.h = p.a.h + angDiff(p.b.h, p.a.h) * w; me.speed = 0;
   let y = p.a.y + (p.b.y - p.a.y) * w + p.up * Math.sin(Math.PI * k); me.anim = k < .5 ? p.animA : p.animB;
-  if (k >= 1 || skip) { me.hop = null; me.x = p.b.x; me.z = p.b.z; me.h = p.b.h; y = p.b.y; me.anim = p.animB; if (p.done) p.done(); }
+  if (k >= 1 || skip) { me.hop = null; me.model.rotation.z = 0; me.x = p.b.x; me.z = p.b.z; me.h = p.b.h; y = p.b.y; me.anim = p.animB; if (p.done) p.done(); }
   me.y = y; me.model.position.set(me.x, y, me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, 0, me.anim === 0); groundShade(me.model, me.x, me.z, y, me.anim, 0, false); share(dt);
-  if (me.hop && !me.anim) { const u = me.model.userData, air = Math.sin(Math.PI * k); for (const l of u.legs) { l.rotation.x = -.7 * air; } u.legs.forEach(l => bendLeg(l, 1.1 * air)); for (const a of u.arms) a.rotation.x = -.9 * air; }      // knees up in the air
+  if (me.hop && p.leg) { const u = me.model.userData, air = Math.sin(Math.PI * Math.min(1, k * 1.15)), far = u.legs[p.leg > 0 ? 0 : 1], near = u.legs[p.leg > 0 ? 1 : 0];      // the far leg swings high to the side and over; the near leg stays straight
+    if (k < .5) { far.rotation.set(-.25 * air, 0, 0); near.rotation.set(0, 0, 0); } far.rotation.z += p.leg * 1.25 * air; far.rotation.x -= .3 * air; me.model.rotation.z = -p.leg * .16 * air; for (const a of u.arms) a.rotation.x = -1.1 * sm01(k * 2); if (k >= 1) me.model.rotation.z = 0; }
+  else if (me.hop && !me.anim) { const u = me.model.userData, air = Math.sin(Math.PI * k); for (const l of u.legs) { l.rotation.x = -.7 * air; } u.legs.forEach(l => bendLeg(l, 1.1 * air)); for (const a of u.arms) a.rotation.x = -.9 * air; }      // knees up in the air
 }
 function mount(e) {
   const me = G.me; if (me.board || me.hop) return;
@@ -506,7 +508,9 @@ function mount(e) {
     const a = { x: me.x, z: me.z, y: me.y, h: me.h }, off = VEH[e.type].off || 0; let slide = null;
     if (e.type === 'kayak') { const w = nearest(e.x, e.z, c => c === 2, 14); if (!w) return G.toast('This kayak is too far from the water.'); slide = { e, x0: e.x, z0: e.z, x1: w[0], z1: w[1] }; }
     const tx = slide ? slide.x1 : e.x - Math.cos(e.h) * off, tz = slide ? slide.z1 : e.z + Math.sin(e.h) * off;
-    return startHop(a, { x: tx, z: tz, y: rideY(e), h: e.h }, 0, VEH[e.type].anim, () => { const yy = me.y; mountNow(e); me.x = tx; me.z = tz; me.y = yy - VEH[e.type].seat; }, slide); }
+    startHop(a, { x: tx, z: tz, y: rideY(e), h: e.h }, 0, VEH[e.type].anim, () => { const yy = me.y; mountNow(e); me.x = tx; me.z = tz; me.y = yy - VEH[e.type].seat; }, slide);
+    if (me.hop && (e.type === 'bike' || e.type === 'scooter')) { me.hop.leg = (a.x - tx) * Math.cos(e.h) - (a.z - tz) * Math.sin(e.h) > 0 ? -1 : 1; me.hop.up = .16; me.hop.T = Math.max(me.hop.T, .72); }      // one leg goes over the saddle; this is a step, not a jump
+    return; }
   mountNow(e);
 }
 function mountNow(e) {

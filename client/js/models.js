@@ -282,7 +282,7 @@ export const VEH = {
   cart: { name: 'golf cart', label: 'Drive golf cart', seat: .42, anim: 9, speed: 14, turn: 2.6 },
   trolley: { name: 'shopping cart', label: 'Push cart', seat: 0, anim: 0, speed: 8, turn: 4.5 },
   kayak: { name: 'kayak', label: 'Paddle kayak', seat: .02, anim: 10, speed: 6, turn: 2.6, water: true },
-  car: { name: 'car', label: 'Drive car', seat: .06, anim: 9, speed: 19, turn: 2.1, big: true, off: .4 },
+  car: { name: 'car', label: 'Drive car', seat: -.2, anim: 9, speed: 19, turn: 2.1, big: true, off: .4 },
   cab: { name: 'Cybercab', label: 'Ride the Cybercab', seat: .04, anim: 3, speed: 0, turn: 0, big: true, auto: true, off: .4 },
   bus: { name: 'school bus', label: 'Drive the school bus', seat: .06, anim: 9, speed: 13, turn: 1.25, big: true, long: true },
   firetruck: { name: 'fire truck', label: 'Drive the fire truck', seat: .06, anim: 9, speed: 15, turn: 1.35, big: true, long: true },
@@ -314,6 +314,13 @@ function tesla(g, kind, n) {
     add(rbox(1.96, .16, len + .06, .07), lam(0x2a2d33), 0, .45, 0, g);
   }
   add(bx(1.6, .07, .06), basic(0xff3b30), 0, .88, -len / 2 + .02, g);
+  if (!cab) {                                           // front doors on hinges, with the dark inside of the car behind them
+    g.userData.doors = {};
+    for (const sd of [-1, 1]) { add(bx(.012, .5, 1.02), lam(0x23262c), sd * .962, .74, .3, g);
+      const d = new THREE.Group(); d.position.set(sd * .97, 0, .84); g.add(d); g.userData.doors[sd] = d;
+      add(rbox(.05, .58, 1.1, .02), c, sd * .024, .73, -.55, d); add(bx(.02, .035, .16), lam(0x2a2d33), sd * .055, .9, -.92, d);
+      add(bx(.022, .34, .96), glassM, sd * -.05, 1.19, -.58, d).rotation.z = sd * .33; }
+  }
   fitMotor(g, kind, len);
 }
 // The school bus and the fire truck: big, slow and roomy. The front is +z, like every vehicle here.

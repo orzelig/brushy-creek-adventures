@@ -436,7 +436,37 @@ function itemAction(me) {
     G.sfx('blip');
   } };
 }
+// ---------- getting into and out of a car: walk to the door, the door opens, sit, the door closes ----------
+const BOARD = 1.15, sm01 = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
+const carPt = (e, lx, lz) => { const s = Math.sin(e.h), c = Math.cos(e.h); return { x: e.x + c * lx + s * lz, z: e.z - s * lx + c * lz }; };
+function startBoard(e, out) {
+  const me = G.me, a = carPt(e, -1.85, -.55), b = carPt(e, 1.85, -.55), clear = p => walkable(cell(p.x, p.z));
+  const side = out && !clear(a) && clear(b) ? 1 : -1, D = side < 0 ? a : b, S = carPt(e, -(VEH[e.type].off || 0), 0);
+  me.board = { e, out, side, t: G.t, x0: me.x, z0: me.z, h0: me.h, dx: D.x, dz: D.z, sx: S.x, sz: S.z, gy: cell(D.x, D.z) === 3 ? .2 : .02, sy: (cell(e.x, e.z) === 3 ? .2 : .03) + VEH[e.type].seat };
+  me.speed = 0; me.sit = null; me.emote = null; G.sfx('pop');
+}
+function boardStep(me, dt, inp) {
+  const b = me.board, e = b.e, k = (G.t - b.t) / BOARD, door = e.model && e.model.userData.doors && e.model.userData.doors[b.side];
+  if (hyp(inp.x, inp.y) < .3) b.rel = true; const skip = k > .12 && (b.rel && hyp(inp.x, inp.y) > .6 || inp.jump), turn = (from, to, t) => from + angDiff(to, from) * t;
+  const hOut = Math.atan2(b.side * Math.cos(e.h), -b.side * Math.sin(e.h)); let open, go, walk = 0;      // go: 0 beside the door, 1 in the seat
+  if (!b.out) { const w = sm01(k / .3), ax = b.x0 + (b.dx - b.x0) * w, az = b.z0 + (b.dz - b.z0) * w, far = hyp(b.dx - b.x0, b.dz - b.z0);
+    open = sm01((k - .06) / .26) * (1 - sm01((k - .78) / .22)); go = sm01((k - .36) / .36); walk = w < 1 ? Math.min(4, far / (.3 * BOARD)) : 0;
+    me.x = ax + (b.sx - ax) * go; me.z = az + (b.sz - az) * go; me.h = turn(turn(b.h0, far > .25 ? Math.atan2(b.dx - b.x0, b.dz - b.z0) : b.h0, sm01(k / .1)), e.h, sm01((k - .3) / .4)); }
+  else { open = sm01(k / .26) * (1 - sm01((k - .78) / .22)); go = 1 - sm01((k - .28) / .4); me.x = b.dx + (b.sx - b.dx) * go; me.z = b.dz + (b.sz - b.dz) * go; me.h = turn(hOut, e.h, go); }
+  let y = b.gy + (b.sy - b.gy) * go; me.anim = go > .45 ? VEH[e.type].anim : 0; me.speed = walk;
+  if (door) door.rotation.y = -b.side * 1.15 * open;
+  if (k >= 1 || skip) { if (door) door.rotation.y = 0; me.board = null; me.speed = 0;
+    if (!b.out) { mountNow(e); me.x = b.sx; me.z = b.sz; me.y = b.sy - VEH[e.type].seat; me.anim = VEH[e.type].anim; y = b.sy; }
+    else { me.x = b.dx; me.z = b.dz; me.h = hOut; me.y = y = b.gy; me.anim = 0; settle(e); } }
+  else me.y = y;
+  me.model.position.set(me.x, y, me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed, true); groundShade(me.model, me.x, me.z, y, me.anim, 0, me.anim !== 0); share(dt);
+}
 function mount(e) {
+  const me = G.me; if (me.board) return;
+  if (e.type === 'car' && e.model && e.model.userData.doors && hyp(me.x - e.x, me.z - e.z) < 7) return startBoard(e, false);
+  mountNow(e);
+}
+function mountNow(e) {
   const me = G.me;
   if (e.type === 'kayak') { const w = nearest(e.x, e.z, c => c === 2, 14); if (!w) return G.toast('This kayak is too far from the water.'); me.x = w[0]; me.z = w[1]; } else { me.x = e.x; me.z = e.z; }
   if (isDriver(e.type) && !G.driveTip) {
@@ -467,7 +497,11 @@ function tidy(e, px, pz) {
   else if (G.net && G.online) { G.net.send({ t: 'take', id: e.id }); G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); }      // tell everyone it is back
 }
 function dismount(silent) {
-  const me = G.me, e = me.veh; if (!e) return true;
+  const me = G.me, e = me.veh; if (!e) return true; if (me.board) return false;
+  if (silent !== true && e.type === 'car') {                // the car stays where it is, and the driver gets out through the door
+    const off = VEH.car.off; e.h = me.h; e.x = me.x + Math.cos(me.h) * off; e.z = me.z - Math.sin(me.h) * off; e.holder = 0; me.veh = null; detachVeh(me); entAcc = 1;
+    if (e.model) { e.model.visible = true; e.model.position.set(e.x, cell(e.x, e.z) === 3 ? .2 : .03, e.z); e.model.rotation.set(0, e.h, 0); }
+    G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); startBoard(e, true); return true; }
   let land = null;
   if (e.type === 'kayak') { land = nearest(me.x, me.z, walkable, 11); if (!land) { if (!silent) G.toast('Paddle closer to the shore first.'); return false; } }
   e.x = me.x; e.z = me.z; e.h = me.h; e.holder = 0; me.veh = null; detachVeh(me); entAcc = 1; settle(e); if (VEH[e.type].big) { me.x = e.x; me.z = e.z; }
@@ -823,6 +857,7 @@ function bump() {
 function share(dt) { const me = G.me; sendAcc += dt; if (G.net && G.online && sendAcc > .1) { sendAcc = 0; const r = v => Math.round(v * 100) / 100; G.net.send({ t: 's', s: [r(me.x), r(me.z), r(me.y), r(me.h), me.anim, me.veh ? me.veh.id : 0, me.item, r(me.speed), me.ride ? me.ride.id : 0, me.ride ? me.ride.seat : me.auto ? destinationCode(me.auto.name) : 0] }); } }
 function updateMe(dt) {
   const me = G.me, inp = G.input; let mag = Math.min(1, hyp(inp.x, inp.y));
+  if (me.board) { boardStep(me, dt, inp); inp.jump = false; return; }
   if (me.slide || me.ride) me.runTime = 0;
   if (me.slide) {                                             // climb the ladder, then whoosh down
     if (me.emote?.toy) me.emote = null;

@@ -288,9 +288,6 @@ export async function initWorld(scene, progress = () => {}) {
     if (b.eave) b.h = clamp(b.eave, 2.6, 30);
     rasterPoly(p, 1);
     if (!inBounds(cx, cz)) return;
-    { // One flat shadow on the lawn beside each building, away from the sun. Paths and roads lie over it.
-      const L = Math.min(b.h, 7) * .62, ox = -.72 * L, oz = -.69 * L, sc = C(0x4f8c3d), q = []; for (let i = 0; i <= n; i++) q.push(p[i * 2] + ox, p[i * 2 + 1] + oz); fill(flat, q, .152, sc);
-      for (let i = 0; i < n; i++) { const a = [p[i * 2], .152, p[i * 2 + 1]], c = [p[i * 2 + 2], .152, p[i * 2 + 3]], a2 = [a[0] + ox, .152, a[2] + oz], c2 = [c[0] + ox, .152, c[2] + oz]; tri(flat, a, c, c2, sc); tri(flat, a, c2, c, sc); tri(flat, a, c2, a2, sc); tri(flat, a, a2, c2, sc); } }
     let front = -1;
     if (!b.big) { let bd = 46, rx = 0, rz = 0, rw = 7; const kx = Math.floor(cx / 32), kz = Math.floor(cz / 32);
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const a = rh.get((kx + dx) + ',' + (kz + dz)); if (a) for (let i = 0; i < a.length; i += 3) { const d = hyp(a[i] - cx, a[i + 1] - cz); if (d < bd) { bd = d; rx = a[i]; rz = a[i + 1]; rw = a[i + 2]; } } }
@@ -575,6 +572,15 @@ function dropChunk(c) { W.foliage.remove(c); W.solids.delete(c.cx + ',' + c.cz);
 
 const SOLID = { merry: 1.7, climb: 1.6, bubbler: .3, fountain: 2.2, statue: 1.1, bleachers: -1, bikefix: .25, tower: 4.5, lamp: .22, bin: .38, mail: .2, stop: .12, sign: .12, bench: .7, table: 1.05, hoop: .18, basket: .3, spring: .45, flagpole: .3, plaque: .2, tether: .15, library: .3, bed: 1.2, barrel: .5, hydrant: .26, trash: .6, shed: 1.6, flag: .08, bus: -1, firetruck: -1 };
 // A generator: it pauses (yield) whenever its few milliseconds for this frame are used up.
+// One flat shadow on the lawn beside each building, away from the sun. Paths and roads lie over it.
+// It is part of the chunk, not of the map-wide ground layer: for the full map it is 800 000 triangles in each frame.
+function lawnShade(acc, b) {
+  const p = b.p, n = p.length / 2 - 1; if (n < 3) return; const L = Math.min(b.h, 7) * .62, ox = -.72 * L, oz = -.69 * L, sc = C(0x4f8c3d), q = [], y = .152;
+  for (let i = 0; i <= n; i++) q.push(p[i * 2] + ox, p[i * 2 + 1] + oz); fill(acc, q, y, sc);
+  for (let i = 0; i < n; i++) { const ax = p[i * 2], az = p[i * 2 + 1], bx = p[i * 2 + 2], bz = p[i * 2 + 3], s = (bx - ax) * oz - (bz - az) * ox > 0, k = acc.count;      // the strip between the wall and the moved outline
+    acc.v(ax, y, az, 0, 1, 0, sc); acc.v(bx, y, bz, 0, 1, 0, sc); acc.v(bx + ox, y, bz + oz, 0, 1, 0, sc); acc.v(ax + ox, y, az + oz, 0, 1, 0, sc);
+    s ? acc.idx.push(k, k + 2, k + 1, k, k + 3, k + 2) : acc.idx.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+}
 function* buildChunk(cx, cz, lod) {
   const late = () => performance.now() > W._dl;
   const key = cx + ',' + cz, group = new THREE.Group(), acc = new Acc(), pl = new Acc(), R = rng(cx * 73856093 ^ cz * 19349663), x0 = cx * CH, z0 = cz * CH;
@@ -582,7 +588,7 @@ function* buildChunk(cx, cz, lod) {
   // ----- buildings -----
   const blist = W.bchunks.get(key) || [];
   const boards = [];
-  for (const b of blist) { b.kind ? landmark(acc, b, lod, boards) : house(acc, b, lod, boards); if (late()) yield; }
+  for (const b of blist) { b.kind ? landmark(acc, b, lod, boards) : house(acc, b, lod, boards); lawnShade(acc, b); if (late()) yield; }
   // ----- props -----
   const signs = [];
   const sol = [];                     // round things you bump into: x, z, radius

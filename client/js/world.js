@@ -217,7 +217,7 @@ export async function initWorld(scene, progress = () => {}) {
   W.lots = [...M.parking, ...M.playgrounds, ...M.pitches, ...M.pools].map(o => ({ p: o.p, b: bbox(o.p) }));      // no tree may stand on a paved lot, a playground, a sports field or a pool
   for (const o of M.pitches) { const ball = /baseball|softball/.test(o.s) && diamond(flat, o.p); if (!ball) fill(flat, o.p, .14, C(SPORT[o.s] || 0x7cc95a)); ribbon(flat, o.p, .35, .16, K.white, false); }
   for (const o of M.playgrounds) { fill(flat, o.p, .146, K.chip); ribbon(flat, o.p, .5, .164, C(0xa9743f), false); }
-  for (const o of M.pools) { ribbon(flat, o.p, 2.4, .136, K.concrete, false); }
+  for (const o of M.pools) { ribbon(flat, o.p, 2.4, .136, K.concrete, false); ribbon(flat, o.p, .5, .176, C(0xf4f1e8), false); }
   for (const s of M.streams) { ribbon(flat, s.p, SW[s.k] + 4.6, .10, K.edge); ribbon(flat, s.p, SW[s.k] + 3, .115, K.bank); ribbon(flat, s.p, SW[s.k] + 1.2, .13, K.bank2); }
   for (const w of M.water) { ribbon(flat, w.p, 7, .10, K.edge, false); ribbon(flat, w.p, 5, .115, K.bank, false); ribbon(flat, w.p, 2, .13, K.bank2, false); }
   await tick();
@@ -395,6 +395,10 @@ export async function initWorld(scene, progress = () => {}) {
   W.splash = pad ? { x: pad.x, z: pad.z } : { x: T[0] - inx * 26 + inz * 14, z: T[1] - inz * 26 - inx * 14 };
   // no trees on the splash pad or on the real playground things
   W.keepClear = [[W.splash.x, W.splash.z, 13], ...(W.camp ? [[W.camp.x, W.camp.z, 9]] : []), ...REAL.filter(t => t.k !== 'splash').map(t => t.k === 'zip' ? [(t.x + t.e[0]) / 2, (t.z + t.e[1]) / 2, 10] : [t.x, t.z, t.k === 'tower' ? 8 : 4])];
+  for (const pool of M.pools) { const p = pool.p, n = p.length / 2 - 1; if (n < 3) continue; const [cx, cz] = centroid(p.slice(0, n * 2)); let bl = 0, bi = 0;      // a steel ladder at the middle of the longest side
+    for (let i = 0; i < n; i++) { const l = hyp(p[i * 2 + 2] - p[i * 2], p[i * 2 + 3] - p[i * 2 + 1]); if (l > bl) { bl = l; bi = i; } } if (bl < 2.5) continue;
+    const mx = (p[bi * 2] + p[bi * 2 + 2]) / 2, mz = (p[bi * 2 + 1] + p[bi * 2 + 3]) / 2; let nx = -(p[bi * 2 + 3] - p[bi * 2 + 1]) / bl, nz = (p[bi * 2 + 2] - p[bi * 2]) / bl; if (nx * (mx - cx) + nz * (mz - cz) < 0) { nx = -nx; nz = -nz; }
+    addProp({ t: 'ladder', x: mx - nx * .15, z: mz - nz * .15, r: Math.atan2(nx, nz) }); }
   for (const pool of M.pools) if (pool.n) { const [x, z] = centroid(pool.p); W.seeds.balls.push([x + 6, z + 6, 2]); }
 
   for (let i = 0; i < M.fitness.length; i += 2) if (inBounds(M.fitness[i], M.fitness[i + 1]) && cell(M.fitness[i], M.fitness[i + 1]) !== 1) addProp({ t: 'fitness', x: M.fitness[i], z: M.fitness[i + 1], r: (i * 1.7) % 3.1 });
@@ -823,6 +827,8 @@ function drawProp(a, o, lod, boards) {
         if (o.path) { box(a, rx, 1.0, rz, o.len, .1, .1, r, wood); box(a, rx, .6, rz, o.len, .07, .07, r, wood); const k = Math.max(2, Math.round(o.len / 2.2)); for (let j = 0; j <= k; j++) { const [px, pz] = L((j / k - .5) * o.len, s * half); box(a, px, .55, pz, .13, 1.1, .13, r, dk); } }
         else { box(a, rx, .45, rz, o.len, .7, .3, r, con); box(a, rx, .84, rz, o.len + .2, .1, .4, r, C(0xe3dfd4)); } }
       break; }
+    case 'ladder': { const steel = C(0xd7dde3); for (const s of [-.26, .26]) { const [px, pz] = L(s, 0), [qx, qz] = L(s, .42), [mx, mz] = L(s, .21); cyl(a, px, -.3, pz, .04, .04, 1.3, steel, 6); cyl(a, qx, .12, qz, .04, .04, .88, steel, 6); box(a, mx, 1.0, mz, .08, .08, .5, r, steel); }
+      for (const y of [.02, .34]) box(a, x, y, z, .52, .05, .12, r, steel); break; }
     case 'bench': { const w = C(0xb9864f), m = C(0x555b63); box(a, x, .5, z, 1.7, .1, .5, r, w); { const [bx, bz] = L(0, -.22); box(a, bx, .85, bz, 1.7, .5, .08, r, w); } for (const s of [-.7, .7]) { const [lx, lz] = L(s, 0); box(a, lx, .25, lz, .1, .5, .45, r, m); } break; }
     case 'table': { const w = C(0xb58a55); box(a, x, .8, z, 2.2, .08, 1, r, w); for (const s of [-.85, .85]) { const [bx, bz] = L(0, s); box(a, bx, .46, bz, 2.2, .07, .34, r, w); } for (const s of [-.8, .8]) { const [lx, lz] = L(s, 0); box(a, lx, .4, lz, .1, .8, 1.5, r, C(0x8f6a3f)); } break; }
     case 'bin': cyl(a, x, 0, z, .3, .36, .9, C(0x3f7f5a), 8); cyl(a, x, .9, z, .38, .3, .12, C(0x2f5f44), 8); break;

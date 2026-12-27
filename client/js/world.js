@@ -708,7 +708,7 @@ function gable(acc, x0, z0, tx, tz, nx, nz, w, h, rise, wall, kind, roofC, trim,
 function house(acc, b, lod, boards) {
   const p = b.p, n = b.n_, R = rng(b.seed * 2654435761), h = b.h, pk = a => a[Math.floor(R() * a.length)];
   const lk = b.look, wallHex = lk ? (pk(WALLS), lk.wall) : b.big ? pk([0xe9e4d8, 0xd9c7a8, 0xc9d3dc, 0xe0b9a0]) : WALLS[(Math.floor(R() * WALLS.length) + b.seed * 5) % WALLS.length], wc = C(wallHex), base = C(wallHex).multiplyScalar(.8);
-  acc.m = b.big ? (b.seed % 2 ? 2 : 7) : lk || b.seed % 3 === 0 ? 2 : 1; walls(acc, p, n, 0, .45, base, b.sgn); if (b.big) walls(acc, p, n, .45, h, wc, b.sgn); else { walls(acc, p, n, .45, h - .86, wc, b.sgn); walls(acc, p, n, h - .86, h - .32, C(wallHex).multiplyScalar(.8), b.sgn); } acc.m = 0;      // the band below the eaves is in shade
+  acc.m = b.big ? (b.seed % 2 ? 2 : 7) : lk || b.seed % 3 === 0 ? 2 : 1; walls(acc, p, n, 0, .45, base, b.sgn); if (b.big) { walls(acc, p, n, .45, h - .6, wc, b.sgn); walls(acc, p, n, h - .6, h, C(wallHex).multiplyScalar(.84), b.sgn); } else { walls(acc, p, n, .45, h - .86, wc, b.sgn); walls(acc, p, n, h - .86, h - .32, C(wallHex).multiplyScalar(.8), b.sgn); } acc.m = 0;      // the band below the eaves is in shade
   ribbon(acc, p, b.big ? 1.6 : 1.1, .156, C(0x4f8c3d), false);      // a dark edge on the lawn where the wall meets the ground
   const trim = C(0xfffaf0); if (!b.big) walls(acc, p, n, h - .32, h, trim, b.sgn);          // a white board under the eaves
   const sh = new THREE.Shape(); sh.moveTo(p[0], -p[1]); for (let i = 1; i < n; i++) sh.lineTo(p[i * 2], -p[i * 2 + 1]);
@@ -722,6 +722,7 @@ function house(acc, b, lod, boards) {
   else if (R() < .6) box(acc, b.cx + (R() - .5) * b.minD * .3, h + 1.2, b.cz + (R() - .5) * b.minD * .3, .8, 2.6, .8, 0, C(0xb5654a));
   if (!lod) return;
   if (!b.big) for (let i = 0; i < n; i++) box(acc, p[i * 2], h / 2, p[i * 2 + 1], .22, h, .22, 0, trim);        // corner boards
+  else if (n <= 14) for (let i = 0; i < n; i++) box(acc, p[i * 2], h / 2, p[i * 2 + 1], .5, h, .5, 0, C(wallHex).multiplyScalar(.9));        // a large building has a pier at each corner
   const white = C(0xfffaf0), glass = C(0x6fbfe0), doorC = C(lk ? (pk(DOORS), lk.door) : pk(DOORS)), garC = C(lk ? lk.garage : 0xcfd6dc), shut = lk ? C(lk.shutter) : !b.big && b.seed % 3 ? C(SHUTTERS[b.seed % SHUTTERS.length]) : null;
   for (let i = 0; i < n; i++) {
     const ax = p[i * 2], az = p[i * 2 + 1], dx = p[i * 2 + 2] - ax, dz = p[i * 2 + 3] - az, L = hyp(dx, dz); if (L < 2.8) continue;
@@ -731,6 +732,8 @@ function house(acc, b, lod, boards) {
       if (j === wing) { const w = Math.min(L / k * .96, 4.8); gable(acc, ax + dx * t, az + dz * t, dx / L, dz / L, nx, nz, w, h, Math.min(w * .38, rh + .45), wc, lk || b.seed % 3 === 0 ? 2 : 1, roofC, trim, glass); }
       if (front && !b.big && !b.nodrive && k > 1 && j === 0) { box(acc, x, 1.25, z, 2.9, 2.5, .16, rot, white); box(acc, x, 1.15, z, lk ? 4.6 : 2.6, 2.3, .22, rot, garC); for (let s = 0; s < 3; s++) box(acc, x, .6 + s * .55, z, lk ? 4.6 : 2.6, .05, .26, rot, C(garC).multiplyScalar(.82)); if (lk && lk.star && boards) boards.push({ x: x + nx * .2, y: 3.9, z: z + nz * .2, nx, nz, w: 3.2, h: .6, text: '★', bg: '#' + wc.getHexString(THREE.SRGBColorSpace), fg: '#2a2622' }); continue; }
       if (front && j === Math.min(k - 1, Math.max(1, Math.floor(k / 2)))) { box(acc, x, 1.15, z, 1.5, 2.3, .16, rot, white); box(acc, x, 1.05, z, 1.15, 2.1, .24, rot, doorC); box(acc, x + nx * .7, .1, z + nz * .7, 1.8, .2, 1.3, rot, C(0xd8d4c8));
+        if (b.big) { const aw = C(pk(DOORS)); for (const sd of [-1, 1]) { box(acc, x + dx / L * sd * 1.05, 1.05, z + dz / L * sd * 1.05, .8, 2.1, .2, rot, white); box(acc, x + dx / L * sd * 1.05, 1.1, z + dz / L * sd * 1.05, .6, 1.8, .24, rot, glass); cyl(acc, x + nx * 1.7 + dx / L * sd * 1.6, .2, z + nz * 1.7 + dz / L * sd * 1.6, .09, .09, 2.5, white, 8); }
+          box(acc, x + nx * .95, 2.78, z + nz * .95, 3.8, .2, 1.9, rot, aw); box(acc, x + nx * 1.88, 2.6, z + nz * 1.88, 3.8, .34, .06, rot, white); }      // glass at each side of the door, and an awning on two posts
         if (!b.big) for (let q = 0; q < 4; q++) { const sx = x + nx * (2.1 + q * 1.3) + dx / L * (q % 2 ? .22 : -.22), sz = z + nz * (2.1 + q * 1.3) + dz / L * (q % 2 ? .22 : -.22); if (cell(sx, sz) === 0) { disc(acc, sx + .06, .2, sz + .08, .56, C(0x4d9a3c), 8); disc(acc, sx, .215, sz, .5, C(0xd8cfbb), 8); } } blob(acc, x + nx * .16 + dx / L * .4, 1.05, z + nz * .16 + dz / L * .4, .07, .07, .07, K.yellow, 6);
         if (!b.big) { acc.m = 3; box(acc, x + nx * .85, 2.72, z + nz * .85, 2.5, .16, 1.9, rot, roofC); acc.m = 0; for (const s of [-1.05, 1.05]) cyl(acc, x + nx * 1.6 + dx / L * s, .2, z + nz * 1.6 + dz / L * s, .09, .09, 2.45, white, 8); for (const s of [-1.5, 1.5]) cyl(acc, x + nx * .5 + dx / L * s, 0, z + nz * .5 + dz / L * s, .22, .17, .4, C(0xb5654a), 8), blob(acc, x + nx * .5 + dx / L * s, .6, z + nz * .5 + dz / L * s, .3, .28, .3, C(s > 0 ? 0x4a9f3f : 0x57ad45), 8); }
         continue; }

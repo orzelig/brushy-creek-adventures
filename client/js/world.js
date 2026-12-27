@@ -109,7 +109,9 @@ function logX(acc, x, y, z, r, len, ang = 0) {
 function camp(acc, x, z, R) {
   const col = h => C(h), wob = a => 1 + .1 * Math.sin(a * 2 + 1) + .07 * Math.sin(a * 3), pt = (a, q) => [x + Math.cos(a) * q * wob(a), z + Math.sin(a) * q * .82 * wob(a)];
   const DIRT = 0xa27a48, SHADE = col(0x8a6740), quad = (a, b, c, d, k) => { tri(acc, a, b, c, k); tri(acc, a, c, d, k); };
-  for (const [q, y, c] of [[5.75, .135, col(0x4a8f3e)], [5.5, .145, col(DIRT)]]) for (let k = 0; k < 40; k++) { const p = pt(k / 40 * 6.2832, q), n = pt((k + 1) / 40 * 6.2832, q); tri(acc, [x, y, z], [n[0], y, n[1]], [p[0], y, p[1]], c); }
+  // The ground of the camp: worn grass, then dry grass, then dirt. Each layer has its own ragged outline, so the camp has no hard round edge.
+  for (const [q, y, c, rag, ph] of [[6.5, .132, col(0x6aa64c), .09, 0], [5.9, .138, col(0x93a852), .08, 1.7], [5.25, .145, col(DIRT), .06, 3.1]]) for (let k = 0; k < 56; k++) {
+    const A = i => i / 56 * 6.2832, G = i => q * (1 + rag * Math.sin(A(i) * 7 + ph) + rag * .7 * Math.sin(A(i) * 13 + ph * 2)), p = pt(A(k), G(k)), n = pt(A(k + 1), G(k + 1)); tri(acc, [x, y, z], [n[0], y, n[1]], [p[0], y, p[1]], c); }
   for (let k = 0; k < 30; k++) { const a = R() * 6.28, p = pt(a, R() * 4.8); disc(acc, p[0], .15, p[1], .04 + R() * .05, col(k % 2 ? 0xb48f5c : 0x8c6539), 6); }
   const shade = (sx, sz, r) => disc(acc, sx + .25, .152, sz + .2, r, SHADE, 14);
   // dome tent: bands of teal from a light top to a dark hem, and a dark door
@@ -215,12 +217,21 @@ export async function initWorld(scene, progress = () => {}) {
   for (const s of M.streams) { ribbon(flat, s.p, SW[s.k] + 4.6, .10, K.edge); ribbon(flat, s.p, SW[s.k] + 3, .115, K.bank); ribbon(flat, s.p, SW[s.k] + 1.2, .13, K.bank2); }
   for (const w of M.water) { ribbon(flat, w.p, 7, .10, K.edge, false); ribbon(flat, w.p, 5, .115, K.bank, false); ribbon(flat, w.p, 2, .13, K.bank2, false); }
   await tick();
+  // Paths are drawn with round corners: each sharp corner of the map line becomes a short curve. The grid keeps the map line.
+  const round = p => { const n = p.length / 2; if (n < 3) return p; const o = [p[0], p[1]];
+    for (let i = 1; i < n - 1; i++) { const ax = p[i * 2 - 2], az = p[i * 2 - 1], bx = p[i * 2], bz = p[i * 2 + 1], cx = p[i * 2 + 2], cz = p[i * 2 + 3], la = hyp(bx - ax, bz - az), lc = hyp(cx - bx, cz - bz);
+      const turn = la > .01 && lc > .01 ? Math.acos(clamp(((bx - ax) * (cx - bx) + (bz - az) * (cz - bz)) / (la * lc), -1, 1)) : 0, d = Math.min(la * .45, lc * .45, 5);
+      if (turn < .14 || d < .4) { o.push(bx, bz); continue; }
+      const sx = bx + (ax - bx) / la * d, sz = bz + (az - bz) / la * d, ex = bx + (cx - bx) / lc * d, ez = bz + (cz - bz) / lc * d, steps = turn > .7 ? 5 : 3;
+      for (let k = 0; k <= steps; k++) { const t = k / steps, u = 1 - t; o.push(u * u * sx + 2 * u * t * bx + t * t * ex, u * u * sz + 2 * u * t * bz + t * t * ez); } }
+    o.push(p[n * 2 - 2], p[n * 2 - 1]); return o; };
+  for (const r of M.roads) if (r.w && isPath(r.k)) r.sp = round(r.p);
   // A narrow warm edge separates unpaved paths from the bright lawn.
   for (const r of M.roads) if (r.w && isPath(r.k) && r.k !== 'footway' && r.k !== 'pedestrian') {
-    ribbon(flat, r.p, r.w + .7, .186, C(0xd9ad62));
+    ribbon(flat, r.sp, r.w + .7, .186, C(0xd9ad62));
   }
   for (const r of M.roads) { if (!r.w) continue;
-    flat.m = 6; if (isPath(r.k)) { if (r.k !== 'footway' && r.k !== 'pedestrian') flat.m = 9; ribbon(flat, r.p, r.w, flat.m === 6 ? .18 : .192, flat.m === 6 ? K.concrete : K.trail); continue; }      // a dirt trail lies over a paved path where they cross, so each layer has its own height
+    flat.m = 6; if (isPath(r.k)) { if (r.k !== 'footway' && r.k !== 'pedestrian') flat.m = 9; ribbon(flat, r.sp, r.w, flat.m === 6 ? .18 : .192, flat.m === 6 ? K.concrete : K.trail); continue; }      // a dirt trail lies over a paved path where they cross, so each layer has its own height
     if (r.k !== 'service') ribbon(flat, r.p, r.w + 3.2, .17, K.curb); }
   flat.m = 0;
   for (const r of M.roads) { if (!r.w || isPath(r.k)) continue; const y = { service: .2, residential: .21, tertiary: .22, secondary: .23, primary: .24 }[r.k] || .215;

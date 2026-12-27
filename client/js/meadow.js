@@ -132,7 +132,7 @@ export function plantable(cell, map, streamWidths = {}) {
     return true;
   };
 }
-export function meadowSamples(px, pz, limit, accepts, put) {
+export function meadowSamples(px, pz, limit, accepts, put, edge) {
   if (!limit) return;
   const high = limit > 3000, radius = high ? 90 : 65, flowerRadius = high ? 62 : 43;
   const maxFlowers = high ? CAPACITY : 550;
@@ -145,8 +145,11 @@ export function meadowSamples(px, pz, limit, accepts, put) {
       const z = (gz + hash2(gx, gz + 57)) * SPACING;
       const distance = Math.hypot(x - px, z - pz);
       // Fewer plants, in clear groups: tall grass and flowers grow in patches, and the lawn between them stays calm.
-      const patch = hash2(Math.floor(gx / 7) + 11, Math.floor(gz / 7) - 7) < .3;
-      if (distance > radius || h > (patch ? .72 : .05) || !accepts(x, z)) continue;
+      // Groups also grow at the edge of a path, so that a path has a border of plants and is not a bare line.
+      let patch = hash2(Math.floor(gx / 7) + 11, Math.floor(gz / 7) - 7) < .3;
+      if (distance > radius || h > .72) continue;
+      if (!patch && h > .05 && edge && hash2(Math.floor(gx / 3) - 5, Math.floor(gz / 3) + 17) < .42 && edge(x, z)) patch = true;
+      if (h > (patch ? .72 : .05) || !accepts(x, z)) continue;
       if (grassCount < limit) {
         put(-1, x, z, .72 + h * .94, h * 40, GRASS[(h * 97 | 0) % 4]);
         grassCount++;
@@ -168,7 +171,7 @@ export function meadowSamples(px, pz, limit, accepts, put) {
 }
 
 export function createMeadow(scene, cell, map, streamWidths, monarchs) {
-  const time = { value: 0 }, accepts = plantable(cell, map, streamWidths);
+  const time = { value: 0 }, accepts = plantable(cell, map, streamWidths), edge = (x, z) => cell(x + 2.4, z) === 3 || cell(x - 2.4, z) === 3 || cell(x, z + 2.4) === 3 || cell(x, z - 2.4) === 3;
   const material = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide });
   material.onBeforeCompile = shader => {
     shader.uniforms.uPlantWind = time;
@@ -205,7 +208,7 @@ export function createMeadow(scene, cell, map, streamWidths, monarchs) {
       dummy.updateMatrix();
       plant.setMatrixAt(plant.count, dummy.matrix);
       plant.setColorAt(plant.count++, color.setHex(hex));
-    });
+    }, edge);
     for (const plant of plants) {
       plant.visible = plant.count > 0;
       plant.instanceMatrix.needsUpdate = true;

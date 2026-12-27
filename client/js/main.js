@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { W, initWorld, updateWorld, whereAmI, cell, BOUNDS, coverAt } from './world.js';
 import { TOTAL, HINTS } from './things.js';
 import { isDriver } from './driving.js';
+import { easeKid, stateKey } from './ease.js';
 import { initCab } from './cab.js';
 import { PLACES } from './destinations.js';
 import { initTrails } from './trail.js';
@@ -544,6 +545,8 @@ tap($('act'), doAction); tap($('jump'), () => { G.input.jump = true; });
 // ---------- main loop ----------
 // add ?fps to the address to see the frame rate, for speed tests on a real device
 const fpsBox = /[?&]fps\b/.test(location.search) ? document.body.appendChild(Object.assign(document.createElement('div'), { textContent: '… fps', style: 'position:fixed;left:50%;top:env(safe-area-inset-top,0);transform:translateX(-50%);z-index:99;padding:4px 10px;border-radius:0 0 10px 10px;background:#000a;color:#fff;font:700 16px system-ui;pointer-events:none' })) : null;
+// A pale veil that clears after a walk through a door.
+const veil = document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;inset:0;z-index:5;background:#f4f1e6;opacity:0;pointer-events:none' })); let wasIn = false, diveK = 0;
 const clock = new THREE.Clock(); let frame = 0, lastPlace = '', fpsT = 0, fpsN = 0, slow = 0, worst = 0; const seen = new Set(), mctx = $('map').getContext('2d');
 function loop() {
   const dt = Math.min(.1, clock.getDelta()), me = G.me; frame++;
@@ -567,11 +570,12 @@ function loop() {
     const extra = ride === 'bus' || ride === 'firetruck' ? 11 : ride === 'car' || ride === 'cab' ? 5.5 : ride ? 2.5 : 0;
     const want = cam.dist + extra, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw); let free = want; for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (!G.in && cell(qx, qz) === 1 && qy < 12 || roof && qy > roof - .5 && me.y < roof) { free = d - .8; break; } } camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist;
     const dv = me.depth > .6;                                 // diving: the camera comes under the water with you
-    camera.position.set(px, dv ? clamp(py, me.y + .2, -.5) : Math.max(.6, py), pz);
+    diveK += ((dv ? 1 : 0) - diveK) * Math.min(1, dt * 5);          // the camera sinks and rises with the diver; it does not jump
+    camera.position.set(px, THREE.MathUtils.lerp(Math.max(.6, py), clamp(py, me.y + .2, -.5), diveK), pz);
     // On short portrait phones, keep the explorer's feet above the controls.
     const target = innerWidth < 560 && innerWidth < innerHeight && !me.veh && !me.ride
       ? clamp((innerHeight - 440) / 175, .55, 1.7) : 1.7;
-    camera.lookAt(me.x, me.y + (dv ? .6 : target), me.z); }
+    camera.lookAt(me.x, me.y + THREE.MathUtils.lerp(target, .6, diveK), me.z); }
   updateDive(G.t, me, camera);
   hills.visible = !sunsetOn;
   updateEvening(sunsetOn, me, reducedMotion.matches ? 0 : G.t, renderer.getPixelRatio());
@@ -593,6 +597,9 @@ function loop() {
   if (playing && (!lastPlace || frame % 30 === 0)) { const p = G.in ? G.in.name : whereAmI(me.x, me.z); if (p !== lastPlace) { lastPlace = p; $('place').textContent = p; }
     if (!G.in && (me.x < BOUNDS[0] + 12 || me.x > BOUNDS[2] - 12 || me.z < BOUNDS[1] + 12 || me.z > BOUNDS[3] - 12)) G.toast('This is the edge of the map. Turn around to keep exploring.'); }
   if (playing && frame % 3 === 0) { trails.update(); boards.update(); birdBook.update(); mirror.update(); spotReal.update(); drawMinimap(mctx, me, at); }
+  // Blend each player from the pose that was shown last, so a change of state is never a jump.
+  if (playing) { easeKid(G.me, stateKey(G.me), G.t); for (const o of G.others.values()) if (o.has && o.model) easeKid(o, stateKey(o), G.t); }
+  if (!!G.in !== wasIn) { wasIn = !!G.in; veil.style.transition = 'none'; veil.style.opacity = 1; requestAnimationFrame(() => { veil.style.transition = 'opacity .45s'; veil.style.opacity = 0; }); }
   renderer.render(scene, camera);
   G.shutter?.(renderer.domElement);
   // step graphics down automatically on slower tablets

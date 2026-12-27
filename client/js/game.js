@@ -12,7 +12,7 @@ import { launchPlane, putAwayPlane, updatePlane } from './glider.js';
 import { route } from './roads.js';
 import { duckSnacks, fishingRig } from './shore.js';
 import { destinationCode, destinationName } from './destinations.js';
-import { makeKid, poseKid, bendLeg, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck, makeDog, makeKite, makeRod, gardenTool } from './models.js';
+import { makeKid, poseKid, airPose, bendLeg, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck, makeDog, makeKite, makeRod, gardenTool } from './models.js';
 import { hyp, clamp, angDiff, rng, at, aOrAn } from './util.js';
 import { showFind } from './finds.js';
 import { poseGarden, startBloom, POUR, SWEEP } from './garden.js';
@@ -996,7 +996,9 @@ function updateMe(dt) {
     me.emote = null;
   }
   me.anim = me.leap ? 40 : me.climb ? 41 : me.sit ? (me.sit.k === 'swing' ? 4 : 3) : me.veh ? spec.anim : swimming ? (me.emote ? me.emote.anim : me.depth > .4 ? 18 : 2) : me.digging ? 8 : me.fish ? 11 : me.emote ? me.emote.anim : 0;
-  me.model.position.set(me.x, me.y + (spec ? spec.seat : 0), me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed, !spec); groundShade(me.model, me.x, me.z, me.y, me.anim, me.speed, !!spec);
+  me.model.position.set(me.x, me.y + (spec ? spec.seat : 0), me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed, !spec);
+  { const up = me.y - ground, foot = !spec && !swimming && !me.sit && me.anim === 0; if (foot && me.wasUp > .2 && up < .03) me.land = 1; me.wasUp = foot ? up : 0; me.land = Math.max(0, (me.land || 0) - dt * 4); if (foot) airPose(me.model, up, me.vy, me.land); }      // a jump has its own pose, and the knees give at the landing
+  groundShade(me.model, me.x, me.z, me.y, me.anim, me.speed, !!spec);
   updateMotor(me, G.t, dt);
   poseSmallRide(me, G.t, dt);
   if (swimming && !me.wasSwim) { G.sfx('plop'); G.sfx('splash', .6); if (!G.swimTip) { G.swimTip = 1; G.toast(G.gear ? 'You are swimming! Tap Dive to go under the water.' : 'You are swimming! ' + GEAR_HINT); } } me.wasSwim = swimming;
@@ -1047,7 +1049,7 @@ function updateOthers(dt) {
     if ((o.ride || 0) !== (o.wasRide || 0)) { falcon(o.ride || o.wasRide); o.wasRide = o.ride || 0; }
     if (o.ride && !ent) { const re = G.ents.get(o.ride), me = G.me; let d = me.veh && me.veh.id === o.ride ? me : null; if (!d) for (const q of G.others.values()) if (q.v === o.ride) d = q; if (d && re && SEATS[re.type]) { seatAt(d, re.type, o.seat, o); o.h = d.h; o.y = d.y; type = re.type; } }      // a passenger sits beside whoever drives
     if (o.emote && G.t > o.emote.until) o.emote = null;
-    o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed, !type); groundShade(o.model, o.x, o.z, o.y, o.anim || 0, o.speed, !!type); setHand(o, o.item);
+    o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed, !type); if (!type && !o.anim && !o.emote) { const oc = cell(o.x, o.z), up = o.y - (oc === 3 ? .2 : oc === 5 ? .67 : .02), vy = (o.y - (o.py ?? o.y)) / Math.max(dt, .001); if (o.wasUp > .2 && up < .04) o.land = 1; o.wasUp = up; o.land = Math.max(0, (o.land || 0) - dt * 4); if (oc !== 2) airPose(o.model, up, vy, o.land); } o.py = o.y; groundShade(o.model, o.x, o.z, o.y, o.anim || 0, o.speed, !!type); setHand(o, o.item);
     if (o.ride && !ent && type) poseMotorSeat(o.model, type);
     updateMotor(o, G.t, dt);
     poseSmallRide(o, G.t, dt);

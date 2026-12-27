@@ -297,6 +297,10 @@ export async function initWorld(scene, progress = () => {}) {
     for (let d = 0; d <= L; d += 2.5) { at(pr.p, d, o); for (const s of [-1, 1]) { const qx = o.x - o.dz * s * (w / 2 + .1), qz = o.z + o.dx * s * (w / 2 + .1); cyl(solid, qx, -.6, qz, .21, .21, 1.62, K.post, 10); disc(solid, qx, 1.025, qz, .16, C(0xb48a58), 10); } } }
   W.dock = { x: T[0], z: T[1], inx, inz };
   W.camp = null; for (const [a, b] of [[14, -10], [-14, -10], [17, -13], [-17, -13], [12, -16]]) { const x = T[0] - inz * a + inx * b, z = T[1] + inx * a + inz * b; let ok = true; for (let u = -5; u <= 5 && ok; u += 2.5) for (let v = -5; v <= 5; v += 2.5) if (cell(x + u, z + v) !== 0) { ok = false; break; } if (ok) { W.camp = { x, z }; break; } }
+  // Where a road or a path goes across water, it gets a bridge with a rail on each side.
+  for (const r of M.roads) { if (!r.w) continue; const Lr = pathLen(r.p), o = {}, q = {}; let s0 = -1, sx = 0, sz = 0;
+    for (let d = 0; d <= Lr + 1; d += 1) { const wet = d <= Lr && (at(r.p, d, o), cell(o.x, o.z) === 2);
+      if (wet && s0 < 0) { s0 = d; sx = o.x; sz = o.z; } else if (!wet && s0 >= 0) { if (d - s0 >= 2 && d - s0 < 60) { at(r.p, d - 1, q); addProp({ t: 'bridge', x: (sx + q.x) / 2, z: (sz + q.z) / 2, r: -Math.atan2(q.z - sz, q.x - sx), len: hyp(q.x - sx, q.z - sz) + 3.4, w: r.w, path: isPath(r.k) }); } s0 = -1; } } }
   for (const r of M.roads) if (r.w) rasterLine(r.p, r.w, 3, !!r.b);
   await tick();
 
@@ -628,8 +632,9 @@ function* buildChunk(cx, cz, lod) {
   // ----- shore rocks and reeds -----
   const sh = W.shoreIdx.get(key);
   if (sh) for (let i = 0; i < sh.length; i += 2) { const r = R(), sx = sh[i], sz = sh[i + 1];
-    if (r < .1) { const q = .3 + R() * .5; blob(acc, sx + (R() - .5) * 5, .12, sz + (R() - .5) * 5, q * 1.4, q * .5, q * 1.1, C(pk([0xa7ada4, 0x979d96, 0xb5b9ae])), 6); }
-    else if (r < .42 && lod) cattails(pl, sx + (R() - .5) * 2.4, sz + (R() - .5) * 2.4, R);
+    const off = (x, z) => { const c = cell(x, z); return c === 0 || c === 2; };      // no rock and no reeds on a road, a path, a bridge or a pier
+    if (r < .1) { const q = .3 + R() * .5, x = sx + (R() - .5) * 5, z = sz + (R() - .5) * 5; if (off(x, z)) blob(acc, x, .12, z, q * 1.4, q * .5, q * 1.1, C(pk([0xa7ada4, 0x979d96, 0xb5b9ae])), 6); }
+    else if (r < .42 && lod) { const x = sx + (R() - .5) * 2.4, z = sz + (R() - .5) * 2.4; if (off(x, z) && off(x + 1.2, z) && off(x - 1.2, z) && off(x, z + 1.2) && off(x, z - 1.2)) cattails(pl, x, z, R); }
     if (!lod) continue;
     if (R() < .3) { const x = sx + (R() - .5) * 13, z = sz + (R() - .5) * 13; if (cell(x, z) === 0 && cell(x + 1.6, z) === 0 && cell(x - 1.6, z) === 0 && cell(x, z + 1.6) === 0 && cell(x, z - 1.6) === 0) { berryBush(pl, x, z, 1 + R() * .5, R); sol.push(x, z, 1.1); } }
     if (R() < .22) { const x = sx + (R() - .5) * 9, z = sz + (R() - .5) * 9; if (cell(x, z) === 2 && cell(x + 1, z) === 2 && cell(x - 1, z) === 2 && cell(x, z + 1) === 2 && cell(x, z - 1) === 2) lily(pl, x, z, R); }
@@ -813,6 +818,11 @@ function diamond(flat, p) {
 function drawProp(a, o, lod, boards) {
   const { x, z } = o, r = o.r || 0, cs = Math.cos(r), sn = Math.sin(r), L = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs];
   switch (o.t) {
+    case 'bridge': { const wood = C(0xa9764a), dk = C(0x6f4a2a), con = C(0xcfcbc0), half = o.w / 2 + (o.path ? .3 : 2.6); if (o.path) box(a, x, .09, z, o.len, .16, o.w + .8, r, dk);
+      for (const s of [-1, 1]) { const [rx, rz] = L(0, s * half);
+        if (o.path) { box(a, rx, 1.0, rz, o.len, .1, .1, r, wood); box(a, rx, .6, rz, o.len, .07, .07, r, wood); const k = Math.max(2, Math.round(o.len / 2.2)); for (let j = 0; j <= k; j++) { const [px, pz] = L((j / k - .5) * o.len, s * half); box(a, px, .55, pz, .13, 1.1, .13, r, dk); } }
+        else { box(a, rx, .45, rz, o.len, .7, .3, r, con); box(a, rx, .84, rz, o.len + .2, .1, .4, r, C(0xe3dfd4)); } }
+      break; }
     case 'bench': { const w = C(0xb9864f), m = C(0x555b63); box(a, x, .5, z, 1.7, .1, .5, r, w); { const [bx, bz] = L(0, -.22); box(a, bx, .85, bz, 1.7, .5, .08, r, w); } for (const s of [-.7, .7]) { const [lx, lz] = L(s, 0); box(a, lx, .25, lz, .1, .5, .45, r, m); } break; }
     case 'table': { const w = C(0xb58a55); box(a, x, .8, z, 2.2, .08, 1, r, w); for (const s of [-.85, .85]) { const [bx, bz] = L(0, s); box(a, bx, .46, bz, 2.2, .07, .34, r, w); } for (const s of [-.8, .8]) { const [lx, lz] = L(s, 0); box(a, lx, .4, lz, .1, .8, 1.5, r, C(0x8f6a3f)); } break; }
     case 'bin': cyl(a, x, 0, z, .3, .36, .9, C(0x3f7f5a), 8); cyl(a, x, .9, z, .38, .3, .12, C(0x2f5f44), 8); break;
@@ -877,9 +887,9 @@ function parkedCar(a, x, z, r, hex) {
 }
 
 // Is this point in the leaves of a tree? The camera uses it, so that a tree does not fill the screen with green.
-export function inCrown(x, y, z) {
+export function inCrown(x, y, z, pad = 0) {
   const cx = Math.floor(x / CH), cz = Math.floor(z / CH);
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = W.crowns.get((cx + i) + ',' + (cz + j)); if (!l) continue;
-    for (let k = 0; k < l.length; k += 4) { const dx = x - l[k], dz = z - l[k + 2], r = l[k + 3]; if (dx > r || dx < -r || dz > r || dz < -r) continue; const dy = (y - l[k + 1]) * 1.25; if (dx * dx + dy * dy + dz * dz < r * r) return true; } }
+    for (let k = 0; k < l.length; k += 4) { const dx = x - l[k], dz = z - l[k + 2], r = l[k + 3] + pad; if (dx > r || dx < -r || dz > r || dz < -r) continue; const dy = (y - l[k + 1]) * 1.25; if (dx * dx + dy * dy + dz * dz < r * r) return true; } }
   return false;
 }

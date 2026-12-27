@@ -9,7 +9,7 @@ const TAU = 2 * Math.PI;
 const LEAF = C(0x398e50), STEM = C(0x549c4e);
 const BLUE = C(0x425dd7), BLUE_LIGHT = C(0x7186ee), CREAM = C(0xfff4db);
 const RED = C(0xf75c35), ORANGE = C(0xff8550), GOLD = C(0xffdb52);
-const GRASS = [0x60aa42, 0x78bb50, 0x90ce5d, 0x549d47];
+const GRASS = [0x5a9c46, 0x66a94e, 0x71b356, 0x4f8f40];
 
 // Plant shapes are deliberately simple, with enough relief for side views.
 // Each petal/leaf is a folded, shaded diamond, made of four triangles.
@@ -54,18 +54,17 @@ function firewheel() {
   disc(a, 0, .39, 0, .025, GOLD, 6);
   return a.geometry();
 }
+// A clump of broad, pointed blades that share the greens of the lawn.
 function grass() {
-  const a = new Acc(), base = C(0x7ca34d), tips = C(0xe1f2ac);
-  for (let i = 0; i < 4; i++) {
-    const angle = i * 2.4, dx = Math.cos(angle), dz = Math.sin(angle);
-    const h = .21 + i * .048, spread = .07 + i * .027, width = .036;
-    const baseIndex = a.count;
-    a.v(-dz * width, 0, dx * width, 0, 1, 0, base);
-    a.v(dz * width, 0, -dx * width, 0, 1, 0, base);
-    a.v(dx * spread * .4 - dz * width * .6, h * .58, dz * spread * .4 + dx * width * .6, 0, 1, 0, C(0xc1df94));
-    a.v(dx * spread * .4 + dz * width * .6, h * .58, dz * spread * .4 - dx * width * .6, 0, 1, 0, C(0xc1df94));
-    a.v(dx * spread, h, dz * spread, 0, 1, 0, tips);
-    a.idx.push(baseIndex, baseIndex + 1, baseIndex + 2, baseIndex + 1, baseIndex + 3, baseIndex + 2, baseIndex + 2, baseIndex + 3, baseIndex + 4);
+  // A group of tall pointed blades, each one flat tone, standing nearly straight up.
+  const a = new Acc(), tone = [C(0xffffff), C(0xe9f2dc), C(0xd3e6c2)];
+  for (let i = 0; i < 9; i++) {
+    const angle = i * 2.4, out = .05 + .04 * i, x = Math.cos(angle) * out, z = Math.sin(angle) * out;
+    const h = .78 - (i % 4) * .13, width = .06, lean = (i % 3 - 1) * .06, k = a.count, c = tone[i % 3], dx = Math.cos(angle * 1.7), dz = Math.sin(angle * 1.7);
+    a.v(x - dz * width, 0, z + dx * width, 0, 1, 0, c);
+    a.v(x + dz * width, 0, z - dx * width, 0, 1, 0, c);
+    a.v(x + lean, h, z + lean * .5, 0, 1, 0, c);
+    a.idx.push(k, k + 1, k + 2);
   }
   return a.geometry();
 }
@@ -133,7 +132,7 @@ export function plantable(cell, map, streamWidths = {}) {
     return true;
   };
 }
-export function meadowSamples(px, pz, limit, accepts, put) {
+export function meadowSamples(px, pz, limit, accepts, put, edge) {
   if (!limit) return;
   const high = limit > 3000, radius = high ? 90 : 65, flowerRadius = high ? 62 : 43;
   const maxFlowers = high ? CAPACITY : 550;
@@ -145,12 +144,17 @@ export function meadowSamples(px, pz, limit, accepts, put) {
       const x = (gx + hash2(gx + 91, gz)) * SPACING;
       const z = (gz + hash2(gx, gz + 57)) * SPACING;
       const distance = Math.hypot(x - px, z - pz);
-      if (distance > radius || h > .72 || !accepts(x, z)) continue;
+      // Fewer plants, in clear groups: tall grass and flowers grow in patches, and the lawn between them stays calm.
+      // Groups also grow at the edge of a path, so that a path has a border of plants and is not a bare line.
+      let patch = hash2(Math.floor(gx / 7) + 11, Math.floor(gz / 7) - 7) < .3;
+      if (distance > radius || h > .72) continue;
+      if (!patch && h > .05 && edge && hash2(Math.floor(gx / 3) - 5, Math.floor(gz / 3) + 17) < .42 && edge(x, z)) patch = true;
+      if (h > (patch ? .72 : .05) || !accepts(x, z)) continue;
       if (grassCount < limit) {
         put(-1, x, z, .72 + h * .94, h * 40, GRASS[(h * 97 | 0) % 4]);
         grassCount++;
       }
-      if (distance > flowerRadius || h > .59) continue;
+      if (distance > flowerRadius || h > .59 || !patch) continue;
       const species = meadowSpecies(x, z);
       if (species < 0) continue;
       for (let k = 0; k < 3; k++) {
@@ -167,7 +171,7 @@ export function meadowSamples(px, pz, limit, accepts, put) {
 }
 
 export function createMeadow(scene, cell, map, streamWidths, monarchs) {
-  const time = { value: 0 }, accepts = plantable(cell, map, streamWidths);
+  const time = { value: 0 }, accepts = plantable(cell, map, streamWidths), edge = (x, z) => cell(x + 2.4, z) === 3 || cell(x - 2.4, z) === 3 || cell(x, z + 2.4) === 3 || cell(x, z - 2.4) === 3;
   const material = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide });
   material.onBeforeCompile = shader => {
     shader.uniforms.uPlantWind = time;
@@ -204,7 +208,7 @@ export function createMeadow(scene, cell, map, streamWidths, monarchs) {
       dummy.updateMatrix();
       plant.setMatrixAt(plant.count, dummy.matrix);
       plant.setColorAt(plant.count++, color.setHex(hex));
-    });
+    }, edge);
     for (const plant of plants) {
       plant.visible = plant.count > 0;
       plant.instanceMatrix.needsUpdate = true;

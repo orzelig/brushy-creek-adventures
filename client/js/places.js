@@ -41,7 +41,7 @@ export function kindOf(b) {
 
 // Runs once when the world loads: picks the front of every landmark and sets out its props and its "things to do".
 export function setupPlaces(M, env) {
-  const { cell, addProp, inBounds, clear, seeds, spots, sitSpots, doors, covers, entries } = env;
+  const { cell, addProp, inBounds, paved, clear, seeds, spots, sitSpots, doors, covers, entries } = env;
   const free = (x, z) => { const c = cell(x, z); return c !== 1 && c !== 2; };
   // buildings inside school grounds belong to that school; the biggest one is the main building
   for (const g of M.grounds || []) { const bb = bbox(g.p); let main = null;
@@ -66,7 +66,11 @@ export function setupPlaces(M, env) {
     const ax = p[best * 2], az = p[best * 2 + 1], dx = p[best * 2 + 2] - ax, dz = p[best * 2 + 3] - az, L = hyp(dx, dz), tx = dx / L, tz = dz / L, nx = tz * b.sgn, nz = -tx * b.sgn;
     const E = b.ent = { x: ax + dx / 2, z: az + dz / 2, nx, nz, tx, tz, L, rot: -Math.atan2(dz, dx), face: Math.atan2(nx, nz) };
     const out = (d, s) => [E.x + nx * d + tx * s, E.z + nz * d + tz * s];
-    const prop = (t, d, s, extra) => { const [x, z] = out(d, s); if (!free(x, z)) return null; const o = { t, x, z, r: E.face, ...extra }; addProp(o); return o; };
+    // A sign or a flagpole does not stand on a road or in a parking lot: look for grass near the planned place.
+    const prop = (t, d, s, extra) => { let [x, z] = out(d, s); if (!free(x, z)) return null;
+      if (t === 'monument' || t === 'flagpole') { const half = t === 'monument' ? 2.4 : .6, clear = (u, v) => { const [cx, cz] = out(u, v); return [-half, 0, half].every(e => cell(cx + E.tx * e, cz + E.tz * e) === 0 && !paved(cx + E.tx * e, cz + E.tz * e)); }; let ok = false;
+        for (const [u, v] of [[0, 0], [0, 4], [0, -4], [-4, 0], [4, 0], [0, 8], [0, -8], [-7, 0], [-4, 6], [-4, -6], [8, 0]]) if (d + u > 2.5 && clear(d + u, s + v)) { [x, z] = out(d + u, s + v); ok = true; break; } if (!ok) return null; }
+      const o = { t, x, z, r: E.face, ...extra }; addProp(o); return o; };
     const spot = (k, d, s, extra) => { const [x, z] = out(d, s); spots.push({ k, x, z, n: b.n || '', kind, ...extra }); };
     if (b.n) { const [x, z] = out(9, 0); doors.set(b.n, free(x, z) ? [x, z] : out(4, 0)); }
     // buildings you can walk into (the rooms are in indoor.js)
@@ -75,7 +79,7 @@ export function setupPlaces(M, env) {
     // roofs you can walk under: the camera must not climb through them (see coverAt in world.js)
     const cover = (d, w, dep, y) => { const cx = E.x + nx * d, cz = E.z + nz * d, hw = w / 2 + .4, hd = dep / 2 + .4, q = [cx - tx * hw - nx * hd, cz - tz * hw - nz * hd, cx + tx * hw - nx * hd, cz + tz * hw - nz * hd, cx + tx * hw + nx * hd, cz + tz * hw + nz * hd, cx - tx * hw + nx * hd, cz - tz * hw + nz * hd]; covers.push({ p: q, b: bbox(q), y }); };
     if (b.canopy) { covers.push({ p, b: bb, y: b.h - .8 }); spot('air', -Math.min(4, b.minD * .3), 0); continue; }
-    if (kind === 'market') cover(2.3, Math.min(L * .95, 34), 4.9, 3.8); else if (kind === 'school' && b.n) cover(2.6, 10.4, 5.8, 3.3); else if (kind === 'bank') cover(1.5, 9, 3.2, 3.1);
+    if (kind === 'market') cover(2.3, Math.min(L * .95, 34), 4.9, 3.8); else if (kind === 'school' && b.n) cover(2.6, 10.4, 5.8, 3.3); else if (kind === 'bank') cover(1.5, 9, 3.2, 3.1); else if (kind === 'food') cover(.95, Math.min(L - .6, 12), 1.9, 2.9);
     if (kind === 'fire') { const o = prop('firetruck', 9, 0); if (o) { o.live = 1; (seeds.big = seeds.big || []).push([o.x, o.z, o.r, 'firetruck']); } if (o) spot('horn', 9, 2.6); else spot('horn', 3, 0); prop('flagpole', 5, -Math.min(L * .4, 9)); continue; }
     if (DOOR[kind]) spot(DOOR[kind], 2.6, 0);
     if (kind === 'market') { for (const s of [-1, 1]) { const o = prop('corral', 9, s * Math.min(L * .3, 14)); if (o) for (let i = 0; i < 2; i++) seeds.trolleys.push([o.x + tx * (2.2 + i * 3.4) * s, o.z + tz * (2.2 + i * 3.4) * s, E.face]); } for (const s of [-1, 1]) prop('bench', 1.4, s * 6.5, { r: E.face }); }
@@ -100,7 +104,14 @@ export function landmark(acc, b, lod, boards) {
     walls(acc, p, n, h - .8, h, band, b.sgn); walls(acc, p, n, h - .8, h, band, -b.sgn);
     const g = new THREE.ExtrudeGeometry(shape(), { depth: .1, bevelEnabled: false }); g.translate(0, 0, h - .1); appendExtrude(acc, g, white);
     const g2 = new THREE.ExtrudeGeometry(shape(), { depth: .05, bevelEnabled: false }); g2.translate(0, 0, h - .8); appendExtrude(acc, g2, C(0xe8eef2));
-    if (E) { const k = Math.max(1, Math.min(4, Math.floor(E.L / 7))), back = Math.min(4, b.minD * .3) + 1.4; for (let j = 0; j < k; j++) { const s = (j - (k - 1) / 2) * 6.5, x = E.x - E.nx * back + E.tx * s, z = E.z - E.nz * back + E.tz * s; box(acc, x, .12, z, 1.2, .24, 3.2, E.rot, C(0xd8d4c8)); box(acc, x, 1.0, z, .8, 1.5, .55, E.rot, band); box(acc, x, 1.3, z, .84, .5, .4, E.rot, C(0x25252b)); box(acc, x, 1.85, z, .9, .22, .6, E.rot, white); }
+    { const g3 = new THREE.ExtrudeGeometry(shape(), { depth: .05, bevelEnabled: false }); g3.scale(1, 1, 1); g3.translate(0, 0, .16); appendExtrude(acc, g3, C(0xcfcbc0)); }      // a concrete pad below the roof
+    if (E) { const k = Math.max(1, Math.min(4, Math.floor(E.L / 7))), back = Math.min(4, b.minD * .3) + 1.4, dark = C(0x25252b), steel = C(0xb9bec6);
+      for (let j = 0; j < k; j++) { const s = (j - (k - 1) / 2) * 6.5, x = E.x - E.nx * back + E.tx * s, z = E.z - E.nz * back + E.tz * s, at = (u, v) => [x + E.tx * u + E.nx * v, z + E.tz * u + E.nz * v];
+        box(acc, x, .3, z, 1.3, .2, 3.4, E.rot, C(0xe9e5d8)); for (const e of [-1.45, 1.45]) { const [qx, qz] = at(0, e); cyl(acc, qx, .2, qz, .09, .09, .9, C(0xf2c230), 6); }      // the island, with a yellow guard post at each end
+        // the pump: a white body with a band in the station colour, a dark screen, and a hose with its nozzle on each side
+        box(acc, x, 1.15, z, .82, 1.5, .5, E.rot, white); box(acc, x, 1.95, z, .9, .3, .58, E.rot, band); box(acc, x, .55, z, .86, .3, .54, E.rot, band); box(acc, x, 2.14, z, .98, .08, .66, E.rot, white);
+        for (const sd of [-1, 1]) { const [sx, sz] = at(0, sd * .26), [hx, hz] = at(.3, sd * .3), [nx2, nz2] = at(.3, sd * .36); box(acc, sx, 1.45, sz, .5, .34, .04, E.rot, dark); box(acc, sx, 1.02, sz, .5, .22, .04, E.rot, steel);
+          box(acc, hx, 1.2, hz, .05, .9, .05, E.rot, dark); box(acc, nx2, .82, nz2, .09, .22, .12, E.rot, band); } }
       sign(.12, h - .4, E.L * .7, .62); }
     return;
   }
@@ -150,6 +161,18 @@ export function landmark(acc, b, lod, boards) {
       sign(.12, h - 1.2, L * .8, b.kind === 'civic' ? 1.15 : 1.05); if (lod) { if (b.kind !== 'wash') shopfront(4.4, 2.6); pots(2.4); } }
   }
   if (lod && /school|civic|clinic|church|bank/.test(b.kind)) rowsOfWindows(acc, b, -1, white, glass, b.kind === 'school' ? 2 : 1);
+  else if (lod) plainWalls(acc, b, wall, band);
+}
+// The side and back walls of a shop: wall piers, a stripe in the shop colour, a grey service door with a lamp, and a rain pipe.
+function plainWalls(acc, b, wall, band) {
+  const p = b.p, n = b.n_, E = b.ent, h = b.h, pier = C(wall).multiplyScalar(.9), grey = C(0x8d949c), dark = C(0x4a5560);
+  for (let i = 0; i < n; i++) { const ax = p[i * 2], az = p[i * 2 + 1], dx = p[i * 2 + 2] - ax, dz = p[i * 2 + 3] - az, L = hyp(dx, dz); if (L < 6) continue;
+    if (E && Math.abs(ax + dx / 2 - E.x) < .01 && Math.abs(az + dz / 2 - E.z) < .01) continue;
+    const nx = dz / L * b.sgn, nz = -dx / L * b.sgn, rot = -Math.atan2(dz, dx), k = Math.max(1, Math.round(L / 7.5)), at = (t, o) => [ax + dx * t + nx * o, az + dz * t + nz * o];
+    for (let j = 0; j <= k; j++) { const [x, z] = at(Math.min(1 - .3 / L, Math.max(.3 / L, j / k)), .08); box(acc, x, (h - .55) / 2 + .25, z, .55, h - 1.05, .2, rot, pier); }
+    { const [x, z] = at(.5, .05); box(acc, x, Math.min(h - 1.3, 3.6), z, L - .2, .28, .12, rot, band); }
+    if (L > 11) { const t = (k > 1 ? (i % 2 ? 1.5 : k - .5) : .5) / k, [x, z] = at(t, .07); box(acc, x, 1.1, z, 1.3, 2.3, .14, rot, dark); box(acc, x, 1.05, z, 1.1, 2.1, .2, rot, grey); const [lx, lz] = at(t, .2); box(acc, lx, 2.62, lz, .4, .16, .3, rot, C(0xfff0b8)); const [hx, hz] = at(t + .38 / L, .2); box(acc, hx, 1.05, hz, .06, .14, .1, rot, dark); }
+    { const [x, z] = at(.6 / L, .16); box(acc, x, (h - .5) / 2, z, .12, h - .6, .12, rot, grey); } }
 }
 // small windows along every wall except the front one
 function rowsOfWindows(acc, b, skip, white, glass, style) {

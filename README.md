@@ -145,6 +145,7 @@ Then open `http://localhost:8080`. The server also prints a Wi-Fi address (`http
 
 - `client/` is the whole game: plain JavaScript and three.js, no build step. Edit a file, reload the page.
 - `client/data/map.json` is the world, generated from OpenStreetMap by the scripts in `tools/`.
+- `client/data/real.json` holds the real height of each building and the place and height of each real tree. `tools/fetch_lidar.py` and `tools/build_lidar.py` measure them from the public USGS lidar survey.
 - Real park things come straight from what neighbors mapped: playground swings, slides, the zipline and spiderweb climber, drinking fountains, statues, flagpoles, bleachers, the splash pad and the trail and creek names. **Something missing?** Add it on [openstreetmap.org](https://www.openstreetmap.org) (for example a bench, a slide or a fountain), then run `tools/fetch_map.sh` and `python3 tools/build_map.py` and send a pull request with the new `map.json`.
 - `server/server.js` is the small server that connects players in the online world.
 - `client/sw.js` keeps a copy of the published game on each device (about 6 MB) so it opens with no internet.
@@ -170,4 +171,5 @@ The full legal terms are in the [LICENSE](LICENSE) (MIT).
 ## Credits
 
 Map data © OpenStreetMap contributors, available under the Open Database License.
+Building heights and tree positions: USGS 3DEP lidar survey of Central Texas (2017), US Government public domain.
 3D engine: [three.js](https://threejs.org) (MIT License).

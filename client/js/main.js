@@ -1,8 +1,9 @@
 // Boot, rendering, camera, touch controls and all the menus.
 import * as THREE from 'three';
-import { W, initWorld, updateWorld, whereAmI, cell, BOUNDS, coverAt } from './world.js';
+import { W, initWorld, updateWorld, whereAmI, cell, BOUNDS, coverAt, inCrown } from './world.js';
 import { TOTAL, HINTS } from './things.js';
 import { isDriver } from './driving.js';
+import { easeKid, stateKey } from './ease.js';
 import { initCab } from './cab.js';
 import { PLACES } from './destinations.js';
 import { initTrails } from './trail.js';
@@ -43,13 +44,13 @@ const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStor
 // ---------- renderer, sky, light ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.domElement.id = 'game'; document.body.prepend(renderer.domElement);
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xcdeaff, 200, 600);
 const camera = new THREE.PerspectiveCamera(50, 1, 1, 3200);
 const sunDir = new THREE.Vector3(0.45, 0.78, 0.43).normalize();
-const sun = new THREE.DirectionalLight(0xfff3dc, 2.5);
+const sun = new THREE.DirectionalLight(0xffecc8, 2.5); sun.shadow.radius = 3;
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 500 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.4;
-const ambient = new THREE.HemisphereLight(0xe2f2ff, 0xc0dfa8, 1.35);
+const ambient = new THREE.HemisphereLight(0xd6e4ff, 0xb4d89a, 1.5);
 scene.add(sun, sun.target, ambient);
 const sky = new THREE.Mesh(new THREE.SphereGeometry(2900, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uT: { value: 0 } },
   vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -77,11 +78,20 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(2900, 32, 16), new THREE.Sha
 #include <colorspace_fragment>
     }` }));
 scene.add(sky);
+// Three rows of far hills give the flat map a horizon. They belong to the sky, so they hide with it indoors and under water.
+const hills = new THREE.Group(); sky.add(hills);
+for (const [radius, height, color, seed] of [[2700, 250, 0xc3e4ee, 1], [2300, 165, 0xa9d9cf, 2.2], [1900, 90, 0x8ccba2, 4]]) {
+  const n = 120, p = [], idx = [];
+  for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, y = height * (.55 + .25 * Math.sin(a * 3 + seed) + .14 * Math.sin(a * 7 + seed * 2.3) + .06 * Math.sin(a * 17 + seed));
+    p.push(Math.cos(a) * radius, -20, Math.sin(a) * radius, Math.cos(a) * radius, y, Math.sin(a) * radius); if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx);
+  hills.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, fog: false, side: THREE.DoubleSide })));
+}
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let updateEvening;
 
 // ---------- graphics quality ----------
-const QUALITY = { low: { pr: 1, shadow: 0, radius: 1, tufts: 0, label: 'Fast' }, medium: { pr: 1.5, shadow: 1024, radius: 2, tufts: 2500, label: 'Balanced' }, high: { pr: 2, shadow: 2048, radius: 2, tufts: 6000, label: 'Pretty' } };
+const QUALITY = { low: { pr: 1, shadow: 0, radius: 1, tufts: 0, label: 'Fast' }, medium: { pr: 1.5, shadow: 0, radius: 2, tufts: 2500, label: 'Balanced' }, high: { pr: 2, shadow: 0, radius: 2, tufts: 6000, label: 'Pretty' } };
 let qName = store('bca_quality') || (touch ? 'medium' : 'high'), qManual = !!store('bca_quality');
 function applyQuality(name) {
   const q = QUALITY[name] || QUALITY.medium; qName = name;
@@ -89,7 +99,7 @@ function applyQuality(name) {
   renderer.shadowMap.enabled = !!q.shadow; sun.castShadow = !!q.shadow; if (q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   W.quality.radius = q.radius; W.quality.tufts = q.tufts;
   const far = (q.radius + .5) * W.CH; scene.fog.near = far * .42; scene.fog.far = far; camera.far = 3200;
-  scene.traverse(o => { if (o.material && o.material.isMeshLambertMaterial) o.material.needsUpdate = true; });
+  scene.traverse(o => { if (o.material && (o.material.isMeshLambertMaterial || o.material.isMeshToonMaterial)) o.material.needsUpdate = true; });
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   for (const b of $('qual').children) b.classList.toggle('on', b.dataset.q === name);
 }
@@ -494,7 +504,7 @@ cv.addEventListener('wheel', e => { G.cam.dist = clamp(G.cam.dist * (1 + Math.si
 document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('contextmenu', e => e.preventDefault());
 G.solveSum = initSums(resetControls, G.sfx);
 initFossils(G, note, () => $('items').children[3].click(), resetControls);
-let camDist = 8.5, action = null;
+let camDist = 8.5, camLift = 0, camTurn = 0, action = null; const camHit = {};
 function refreshAction() {
   action = currentAction();
   const button = $('act');
@@ -533,7 +543,12 @@ const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefau
 tap($('act'), doAction); tap($('jump'), () => { G.input.jump = true; });
 
 // ---------- main loop ----------
-const clock = new THREE.Clock(); let frame = 0, lastPlace = '', fpsT = 0, fpsN = 0, slow = 0; const seen = new Set(), mctx = $('map').getContext('2d');
+// add ?fps to the address to see the frame rate, for speed tests on a real device
+const fpsBox = /[?&]fps\b/.test(location.search) ? document.body.appendChild(Object.assign(document.createElement('div'), { textContent: '… fps', style: 'position:fixed;left:50%;top:env(safe-area-inset-top,0);transform:translateX(-50%);z-index:99;padding:4px 10px;border-radius:0 0 10px 10px;background:#000a;color:#fff;font:700 16px system-ui;pointer-events:none' })) : null;
+// A pale veil that clears after a walk through a door.
+const veil = document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;inset:0;z-index:5;background:#f4f1e6;opacity:0;pointer-events:none' })); let wasIn = false, diveK = 0;
+G.veil = () => { veil.style.transition = 'none'; veil.style.opacity = 1; requestAnimationFrame(() => { veil.style.transition = 'opacity .45s'; veil.style.opacity = 0; }); };
+const clock = new THREE.Clock(); let frame = 0, lastPlace = '', fpsT = 0, fpsN = 0, slow = 0, worst = 0; const seen = new Set(), mctx = $('map').getContext('2d');
 function loop() {
   const dt = Math.min(.1, clock.getDelta()), me = G.me; frame++;
   if (playing) { G.input.x = clamp(joy.x + (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), -1, 1); G.input.y = clamp(-joy.y + (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), -1, 1); } else G.input.x = G.input.y = 0;
@@ -554,14 +569,31 @@ function loop() {
     if (me.auto && G.t - lastDrag > 1.5 && !ptrs.size) { cam.yaw += angDiff(me.h + Math.PI, cam.yaw) * Math.min(1, dt * 1.6); cam.pitch += (.34 - cam.pitch) * Math.min(1, dt * .8); }   // the camera rides along behind the cab
     const ride = me.veh?.type || me.ride?.type;
     const extra = ride === 'bus' || ride === 'firetruck' ? 11 : ride === 'car' || ride === 'cab' ? 5.5 : ride ? 2.5 : 0;
-    const want = cam.dist + extra, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw); let free = want; for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (!G.in && cell(qx, qz) === 1 && qy < 12 || roof && qy > roof - .5 && me.y < roof) { free = d - .8; break; } } camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist;
+    // A wall, a roof or the leaves of a tree: the camera comes in front of it. free distance along the camera line at one pitch:
+    // soft: the thing in the way is leaves, not a wall. Then the camera comes near more slowly, without a jump.
+    let soft = false;
+    // kroof: the kid is below a roof on posts. Then the camera stays lower than that roof, also outside its edge.
+    const kroof0 = G.in ? 0 : coverAt(me.x, me.z), kroof = kroof0 && me.y < kroof0 ? kroof0 : 0;
+    const want = cam.dist + extra, sy0 = Math.sin(cam.yaw), cy0 = Math.cos(cam.yaw), sy = sy0, cy = cy0, reach = (pt, yo = 0) => { soft = false; const cp = Math.cos(pt), sp = Math.sin(pt), sy = yo ? Math.sin(cam.yaw + yo) : sy0, cy = yo ? Math.cos(cam.yaw + yo) : cy0; for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (kroof && qy > kroof - .4) return d - .8; if (!G.in && (cell(qx, qz) === 1 && qy < 12 || d > 1.4 && qy < 6.5 && W.wall(qx, qz, .55, camHit).hit) || roof && qy > roof - .5 && me.y < roof) return d - .8; if (!G.in && inCrown(qx, qy, qz, d > want - 1.3 ? .8 : 0)) return soft = true, d - (d > want - 1.3 ? 1.6 : .4); } return want; };
+    // Outdoors at a wall, the camera first goes up (a steeper view from above) and only then comes near: the kid stays in full view.
+    let free = reach(cam.pitch), lift = 0, soft0 = soft; if (!G.in && free < Math.min(want, 4.5) && !diveK) { let best = free, easy = false; for (let k = 1; k <= 7; k++) { const pt = Math.min(1.5, cam.pitch + k * .2), f = reach(pt); if (f > best + .3) { best = f; lift = pt - cam.pitch; } if (f >= Math.min(want, 4.5)) { easy = k <= 3 && f >= Math.min(want, 7); break; } if (pt >= 1.5) break; }
+      // A small lift is not sufficient (a wall or a roof behind the kid): with the stick released, the camera turns slowly to the nearest open side.
+      if (!easy && joy.id === null && !ptrs.size && G.t - lastDrag > 1.5 && !me.veh && !me.ride && !me.auto) { let dir = 0; for (const yo of [.5, 1, 1.5, 2.2, 3]) { const T = Math.min(want, 7), open = y => reach(cam.pitch, y) >= T || reach(.14, y) >= T, a = open(yo * (camTurn || 1)), b = open(-yo * (camTurn || 1)); if (a || b) { dir = a ? (camTurn || 1) : -(camTurn || 1); break; } } camTurn = dir; cam.yaw += dir * dt * 1.6; } else if (easy) camTurn = 0;
+      // Leaves above a steep view: no way up, thus the camera comes down below the leaves.
+      if (best < Math.min(want, 4.5)) for (let k = 1; k <= 6; k++) { const pt = Math.max(.14, cam.pitch - k * .2), f = reach(pt); if (f > best + .3) { best = f; lift = pt - cam.pitch; } if (f >= Math.min(want, 4.5) || pt <= .14) break; } }
+    if (free >= Math.min(want, 4.5)) camTurn = 0;
+    camLift += (lift - camLift) * Math.min(1, dt * (lift > camLift ? 7 : 2.5)); if (Math.abs(camLift) > .01) { free = reach(cam.pitch + camLift); soft0 = soft; }
+    const cp = Math.cos(cam.pitch + camLift), sp = Math.sin(cam.pitch + camLift);
+    camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? soft0 ? 9 : 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist + (G.in ? 0 : Math.max(0, 2.6 - camDist) * 1.15);      // still pushed near: the camera goes up over the head, not into it
     const dv = me.depth > .6;                                 // diving: the camera comes under the water with you
-    camera.position.set(px, dv ? clamp(py, me.y + .2, -.5) : Math.max(.6, py), pz);
+    diveK += ((dv ? 1 : 0) - diveK) * Math.min(1, dt * 5);          // the camera sinks and rises with the diver; it does not jump
+    camera.position.set(px, diveK < .5 ? THREE.MathUtils.lerp(Math.max(.6, py), .6, diveK * 2) : THREE.MathUtils.lerp(-.3, clamp(py, me.y + .2, -.5), diveK * 2 - 1), pz);      // down to the surface, then through it in one step: the camera is never in the thin layer between the water and the lake bed
     // On short portrait phones, keep the explorer's feet above the controls.
     const target = innerWidth < 560 && innerWidth < innerHeight && !me.veh && !me.ride
       ? clamp((innerHeight - 440) / 175, .55, 1.7) : 1.7;
-    camera.lookAt(me.x, me.y + (dv ? .6 : target), me.z); }
+    camera.lookAt(me.x, me.y + THREE.MathUtils.lerp(target, .6, diveK), me.z); }
   updateDive(G.t, me, camera);
+  hills.visible = !sunsetOn;
   updateEvening(sunsetOn, me, reducedMotion.matches ? 0 : G.t, renderer.getPixelRatio());
   showGearTag();
   // Like the wall itself, the doorway sign is visible only from inside.
@@ -581,10 +613,13 @@ function loop() {
   if (playing && (!lastPlace || frame % 30 === 0)) { const p = G.in ? G.in.name : whereAmI(me.x, me.z); if (p !== lastPlace) { lastPlace = p; $('place').textContent = p; }
     if (!G.in && (me.x < BOUNDS[0] + 12 || me.x > BOUNDS[2] - 12 || me.z < BOUNDS[1] + 12 || me.z > BOUNDS[3] - 12)) G.toast('This is the edge of the map. Turn around to keep exploring.'); }
   if (playing && frame % 3 === 0) { trails.update(); boards.update(); birdBook.update(); mirror.update(); spotReal.update(); drawMinimap(mctx, me, at); }
+  // Blend each player from the pose that was shown last, so a change of state is never a jump.
+  if (playing) { easeKid(G.me, stateKey(G.me), G.t); for (const o of G.others.values()) if (o.has && o.model) easeKid(o, stateKey(o), G.t); }
+  if (!!G.in !== wasIn) { wasIn = !!G.in; veil.style.transition = 'none'; veil.style.opacity = 1; requestAnimationFrame(() => { veil.style.transition = 'opacity .45s'; veil.style.opacity = 0; }); }
   renderer.render(scene, camera);
   G.shutter?.(renderer.domElement);
   // step graphics down automatically on slower tablets
-  fpsT += dt; fpsN++; if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = fpsN = 0; if (playing && !qManual && fps < 24 && qName !== 'low') { if (++slow >= 2) { slow = 0; applyQuality(qName === 'high' ? 'medium' : 'low'); G.toast('Graphics set to ' + QUALITY[qName].label + ' so the game runs smoothly.'); } } else slow = 0; }
+  fpsT += dt; fpsN++; worst = Math.max(worst, dt); if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = fpsN = 0; if (fpsBox) fpsBox.textContent = `${fps.toFixed(0)} fps · slowest frame ${(worst * 1000).toFixed(0)} ms · ${qName}`; worst = 0; if (playing && !qManual && fps < 24 && qName !== 'low') { if (++slow >= 2) { slow = 0; applyQuality(qName === 'high' ? 'medium' : 'low'); G.toast('Graphics set to ' + QUALITY[qName].label + ' so the game runs smoothly.'); } } else slow = 0; }
 }
 
 // ---------- go ----------

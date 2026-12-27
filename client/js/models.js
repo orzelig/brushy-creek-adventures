@@ -1,6 +1,6 @@
 // Characters, vehicles and animals. Everything is built from simple rounded shapes – no downloaded art.
 import * as THREE from 'three';
-import { Acc, C, appendExtrude, blob, cyl } from './geo.js';
+import { Acc, C, appendExtrude, blob, cyl, toon } from './geo.js';
 import { FOOT } from './sprint.js';
 import { poseStringToy } from './stringtoys.js';
 import { makeSmallRide } from './smallrides.js';
@@ -14,9 +14,11 @@ export const PANTS = [0x3b5a9a, 0x8a5a3a, 0x444a52, 0xd8508a, 0x2f8f6a];
 export const HATS = ['None', 'Cap', 'Sun hat', 'Bow'];
 
 const mats = new Map();
-export const lam = color => { let m = mats.get(color); if (!m) mats.set(color, m = new THREE.MeshLambertMaterial({ color })); return m; };
+export const lam = color => { let m = mats.get(color); if (!m) mats.set(color, m = toon({ color })); return m; };
 const geos = new Map();
 const geo = (key, make) => { let g = geos.get(key); if (!g) geos.set(key, g = make()); return g; };
+// Kids are drawn almost flat: a soft change from light to shade, and no hard shade line across a face or an arm.
+const softs = new Map(), soft = color => { let m = softs.get(color); if (!m) { const c = new THREE.Color(color); softs.set(color, m = new THREE.MeshLambertMaterial({ color: c.clone().multiplyScalar(.6), emissive: c.clone().multiplyScalar(.42) })); } return m; };
 const cap = (r, l) => geo(`c${r},${l}`, () => new THREE.CapsuleGeometry(r, l, 5, 10));
 const sph = (r, w = 16, h = 12) => geo(`s${r},${w},${h}`, () => new THREE.SphereGeometry(r, w, h));
 const bx = (x, y, z) => geo(`b${x},${y},${z}`, () => new THREE.BoxGeometry(x, y, z));
@@ -25,11 +27,30 @@ const tor = (r, t) => geo(`t${r},${t}`, () => new THREE.TorusGeometry(r, t, 8, 2
 const rbox = (x, y, z, r) => geo(`r${x},${y},${z},${r}`, () => new RoundedBoxGeometry(x, y, z, 3, r));
 // A rounded box whose top is narrower and pulled back, for car bodies and glass cabins: f = how far the front top leans back, b = the back top leans forward, n = how much narrower the top is, d = how far the nose drops.
 const shaped = (x, y, z, r, f, b, n, d = 0) => geo(`h${x},${y},${z},${r},${f},${b},${n},${d}`, () => { const q = new RoundedBoxGeometry(x, y, z, 4, r), P = q.attributes.position; for (let i = 0; i < P.count; i++) { const t = Math.max(0, P.getY(i) / y + .5), pz = P.getZ(i), e = Math.max(0, Math.abs(pz) / (z / 2) - .45) / .55; P.setXYZ(i, P.getX(i) * (1 - n * t), P.getY(i) - d * e * e * t * (pz > 0 ? 1 : .5), pz > 0 ? pz - f * t * (pz / (z / 2)) : pz - b * t * (pz / (z / 2))); } q.computeVertexNormals(); return q; });
+// A soft round shadow on the ground below a person or a pet, in place of a sharp sun shadow.
+let shadeM = null;
+let carShade = null; const paints = new Map(), paint = c => { let m = paints.get(c); if (!m) paints.set(c, m = toon({ color: c })); return m; };      // car paint in two flat tones
+function softShade(root, r) {
+  root.traverse(o => { o.castShadow = false; });
+  const o = new THREE.Mesh(geo('shade', () => new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2)), shadeM || (shadeM = new THREE.MeshBasicMaterial({ color: 0x17361f, transparent: true, opacity: .24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+  o.scale.set(r, 1, r); o.position.y = .03; o.renderOrder = 1; root.add(o); return o;
+}
+// Meshes of one group that have the same material become one mesh: a kid is drawn in fewer steps. The joined shape is kept and used again
+// for each kid with the same parts. Groups (limbs that move) and meshes with their own children are not changed, and the order of the groups stays.
+const fused = new Map();
+function fuse(parent) {
+  const by = new Map(); for (const o of parent.children) if (o.isMesh && o.visible && !o.children.length && !o.name && o.geometry.index) { let l = by.get(o.material); if (!l) by.set(o.material, l = []); l.push(o); }
+  for (const [mat, l] of by) { if (l.length < 2) continue;
+    const key = l.map(o => { o.updateMatrix(); return o.geometry.uuid + ':' + o.matrix.elements.map(v => v.toFixed(3)).join(','); }).join('|'); let g = fused.get(key);
+    if (!g) { const pos = [], nor = [], idx = []; for (const o of l) { const c = o.geometry.clone().applyMatrix4(o.matrix), base = pos.length / 3; pos.push(...c.attributes.position.array); nor.push(...c.attributes.normal.array); for (const i of c.index.array) idx.push(base + i); c.dispose(); }
+      g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); fused.set(key, g); }
+    const m = new THREE.Mesh(g, mat); m.castShadow = l[0].castShadow; parent.remove(...l); parent.add(m); }
+}
 function add(g, m, x, y, z, parent) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
 
 // A little trail pack. Batch the straps, bedroll and compass patch into one
 // shared mesh so a crowd still costs one backpack draw per explorer.
-const packMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+const packMaterial = toon({ vertexColors: true });
 function trailPack() {
   const a = new Acc(), ink = C(0x163950), trim = C(0x244967), gold = C(0xffcd48);
   const part = (w, h, d, r, x, y, z, color) => {
@@ -59,19 +80,26 @@ function trailPack() {
 // ---------- kid ----------
 export function makeKid(look = {}, grown = false) {
   const root = new THREE.Group(), g = new THREE.Group(); root.add(g); if (grown) root.scale.set(1.12, 1.3, 1.12);
-  const skin = lam(SKIN[look.skin % SKIN.length || 0]), hair = lam(HAIR[look.hair % HAIR.length || 0]), shirt = lam(SHIRT[look.shirt % SHIRT.length || 0]), pants = lam(PANTS[look.pants % PANTS.length || 0]);
+  const skin = soft(SKIN[look.skin % SKIN.length || 0]), hair = soft(HAIR[look.hair % HAIR.length || 0]), shirt = soft(SHIRT[look.shirt % SHIRT.length || 0]), pants = soft(PANTS[look.pants % PANTS.length || 0]);
   const u = root.userData = { inner: g, legs: [], arms: [], look, skin };
   for (const s of [-1, 1]) {
-    const pv = new THREE.Group(); pv.position.set(s * .13, .52, 0); add(cap(.1, .26), pants, 0, -.22, 0, pv); add(sph(.13, 12, 8), lam(0xffffff), 0, -.45, .05, pv).scale.set(1, .6, 1.5); g.add(pv); u.legs.push(pv);
+    const pv = new THREE.Group(); pv.position.set(s * .13, .52, 0); add(cap(.08, .1), pants, 0, -.11, 0, pv); add(sph(.13, 12, 8), soft(0xffffff), 0, -.45, .05, pv).scale.set(1, .6, 1.5);
+    const shin = new THREE.Group(); shin.position.y = -.24; add(cap(.076, .1), pants, 0, -.1, 0, shin); add(sph(.08, 10, 8), pants, 0, 0, 0, shin); pv.add(shin); g.add(pv); u.legs.push(pv);      // the knee: the shin and the shoe bend below it (see bend)
     const av = new THREE.Group(); av.position.set(s * .256, 1.02, 0);
     add(sph(.116, 10, 8), shirt, 0, -.04, 0, av).scale.y = 1.2;
-    add(cap(.078, .23), skin, 0, -.22, 0, av); av.rotation.z = s * .22; av.userData.side = s; g.add(av); u.arms.push(av);
+    add(cap(.064, .08), skin, 0, -.14, 0, av); const fore = new THREE.Group(); fore.position.y = -.24; add(cap(.062, .1), skin, 0, -.09, 0, fore); add(sph(.068, 10, 8), skin, 0, -.19, 0, fore); add(sph(.064, 10, 8), skin, 0, 0, 0, fore); av.add(fore); av.rotation.z = s * .22; av.userData.side = s; g.add(av); u.arms.push(av);
   }
   add(cap(.23, .26), shirt, 0, .84, 0, g);
-  const head = new THREE.Group(); head.position.y = 1.5; g.add(head); u.head = head;
+  const head = new THREE.Group(); head.position.y = 1.55; head.scale.setScalar(1.22); g.add(head); u.head = head;      // a large head and thin limbs read well from far away
   add(sph(.33, 24, 18), skin, 0, 0, 0, head);
   add(geo('hair', () => new THREE.SphereGeometry(.35, 24, 18, 0, 6.2832, 0, 1.85)), hair, 0, .04, -.03, head).rotation.x = -.3;
+  { const style = ((look.hair || 0) + (look.skin || 0)) % 3;          // a tuft, a bun, or two puffs give each kid a clear outline
+    if (style === 0) { if (!((look.hat || 0) % HATS.length)) for (const [x, z, t] of [[0, .12, 0], [-.13, .06, .5], [.13, .06, -.5]]) add(geo('tuft', () => new THREE.ConeGeometry(.1, .26, 6)), hair, x, .37, z, head).rotation.set(.5, 0, t); }
+    else if (style === 1) add(sph(.17, 12, 8), hair, 0, .2, -.3, head);
+    else for (const s of [-1, 1]) add(sph(.16, 12, 8), hair, s * .33, -.1, -.1, head).scale.set(.8, 1.15, .9); }
   for (const s of [-1, 1]) { add(sph(.045, 10, 8), lam(0x2a2019), s * .12, 0, .3, head).scale.z = .5; add(sph(.055, 10, 8), lam(0xf7a391), s * .2, -.09, .25, head).scale.set(1, .6, .4); }
+  for (const e of [-1, 1]) add(sph(.016, 6, 5), basic(0xffffff), e * .12 + .014, .02, .322, head);
+  add(geo('fringe', () => new THREE.SphereGeometry(.345, 20, 8, 0, 6.2832, 0, .95)), hair, 0, .035, .02, head).rotation.x = .22;
   add(geo('smile', () => new THREE.TorusGeometry(.07, .014, 6, 12, Math.PI)), lam(0x8a3a2a), 0, -.1, .305, head).rotation.z = Math.PI;
   { const mk = new THREE.Group(); mk.visible = false; head.add(mk); u.mask = mk;         // diving mask and snorkel: shown in the water once you have the gear
     add(sph(.1, 12, 8), lam(0x1f4f8f), 0, .01, .29, mk).scale.set(2.5, 1.05, .7); add(sph(.085, 12, 8), lam(0xa8e6ff), 0, .01, .33, mk).scale.set(2.5, .85, .5); add(cylg(.03, .03, .5, 8), lam(0xffd23f), .35, .22, .06, mk); add(sph(.045, 8, 6), lam(0xff7a2f), .35, .47, .06, mk); }
@@ -80,28 +108,77 @@ export function makeKid(look = {}, grown = false) {
   else if (hat === 2) { add(cylg(.55, .55, .03, 20), lam(0xf2dfa0), 0, .2, 0, head); add(geo('sunh', () => new THREE.SphereGeometry(.34, 20, 12, 0, 6.2832, 0, 1.4)), lam(0xf2dfa0), 0, .1, 0, head); }
   else if (hat === 3) { for (const s of [-1, 1]) add(sph(.11, 10, 8), lam(0xff5a8a), s * .12, .36, 0, head).scale.set(1.2, .8, .5); add(sph(.05, 8, 6), lam(0xffffff), 0, .36, 0, head); }
   add(geo('trailPack', trailPack), packMaterial, 0, 0, 0, g);
+  fuse(head); for (const leg of u.legs) fuse(leg.children[2]); for (const arm of u.arms) fuse(arm.children[2]);
+  u.eyes = head.children.find(m => m.material === lam(0x2a2019)); u.glint = head.children.find(m => m.material === basic(0xffffff)); u.blink = Math.random() * 4; u.smile = head.children.find(m => m.material === lam(0x8a3a2a)); u.oh = add(sph(.05, 10, 8), lam(0x6a2620), 0, -.125, .3, head); u.oh.scale.set(1.15, 1, .45); u.oh.visible = false;      // the eyes close for a moment now and then (see poseKid)
+  root.userData.shade = softShade(root, .44);
   return root;
 }
-// anim: 0 walk/idle, 2 swim, 18 dive, 3 sit, 4 swing, 5 dance, 6 wave, 7 cheer, 8 dig, 9 ride, 10 paddle, 11 fish
+// anim: 0 walk/idle, 2 swim, 40 jump into the water, 41 climb out, 18 dive, 3 sit, 4 swing, 5 dance, 6 wave, 7 cheer, 8 dig, 9 ride, 10 paddle, 11 fish
+// A jump, on top of the walking pose. up: height above the ground. vy: speed up or down. land: 1 just after the feet touch the ground, then down to 0.
+// Going up, the knees come up and the arms swing high. Coming down, the legs reach for the ground. On the ground, the knees give for a moment.
+export function airPose(k, up, vy, land) {
+  const u = k.userData, a = Math.max(0, Math.min(1, up / .35)), rise = Math.max(0, Math.min(1, vy / 5)), fall = Math.max(0, Math.min(1, -vy / 5)); if (a <= 0 && land <= 0) return;
+  const [l0, l1] = u.legs, [a0, a1] = u.arms, mix = (o, key, v, w) => { o.rotation[key] += (v - o.rotation[key]) * w; };
+  if (u.oh && a > .5) { u.oh.visible = true; if (u.smile) u.smile.visible = false; }
+  if (a > 0) { for (const [l, s] of [[l0, 1], [l1, -1]]) { mix(l, 'x', -.85 * rise - .25 + .3 * fall + s * .14, a); bend(l, (1.3 * rise + .55 - .3 * fall) * a + l.children[2].rotation.x * (1 - a)); }
+    for (const [arm, s] of [[a0, -1], [a1, 1]]) { mix(arm, 'z', s * (1.75 + .7 * rise - .35 * fall), a); mix(arm, 'x', -.3 * rise, a); }
+    u.head.rotation.x += (-.12 * rise + .14 * fall) * a; u.inner.rotation.x += .1 * rise * a; }
+  if (land > 0) { const q = land * land; u.inner.position.y -= .13 * q; for (const l of [l0, l1]) { l.rotation.x -= .38 * q; bend(l, Math.max(u.bendNow?.get(l) || 0, .8 * q)); } for (const [arm, s] of [[a0, -1], [a1, 1]]) arm.rotation.z += s * .35 * q; u.head.rotation.x += .12 * q; }
+}
 export function poseKid(k, anim, t, speed = 0, onFoot = true) {
   const u = k.userData, amt = Math.min(1, speed / 4);
   // Accumulate extra strides instead of multiplying the clock by a changing speed.
   const run = onFoot && anim === 0 ? Math.max(0, Math.min(1, speed / FOOT - 1)) : 0;
   const elapsed = Math.max(0, Math.min(.1, t - (u.poseTime ?? t)));
   u.poseTime = t;
+  { const h = Math.sin(t * .42 + (u.blink || 0) * 2), k = Math.max(0, Math.min(1, (Math.abs(h) - .6) / .25)), still = anim === 0 && onFoot && speed < .1;      // a kid that stands still looks to one side now and then
+    u.look = (u.look || 0) + ((still ? Math.sign(h) * k * k * (3 - 2 * k) * .5 : 0) - (u.look || 0)) * Math.min(1, elapsed * 6); u.head.rotation.y = u.look; }
+  if (u.eyes) { const bt = (t + u.blink) % 4.3, shut = bt < .12 || bt > 2.9 && bt < 3.0 && u.blink > 2.6; u.eyes.scale.y = shut ? .12 : 1; if (u.glint) u.glint.visible = !shut; }
+  if (u.oh) { const wow = anim === 7 || anim === 40 || anim === 5 || anim === 12; u.oh.visible = wow; if (u.smile) u.smile.visible = !wow; if (anim === 7 && u.eyes) { u.eyes.scale.y = .3; if (u.glint) u.glint.visible = false; } }      // a wide open mouth in a cheer, a dance, a spin and a jump into the water
+  if (u.animNow !== anim) { u.animNow = anim; u.animStart = t; }          // actions with a start and an end count from here
   u.extraStride = ((u.extraStride || 0) + elapsed * run * 5) % (2 * Math.PI);
   poseBody(u, anim, t, amt, run);
   if (u.palm) u.palm.visible = false;
   if (u.gesture) poseGesture(u, anim, t, amt);
 }
 
+// Bend one knee: the shin turns at the knee and the shoe follows its end.
+export function bendLeg(leg, a) { bend(leg, a); }
+function bend(leg, a) {
+  const shoe = leg.children[1], shin = leg.children[2]; if (!shin) return;
+  shin.rotation.x = a; shoe.rotation.x = a; shoe.position.set(0, -.24 - .21 * Math.cos(a) + .05 * Math.sin(a), -.21 * Math.sin(a) + .05 * Math.cos(a));
+}
+const free = arm => arm.children.length > 2 && arm.children.slice(3).every(c => !c.visible);      // nothing in this hand
 function poseBody(u, anim, t, amt, run) {
   const g = u.inner, [l0, l1] = u.legs, [a0, a1] = u.arms;
   g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); l0.rotation.set(0, 0, 0); l1.rotation.set(0, 0, 0); a0.rotation.set(0, 0, -.22); a1.rotation.set(0, 0, .22); u.head.rotation.set(0, 0, 0);
+  bend(l0, 0); bend(l1, 0); for (const a of u.arms) if (a.children[2]) a.children[2].rotation.x = 0;
   const ph = t * 9;
   switch (anim) {
     // swimming: flat on the water with head, back and backpack showing, arms pulling one after the other, legs kicking
-    case 2: g.rotation.x = 1.28; g.position.y = -.2 + Math.sin(t * 2.4) * .035; g.rotation.z = Math.sin(t * 5) * .1; a0.rotation.x = -2.5 + Math.sin(t * 5) * 1.1; a1.rotation.x = -2.5 - Math.sin(t * 5) * 1.1; l0.rotation.x = Math.sin(t * 9) * .45; l1.rotation.x = -Math.sin(t * 9) * .45; u.head.rotation.x = -1; break;
+    // swimming. Moving: a front crawl, flat at the surface. Each arm reaches forward, pulls down through the water and comes back over the top
+    // with a bent elbow; the body rolls, the legs kick fast, the head turns to breathe. Still: upright to the shoulders, hands and legs treading water.
+    case 2: { const w = Math.max(0, Math.min(1, (amt - .06) / .22)), m = (a, b) => a + (b - a) * w, c = t * 5.2, TAU = Math.PI * 2;
+      g.rotation.x = m(.1, 1.32); g.position.y = m(-.84 + Math.sin(t * 2.2) * .04, -.28 + Math.sin(t * 2.4) * .02); g.rotation.z = m(0, Math.sin(c) * .34);
+      [a0, a1].forEach((a, i) => { const ang = (c + i * Math.PI) % TAU, s = i ? 1 : -1, scull = Math.sin(t * 3.2 + i * 1.3);
+        a.rotation.x = m(scull * .35 - .2, -Math.PI + ang); a.rotation.z = m(s * (1.3 + scull * .18), s * (.2 + (ang > Math.PI ? .55 * Math.sin(ang - Math.PI) : 0)));          // the arm swings wide of the head on its way back
+        if (a.children[2]) a.children[2].rotation.x = m(-.5 - scull * .3, ang > Math.PI ? -.5 * Math.sin(ang - Math.PI) : 0); });
+      [l0, l1].forEach((l, i) => { const s = i ? -1 : 1, kick = Math.sin(t * 11) * s, tread = Math.sin(t * 3.2) * s; l.rotation.x = m(tread * .45, kick * .32); bend(l, m(.5 + tread * .35, Math.max(0, kick) * .45)); });
+      u.head.rotation.x = m(-.08, -1.2); u.head.rotation.z = m(0, Math.sin(c) * .22); break; }
+    // a jump into the water: crouch with the arms back, push off into a star with the arms high, then pull the knees in for the splash
+    case 40: { const k = Math.min(1, (t - (u.animStart ?? t)) / .8), sm = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+      const down = k < .25 ? Math.sin(k / .25 * Math.PI / 2) : 0, q = Math.max(0, (k - .25) / .75), tuck = sm((q - .42) / .3), star = k < .25 ? 0 : sm(q / .1) * (1 - tuck);
+      g.position.y = -.26 * down + .22 * tuck; g.rotation.x = .38 * down - .12 * star - .28 * tuck;
+      [l0, l1].forEach((l, i) => { l.rotation.x = -.75 * down + .3 * star - 1.75 * tuck; l.rotation.z = (i ? -1 : 1) * .32 * star; bend(l, 1.35 * down + .55 * star + 2 * tuck); });
+      [a0, a1].forEach((a, i) => { a.rotation.x = 1 * down - 2.85 * star - 1.25 * tuck; a.rotation.z = (i ? 1 : -1) * (.22 + .6 * star + .1 * tuck); if (a.children[2]) a.children[2].rotation.x = -1.25 * tuck; });
+      u.head.rotation.x = .2 * down - .2 * star; break; }
+    // out of the water: turn upright at the edge with both hands on the land, pull up and lean over it, bring one knee up, then stand
+    case 41: { const k = Math.min(1, (t - (u.animStart ?? t)) / 1.1), sm = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+      const A = sm(k / .22), P = sm((k - .24) / .28), Kn = Math.sin(Math.PI * Math.max(0, Math.min(1, (k - .48) / .4))), S = sm((k - .68) / .32);
+      g.rotation.x = ((1.32 - 1.17 * A) + .8 * P) * (1 - S); g.position.y = (-.28 - .52 * A) * (1 - P) - .3 * P * (1 - S);
+      [a0, a1].forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (.22 + .75 * A * (1 - S)); a.rotation.x = ((-2.9 + 1 * A) * (1 - P) - .25 * P) * (1 - S); if (a.children[2]) a.children[2].rotation.x = -.7 * A * (1 - P); });
+      l0.rotation.z = .55 * Kn; l0.rotation.x = -1.5 * Kn; bend(l0, 1.7 * Kn); l1.rotation.x = .45 * P * (1 - S); bend(l1, .25 * P * (1 - S));
+      u.head.rotation.x = -1.2 * (1 - A) - .45 * P * (1 - S); break; }
     // diving: level under the water, arms sweeping out and back, slow frog kicks
     case 18: { const s = Math.sin(t * 3) * .5 + .5; g.rotation.x = 1.5; g.position.y = .15; g.rotation.z = Math.sin(t * 1.5) * .07; a0.rotation.set(-3 + s * 1.3, 0, -.2 - s * 1); a1.rotation.set(-3 + s * 1.3, 0, .2 + s * 1); l0.rotation.x = Math.sin(t * 5) * .35; l1.rotation.x = -Math.sin(t * 5) * .35; l0.rotation.z = -s * .25; l1.rotation.z = s * .25; u.head.rotation.x = -1.15; break; }
     case 3: case 9: l0.rotation.x = l1.rotation.x = -1.45; g.position.y = -.28; if (anim === 9) { a0.rotation.x = a1.rotation.x = -1.1; } break;
@@ -125,7 +202,13 @@ function poseBody(u, anim, t, amt, run) {
       l1.rotation.x = -l0.rotation.x;
       a0.rotation.x = -stride * (.6 + .28 * run);
       a1.rotation.x = -a0.rotation.x;
-      g.position.y = amt ? Math.abs(stride) * (.05 + .025 * run) : Math.sin(t * 2) * .01;
+      g.position.y = amt ? Math.abs(stride) * (.05 + .07 * run) : Math.sin(t * 2) * .01;
+      // The head rocks against the step and the arms swing wide. A sprint also leans the body forward.
+      u.head.rotation.z = -stride * .07; u.head.rotation.x = -.14 * run; g.rotation.x = .24 * run; g.rotation.z = stride * .07 * run;
+      a0.rotation.z = -.22 - amt * .2; a1.rotation.z = .22 + amt * .2;
+      // The leg that comes forward lifts its foot at the knee. Empty arms bend at the elbow, more in a sprint.
+      const lift = Math.cos(ph + u.extraStride) * amt; bend(l0, Math.max(0, -lift) * (1 + .5 * run)); bend(l1, Math.max(0, lift) * (1 + .5 * run));
+      for (const [arm, sw] of [[a0, -stride], [a1, stride]]) if (free(arm)) arm.children[2].rotation.x = -amt * (.35 + .9 * run) - Math.max(0, -sw) * .5;
     }
   }
   poseStringToy(u, anim, t);
@@ -231,10 +314,10 @@ export const VEH = {
   cart: { name: 'golf cart', label: 'Drive golf cart', seat: .42, anim: 9, speed: 14, turn: 2.6 },
   trolley: { name: 'shopping cart', label: 'Push cart', seat: 0, anim: 0, speed: 8, turn: 4.5 },
   kayak: { name: 'kayak', label: 'Paddle kayak', seat: .02, anim: 10, speed: 6, turn: 2.6, water: true },
-  car: { name: 'car', label: 'Drive car', seat: .06, anim: 9, speed: 19, turn: 2.1, big: true, off: .4 },
-  cab: { name: 'Cybercab', label: 'Ride the Cybercab', seat: .04, anim: 3, speed: 0, turn: 0, big: true, auto: true, off: .4 },
-  bus: { name: 'school bus', label: 'Drive the school bus', seat: .06, anim: 9, speed: 13, turn: 1.25, big: true, long: true },
-  firetruck: { name: 'fire truck', label: 'Drive the fire truck', seat: .06, anim: 9, speed: 15, turn: 1.35, big: true, long: true },
+  car: { name: 'car', label: 'Drive car', seat: -.12, anim: 9, speed: 19, turn: 2.1, big: true, off: .4 },
+  cab: { name: 'Cybercab', label: 'Ride the Cybercab', seat: -.2, anim: 3, speed: 0, turn: 0, big: true, auto: true, off: .4 },
+  bus: { name: 'school bus', label: 'Drive the school bus', door: { x: 2.05, z: 3.35, side: 1 }, seat: .06, anim: 9, speed: 13, turn: 1.25, big: true, long: true },
+  firetruck: { name: 'fire truck', label: 'Drive the fire truck', door: { x: 2.05, z: 2.9, side: -1 }, seat: .06, anim: 9, speed: 15, turn: 1.35, big: true, long: true },
 };
 const VCOL = [0xe2392f, 0x3f8fe0, 0xffc93c, 0x4fb043, 0xff7ab8, 0x8a6fe0, 0xff8a3c, 0x3fd0c0];
 // Electric cars, shaped after the ones you see all over Austin: smooth noses with no grille, glass roofs, a light bar at the back.
@@ -244,25 +327,100 @@ let glassM = null; const basics = new Map(), basic = c => { let m = basics.get(c
 // the back half of a cabin shape, used as the Cybercab's painted fastback over its glass
 let cabShell = null; const rearOf = q => geo('rear' + q.uuid, () => { const P = q.attributes.position, N = q.attributes.normal, p = [], n = []; for (let i = 0; i < P.count; i += 3) if (Math.min(P.getZ(i), P.getZ(i + 1), P.getZ(i + 2)) < .1) for (let k = i; k < i + 3; k++) { p.push(P.getX(k), P.getY(k), Math.min(.1, P.getZ(k))); n.push(N.getX(k), N.getY(k), N.getZ(k)); } const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); return r; });
 function tesla(g, kind, n) {
-  const v = kind === 'cab' ? 5 : n % 5; glassM = glassM || new THREE.MeshLambertMaterial({ color: 0x1b2836, transparent: true, opacity: .5 });
-  if (v === 4) {                                        // the angular steel truck
-    const sh = new THREE.Shape(); [[-2.7, .5], [2.7, .5], [2.7, 1.02], [.5, 1.9], [-2.7, 1.25]].forEach(([a, b], i) => i ? sh.lineTo(a, b) : sh.moveTo(a, b));
-    const body = geo('ctruck', () => { const q = new THREE.ExtrudeGeometry(sh, { depth: 2, bevelEnabled: false }); q.translate(0, 0, -1); q.rotateY(-Math.PI / 2); return q; }); add(body, lam(0xb4b9bf), 0, 0, 0, g);
-    add(bx(1.8, .04, 1.9), glassM, 0, 1.56, 1.5, g).rotation.x = .38; for (const s of [-1, 1]) add(bx(.04, .34, 1.9), glassM, s * 1.01, 1.38, .1, g);
-    add(bx(1.9, .05, .05), basic(0xffffff), 0, 1.0, 2.71, g); add(bx(1.9, .06, .05), basic(0xff3b30), 0, 1.2, -2.71, g);
-    fitMotor(g, 'truck', 5.4); return;
+  teslaBody(g, kind, n); fuseCar(g, kind + (kind === 'cab' ? '' : n % 5)); const sh = softShade(g, 1); sh.scale.set(1.25, 1, kind === 'cab' ? 2.3 : 2.7); sh.material = carShade || (carShade = sh.material.clone()); carShade.opacity = .34;      // one soft flat shadow, and no striped sun shadow
+}
+// Fewer draw calls for a car: the fixed parts of the body that have the same material become one mesh.
+// Doors, wheels, glass and each part that the game keeps a reference to stay as they are.
+const _fv = new THREE.Vector3(), _fm = new THREE.Matrix3();
+function fuseCar(g, key) {
+  const keep = new Set(), note = o => { if (!o || typeof o !== 'object') return; if (o.isObject3D) keep.add(o); else if (!o.isMaterial && !o.isBufferGeometry) for (const k in o) note(o[k]); };
+  note(g.userData);
+  const sets = new Map();
+  for (const c of g.children) { const m = c.material; if (!c.isMesh || keep.has(c) || c.children.length || !c.visible || c.renderOrder || c.name || Object.keys(c.userData).length || Array.isArray(m) || m.transparent || m.vertexColors || !c.geometry.attributes.normal) continue;
+    let l = sets.get(m); if (!l) sets.set(m, l = []); l.push(c); }
+  let gi = 0;
+  for (const [m, l] of sets) { if (l.length < 2) continue; const ck = 'fuse' + key + ':' + gi++; let total = 0; for (const c of l) total += (c.geometry.index || c.geometry.attributes.position).count;
+    let q = geos.get(ck); if (q && q.userData.src !== total) q = null;
+    if (!q) { const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3); let o = 0;
+      for (const c of l) { c.updateMatrix(); _fm.getNormalMatrix(c.matrix); const sg = c.geometry, P = sg.attributes.position, N = sg.attributes.normal, ix = sg.index, cnt = ix ? ix.count : P.count;
+        for (let i = 0; i < cnt; i++) { const j = ix ? ix.getX(i) : i; _fv.fromBufferAttribute(P, j).applyMatrix4(c.matrix); pos[o] = _fv.x; pos[o + 1] = _fv.y; pos[o + 2] = _fv.z; _fv.fromBufferAttribute(N, j).applyMatrix3(_fm).normalize(); nor[o] = _fv.x; nor[o + 1] = _fv.y; nor[o + 2] = _fv.z; o += 3; } }
+      q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(pos, 3)); q.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); q.userData.src = total; if (!geos.has(ck)) geos.set(ck, q); }
+    const one = new THREE.Mesh(q, m); one.castShadow = l[0].castShadow; one.receiveShadow = l[0].receiveShadow; for (const c of l) g.remove(c); g.add(one); }
+}
+// A door on a hinge. swing(k) moves it: 0 is closed, 1 is open.
+function hinge(g, set, sd, x, y, z, move) { const d = new THREE.Group(); d.position.set(x, y, z); d.userData.k = 0; d.userData.swing = k => { d.userData.k = k; move(d, k); }; g.add(d); (g.userData[set] || (g.userData[set] = {}))[sd] = d; return d; }
+const inside = () => lam(0x23262c);
+// The shape of each model, measured from the side. len: length. hood: height of the nose. cz, cy: where the windscreen starts.
+// ry: roof height. r1, r2: where the roof starts and ends. dzo, dy: where the rear glass ends, from the tail. zb: middle pillar.
+// sail: the side glass ends here and the body closes the rest. solid: no rear window. sharp: flat steel planes with hard corners.
+const CARS = [
+  { name: 'Model 3', len: 4.6, hood: .74, cz: .98, cy: .97, ry: 1.66, r1: .12, r2: -.9, dzo: .62, dy: 1.07, zb: -.46 },                       // a low sedan with a short boot
+  { name: 'Model Y', len: 4.7, hood: .86, cz: 1.08, cy: 1.08, ry: 1.86, r1: .22, r2: -1.15, dzo: .2, dy: 1.34, zb: -.46 },                    // a tall hatchback
+  { name: 'Model S', len: 5.0, hood: .72, cz: .9, cy: .95, ry: 1.63, r1: .02, r2: -.8, dzo: .24, dy: 1.1, zb: -.46 },                         // long and low, the glass runs to the tail
+  { name: 'Model X', len: 5.0, hood: .88, cz: 1.3, cy: 1.06, ry: 1.9, r1: .42, r2: -1.2, dzo: .22, dy: 1.36, zb: -.46, falcon: true },        // tall, with a long windscreen and falcon-wing rear doors
+  { name: 'Cybertruck', len: 5.6, hood: 1.0, cz: 1.25, cy: 1.14, ry: 1.95, r1: -.12, r2: -.12, dzo: .04, dy: 1.24, zb: -.5, sail: -1.25, solid: true, sharp: true, bar: true, color: 0xb9bec4, motor: 'truck', wide: .08 },
+  { name: 'Cybercab', len: 4.25, hood: .7, cz: .82, cy: .93, ry: 1.6, r1: .0, r2: -.5, dzo: .1, dy: 1.02, zb: -.62, sail: -.62, solid: true, bar: true, color: 0xd4b566, motor: 'cab', butterfly: true, wide: -.05 },
+];
+// A flat pane between corner points, and a bar from one point to another.
+let paneM = null;
+const pane = pts => { const q = new THREE.BufferGeometry(), a = []; for (let i = 1; i + 1 < pts.length; i++) a.push(...pts[0], ...pts[i], ...pts[i + 1]); q.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); q.computeVertexNormals(); return q; };
+function bar(parent, m, a, b, t) { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), o = add(bx(t, t, 1), m, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, parent); o.scale.z = d.length() + t * .6; o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.normalize()); return o; }
+const skins = new Map(), skin = col => { let m = skins.get(col); if (!m) skins.set(col, m = new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide })); return m; };      // body panels seen from both sides
+// A car as one closed shape: a rounded tub, then pillars, glass and roof that meet at the same corners.
+// The cabin is hollow, with seats, so the kid in the seat shows through the glass.
+function teslaBody(g, kind, n) {
+  const v = kind === 'cab' ? 5 : n % 5, S = CARS[v], col = S.color || TCOL[(n * 7 + 3) % TCOL.length], c = paint(col), dark = lam(0x23262c), seatM = lam(0x3a3f48);
+  glassM = glassM || new THREE.MeshBasicMaterial({ color: 0x7cc4ea, transparent: true, opacity: .38, depthWrite: false });
+  paneM = paneM || new THREE.MeshBasicMaterial({ color: 0xbfe6f7, transparent: true, opacity: .26, side: THREE.DoubleSide, depthWrite: false });
+  const len = S.len, hz = len / 2, dz = -hz + S.dzo, { cz, cy, ry, r1, r2, dy, zb } = S, hx = .86 + (S.wide || 0), tx = .7 + (S.wide || 0), sideX = .855 + (S.wide || 0), key = 'car' + v;
+  // the lower body: the middle has a low floor for the seats, and a full-height slab closes each side
+  const prof = dip => { const sh = new THREE.Shape(); sh.moveTo(hz - .12, .24); sh.lineTo(hz - .04, .56);
+    if (S.sharp) { sh.lineTo(hz - .04, S.hood); sh.lineTo(cz, cy); } else { sh.quadraticCurveTo(hz - .02, S.hood - .02, hz - .24, S.hood + .02); sh.quadraticCurveTo((hz + cz) / 2, cy + .01, cz, cy); }
+    if (dip) { sh.lineTo(cz - .12, .5); sh.lineTo(dz + .25, .5); }
+    sh.lineTo(dz, dy); if (S.sharp) sh.lineTo(-hz + .04, dy - .04); else sh.quadraticCurveTo(-hz + .01, dy, -hz + .05, dy - .16);
+    sh.lineTo(-hz + .04, .56); sh.lineTo(-hz + .12, .24); return sh; };
+  add(geo(key + 'mid', () => { const q = new THREE.ExtrudeGeometry(prof(true), { depth: sideX * 2 - .2, bevelEnabled: false }); q.translate(0, 0, -sideX + .1); q.rotateY(-Math.PI / 2); return q; }), c, 0, 0, 0, g);
+  for (const sd of [-1, 1]) add(geo(key + 'side', () => { const q = new THREE.ExtrudeGeometry(prof(false), { depth: .1, bevelEnabled: true, bevelThickness: .055, bevelSize: S.sharp ? .012 : .07, bevelSegments: S.sharp ? 1 : 3 }); q.translate(0, 0, -.05); q.rotateY(-Math.PI / 2); return q; }), c, sd * sideX, 0, 0, g);
+  add(bx(sideX * 2 - .2, .55, .1), seatM, 0, .8, -.5, g); add(bx(sideX * 2 - .2, .04, 1), seatM, 0, .52, .1, g);                    // seat backs and seat cushions
+  const belt = z => cy + (dy - cy) * (cz - z) / (cz - dz);
+  const roofY = z => z >= r1 ? cy + (ry - cy) * (cz - z) / (cz - r1) : z >= r2 ? ry : ry + (dy - ry) * (r2 - z) / (r2 - dz), roofX = z => { const y = roofY(z), b = belt(z); return hx + (tx - hx) * Math.min(1, (y - b) / (ry - b || 1)); };
+  if (r1 - r2 > .1) add(rbox(tx * 2 + .1, .09, r1 - r2 + .12, .045), c, 0, ry, (r1 + r2) / 2, g);                                    // the roof
+  else bar(g, c, [-tx, ry, r1], [tx, ry, r1], .09);                                                                                  // or one sharp ridge
+  add(pane([[-hx, cy, cz], [hx, cy, cz], [tx, ry, r1], [-tx, ry, r1]]), paneM, 0, 0, 0, g);                                          // windscreen
+  add(pane([[-tx, ry, r2], [tx, ry, r2], [hx, dy, dz], [-hx, dy, dz]]), S.solid ? skin(col) : paneM, 0, 0, 0, g);                    // rear glass, or the closed back
+  for (const sd of [-1, 1]) {
+    const at = z => [sd * roofX(z), roofY(z), z], low = z => [sd * hx, belt(z), z], W1 = low(cz), R1 = at(r1), R2 = at(r2), D1 = low(dz), Bb = low(zb), Bt = at(zb), hzd = Math.min(.84, cz - .1);
+    bar(g, c, W1, R1, .085); bar(g, c, R2, D1, .085); bar(g, dark, Bb, Bt, .07);                                                     // front pillar, rear pillar, middle pillar
+    if (S.sail != null) { const U = at(S.sail), Lw = low(S.sail);                                                                     // side glass up to the sail panel, then the body
+      if (S.sail < zb - .05) add(pane([Bb, Lw, U, ...(r2 < zb && r2 > S.sail ? [R2] : []), Bt]), paneM, 0, 0, 0, g);
+      add(pane([Lw, D1, ...(r2 < S.sail ? [R2] : []), U]), skin(col), 0, 0, 0, g); }
+    else add(pane([Bb, D1, R2, Bt]), paneM, 0, 0, 0, g);
+    if (S.bar) { }                                                                                                                    // light bars are added below
+    else { add(rbox(.44, .08, .1, .03), basic(0xfff3c4), sd * .62, S.hood - .03, hz - .12, g).rotation.y = -sd * .3;                  // slim head lamps, and a tail lamp at each corner
+      add(rbox(.46, .13, .1, .03), basic(0xff3b30), sd * .66, dy - .2, -hz + .07, g); }
+    add(sph(.08, 8, 6), c, sd * (hx + .12), cy + .05, cz - .08, g).scale.set(1.4, .8, 1);                                             // mirror
+    for (const z of [-len * .31, len * .31]) add(geo('arch', () => new THREE.TorusGeometry(.42, .05, 6, 14, Math.PI)), lam(0x1c1c20), sd * (sideX + .105), .36, z, g).rotation.y = Math.PI / 2;
+    // the front door, with the dark inside of the car behind it. The door takes its window with it.
+    const dl = hzd - zb, face = sideX + .107, top = [...(r2 > zb ? [R2] : []), ...(r1 > zb && r1 < hzd ? [R1] : [])];
+    add(bx(.012, .5, dl - .08), inside(), sd * (face + .002), .72, (hzd + zb) / 2, g);
+    const glassPts = [low(hzd), Bb, Bt, ...top, at(hzd)];
+    if (S.butterfly) {                                  // a butterfly door: hinged where the roof meets the windscreen. It swings up and forward by itself
+      const px = sd * (tx + .03), d = hinge(g, 'doors', sd, px, ry, r1, (d, k) => { d.rotation.z = sd * 1.05 * k; d.rotation.x = .6 * k; }), rel = p => [p[0] - px, p[1] - ry, p[2] - r1];
+      add(rbox(.05, .56, dl, .02), c, sd * (face + .017) - px, .71 - ry, (hzd + zb) / 2 - r1, d); add(pane(glassPts.map(rel)), paneM, 0, 0, 0, d); }
+    else { const d = hinge(g, 'doors', sd, sd * (face + .01), 0, hzd, (d, k) => { d.rotation.y = -sd * 1.15 * k; }), rel = p => [p[0] - sd * (face + .01), p[1], p[2] - hzd];
+      add(rbox(.05, .56, dl, .02), c, sd * .014, .71, -dl / 2, d); add(bx(.02, .035, .16), lam(0x2a2d33), sd * .045, .88, -dl + .18, d); add(pane(glassPts.map(rel)), paneM, 0, 0, 0, d); }
+    if (S.falcon) {                                     // falcon-wing rear doors: hinged at the roof, they lift, and they bend where the glass meets the door
+      const z0 = zb - .06, z1 = zb - .86, zm = (z0 + z1) / 2, w = (z0 - z1) / 2, hxr = sd * .3, by = belt(zm);
+      add(bx(.012, .5, w * 2 - .06), inside(), sd * (face + .002), .74, zm, g);
+      const low2 = new THREE.Group(), up = hinge(g, 'falcon', sd, hxr, ry + .05, zm, (a, k) => { a.rotation.z = sd * 1.0 * k; low2.rotation.z = -sd * .62 * k; });
+      add(rbox(tx - .3 + .04, .05, w * 2, .02), c, sd * (tx - .3) / 2, 0, 0, up); low2.position.set(sd * (tx - .3), 0, 0); up.add(low2);
+      const ox = sd * (hx - tx), oy = by - ry - .05; add(pane([[0, 0, w], [0, 0, -w], [ox, oy, -w], [ox, oy, w]]), paneM, 0, 0, 0, low2); add(rbox(.05, .58, w * 2, .02), c, ox + sd * (face - hx + .02), oy - .27, 0, low2); }
   }
-  const cab = v === 5, tall = v === 1 || v === 3, len = cab ? 3.9 : v === 2 || v === 3 ? 4.8 : 4.5, c = lam(cab ? 0xd4b566 : TCOL[(n * 7 + 3) % TCOL.length]);
-  add(shaped(1.92, .66, len, .3, .12, .06, .06, .16), c, 0, .7, 0, g); if (cab) { const roof = shaped(1.66, .66, 3.0, .26, .95, 1.5, .16); add(roof, glassM, 0, 1.22, -.3, g); const shell = add(rearOf(roof), cabShell || (cabShell = new THREE.MeshLambertMaterial({ color: 0xd4b566, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), 0, 1.22, -.3, g); shell.scale.set(1.03, 1.04, 1.01); }      // a low two-seat cabin whose roof runs down to the tail in one sweep, with no back window
-  else add(shaped(1.66, tall ? .78 : .66, 2.9, .26, .8, tall ? .35 : .7, .16), glassM, 0, tall ? 1.3 : 1.25, -.25, g);
-  for (const s of [-1, 1]) { if (cab) for (const z of [-len * .31, len * .31]) add(cylg(.29, .29, .03, 20), c, s * 1.005, .36, z, g).rotation.z = Math.PI / 2; else add(sph(.09, 8, 6), c, s * 1.0, 1.02, len * .14, g).scale.set(1.3, .8, 1); for (const z of [-len * .31, len * .31]) add(geo('arch', () => new THREE.TorusGeometry(.42, .05, 6, 14, Math.PI)), lam(0x1c1c20), s * .96, .36, z, g).rotation.y = Math.PI / 2; }
-  if (cab) { g.userData.glow = add(bx(1.87, .09, len - .1), new THREE.MeshBasicMaterial({ color: 0x7fd8ff }), 0, .36, 0, g); add(bx(1.74, .035, .05), basic(0xffffff), 0, .9, len / 2 - .03, g); }
-  else {
-    add(rbox(1.36, .06, tall ? 1.62 : 1.3, .025), c, 0, tall ? 1.67 : 1.56, tall ? -.5 : -.31, g);
-    for (const s of [-1, 1]) add(bx(.46, .07, .06), basic(0xfff8e0), s * .62, .84, len / 2 - .03, g);
-  }
-  add(bx(1.6, .07, .06), basic(0xff3b30), 0, .88, -len / 2 + .02, g);
-  fitMotor(g, kind, len);
+  if (S.bar) { add(rbox((hx - .04) * 2, .05, .07, .02), basic(0xffffff), 0, S.hood - .05, hz - .03, g); add(rbox((hx - .04) * 2, .09, .07, .02), basic(0xff3b30), 0, dy - .14, -hz + .04, g); }      // one light bar across the nose and one across the tail
+  else add(bx(1.2, .1, .06), dark, 0, .42, hz - .06, g);                                                                              // a low air intake, and no grille
+  if (v === 5) { for (const sd of [-1, 1]) for (const z of [-len * .31, len * .31]) add(cylg(.29, .29, .03, 20), c, sd * (sideX + .15), .36, z, g).rotation.z = Math.PI / 2;      // smooth wheel covers, and a glow below the sills
+    g.userData.glow = add(bx(sideX * 2, .06, len - .9), new THREE.MeshBasicMaterial({ color: 0x7fd8ff }), 0, .25, 0, g); }
+  fitMotor(g, S.motor || 'car', len);
 }
 // The school bus and the fire truck: big, slow and roomy. The front is +z, like every vehicle here.
 function bigTruck(type) {
@@ -271,13 +429,21 @@ function bigTruck(type) {
     add(bx(2.5, 2.3, 8.4), y, 0, 1.75, 0, g); add(bx(2.3, 1.2, 1.7), y, 0, 1.2, 5, g); add(bx(2.56, .16, 8.44), dark, 0, 1.25, 0, g); add(bx(2.56, .75, 7.6), win, 0, 2.25, 0, g); add(bx(2.3, .14, 8), lam(0xfff0b0), 0, 2.95, 0, g);
     add(bx(2.2, .8, .1), win, 0, 2.25, 4.21, g); add(bx(2.2, .7, .1), win, 0, 2.25, -4.21, g); add(bx(2.4, .25, .2), dark, 0, .75, 5.86, g);
     for (const s of [-1, 1]) { add(bx(.45, .28, .08), lampW, s * .8, 1.25, 5.86, g); add(bx(.4, .28, .08), lampR, s * .9, 1.3, -4.22, g); add(bx(.3, .2, .08), basic(0xffb020), s * .9, 2.75, 4.22, g); }
-    add(cylg(.36, .36, .06, 8), lam(0xd8342c), -1.31, 1.95, 2.4, g).rotation.z = Math.PI / 2; }
+    add(cylg(.36, .36, .06, 8), lam(0xd8342c), -1.31, 1.95, 2.4, g).rotation.z = Math.PI / 2;
+    // The folding door, on the side away from the driver: two leaves that fold flat against each other. Behind it are the dark steps.
+    add(bx(.05, 1.95, 1.04), dark, 1.262, 1.62, 3.35, g); add(bx(.3, .12, 1), lam(0x8a8f98), 1.2, .56, 3.35, g);
+    const leaf = (z0, dir) => { const pv = new THREE.Group(); pv.position.set(1.3, 1.62, z0); add(bx(.05, 1.9, .5), y, 0, 0, dir * .25, pv); add(bx(.06, 1.05, .36), win, 0, .28, dir * .25, pv); g.add(pv); return pv; };
+    const l1 = leaf(2.84, 1), l2 = leaf(3.86, -1); hinge(g, 'doors', 1, 0, 0, 0, (d, k) => { l1.rotation.y = 1.45 * k; l2.rotation.y = -1.45 * k; }); }
   else { const red = lam(0xd8342c), white = lam(0xffffff), metal = lam(0xb9bec6);
     add(bx(2.5, 2, 7.6), red, 0, 1.6, 0, g); add(bx(2.5, 1.5, 2.2), red, 0, 2.3, 2.9, g); add(bx(2.56, .8, 1.7), lam(0x8fd0f5), 0, 2.5, 2.9, g); add(bx(2.2, .8, .1), lam(0x8fd0f5), 0, 2.5, 4.02, g);
     add(bx(2.56, .22, 7.64), white, 0, 1.25, 0, g); add(bx(2.4, .3, .25), metal, 0, .75, 3.9, g); add(bx(2.3, 1.1, 3.4), metal, 0, 2.05, -1.9, g).scale.set(1.02, .25, 1);
     for (const s of [-1, 1]) { add(bx(.08, .08, 6.2), metal, s * .38, 2.85, -.9, g); add(bx(.45, .28, .08), lampW, s * .8, 1.2, 4.02, g); add(bx(.4, .28, .08), lampR, s * .9, 1.3, -3.82, g); add(cylg(.2, .2, .5, 10), lam(0xe9c46a), s * 1.28, 1.5, -2.6, g).rotation.x = Math.PI / 2; }
     for (let i = 0; i < 9; i++) add(bx(.8, .06, .06), metal, 0, 2.85, -3.8 + i * .72, g);
     add(bx(1.74, .16, .42), dark, 0, 3.1, 2.9, g);
+    { // The cab door on the driver's side opens on a hinge at the front; a step is below it.
+      const d = hinge(g, 'doors', -1, -1.275, 1.62, 3.45, (d, k) => { d.rotation.y = 1.2 * k; });
+      add(bx(.06, 1.9, 1.06), red, 0, .3, -.53, d); add(bx(.07, .72, .86), lam(0x8fd0f5), 0, .88, -.53, d); add(bx(.05, .06, .24), metal, -.03, .2, -.9, d);
+      add(bx(.05, 1.86, 1.02), dark, -1.262, 1.92, 2.92, g); add(bx(.32, .1, 1), metal, -1.36, .62, 2.92, g); }
     for (const s of [-1, 1]) add(bx(.72, .22, .34), s < 0 ? lampR : basic(0x38adff), s * .45, 3.26, 2.9, g);
   }
   fitMotor(g, type, type === 'bus' ? 8.4 : 7.6);
@@ -319,6 +485,7 @@ export function makeDog(n = 0) {
   add(cap(.17, .42), fur, 0, .42, 0, g).rotation.x = Math.PI / 2; add(sph(.19, 14, 10), fur, 0, .62, .42, g); add(sph(.1, 10, 8), fur, 0, .56, .58, g).scale.set(1, .8, 1.2); add(sph(.035, 8, 6), dark, 0, .58, .69, g);
   for (const s of [-1, 1]) { add(sph(.08, 8, 6), n % 2 ? dark : fur, s * .14, .74, .36, g).scale.set(.6, 1.2, .9); add(sph(.028, 6, 6), dark, s * .08, .68, .57, g); for (const t of [-.2, .22]) { const pv = new THREE.Group(); pv.position.set(s * .1, .3, t); add(cap(.05, .2), fur, 0, -.14, 0, pv); g.add(pv); u.legs.push(pv); } }
   const tail = new THREE.Group(); tail.position.set(0, .52, -.34); add(cap(.035, .22), fur, 0, .1, -.08, tail).rotation.x = -.7; g.add(tail); u.tail = tail; add(tor(.17, .025), lam(0xe2392f), 0, .54, .3, g).rotation.x = 1.2;
+  softShade(g, .32);
   return g;
 }
 export { makeKite } from './kite.js';

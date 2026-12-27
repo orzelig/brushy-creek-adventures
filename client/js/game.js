@@ -12,11 +12,12 @@ import { launchPlane, putAwayPlane, updatePlane } from './glider.js';
 import { route } from './roads.js';
 import { duckSnacks, fishingRig } from './shore.js';
 import { destinationCode, destinationName } from './destinations.js';
-import { makeKid, poseKid, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck, makeDog, makeKite, makeRod, gardenTool } from './models.js';
+const LAWN = .1;      // where the feet stand on grass: the ground layers (park, grass, wood floor, shade) lie from .05 to .15, and shoes must not sink into them
+import { makeKid, poseKid, airPose, bendLeg, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck, makeDog, makeKite, makeRod, gardenTool } from './models.js';
 import { hyp, clamp, angDiff, rng, at, aOrAn } from './util.js';
 import { showFind } from './finds.js';
 import { poseGarden, startBloom, POUR, SWEEP } from './garden.js';
-import { nearEntry, enterRoom, goOut, roomFree, indoorAction, updateIndoor } from './indoor.js';
+import { nearEntry, enterRoom, doorAt, doorOpen, goOut, roomFree, indoorAction, updateIndoor } from './indoor.js';
 import { paintChalk, walkOnChalk } from './chalk.js';
 import { drive, isDriver, rideLabel } from './driving.js';
 import { loadProgress } from './progress.js';
@@ -89,6 +90,8 @@ export function initGame(sc) {
   for (let i = 0; i < 7; i++) { const grown = i % 3 !== 0, m = makeKid({ skin: (i * 2) % 5, hair: (i * 3) % 5, shirt: (i * 5 + 1) % 8, pants: (i + 2) % 5, hat: i % 4 === 1 ? 2 : i % 4 === 3 ? 1 : 0 }, grown); m.visible = false; scene.add(m); let dog = null; if (i % 2 === 0) { dog = makeDog(i); dog.visible = false; scene.add(dog); } walkers.push({ model: m, dog, r: null, d: 0, dir: 1, x: 0, z: 0, h: 0, v: 1.2 + (i % 3) * .25, on: false, hi: 0 }); }
   bubbleMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 12), soapFilm(), BUBBLE_LIMIT); bubbleMesh.name = 'Soap bubbles'; bubbleMesh.count = 0; bubbleMesh.frustumCulled = false; scene.add(bubbleMesh);
   // the ring of ripples round a swimmer, and the diving gear waiting at the end of the fishing dock
+  dropMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xeaf8fc }), 240); dropMesh.name = 'Splashes'; dropMesh.count = 0; dropMesh.frustumCulled = false; scene.add(dropMesh);
+  crownMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(.5, 1, 5).translate(0, .5, 0), new THREE.MeshBasicMaterial({ color: 0xdff4fb }), 36); crownMesh.name = 'Splash crown'; crownMesh.count = 0; crownMesh.frustumCulled = false; scene.add(crownMesh);
   ripple = new THREE.Mesh(new THREE.RingGeometry(.75, .95, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .6, depthWrite: false })); ripple.rotation.x = -Math.PI / 2; ripple.visible = false; scene.add(ripple);
   { const d = W.dock, lam = c => new THREE.MeshLambertMaterial({ color: c }), part = (g, c, x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(g, lam(c)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; diveBag.add(m); return m; }, ball = new THREE.SphereGeometry(.5, 14, 10);
     G.gear = progress.gear; G.me.depth = 0; diveBag = new THREE.Group(); G.gearAt = { x: d.x + d.inx * 14.3 - d.inz * .6, z: d.z + d.inz * 14.3 + d.inx * .6 }; diveBag.position.set(G.gearAt.x, .95, G.gearAt.z);
@@ -381,12 +384,12 @@ export function currentAction() {
   { const board = G.boardAction?.(); if (board) return board; }                   // a play board (boards.js)
   { const book = G.bookAction?.(); if (book) return book; }                       // the nature box with the bird book (birdbook.js)
   { const mirror = G.mirrorAction?.(); if (mirror) return mirror; }               // the Mirror Lake easel (mirror.js)
-  if (G.in) { const a = indoorAction(); if (a) return a; } else { const en = nearEntry(); if (en) return { label: 'Go inside', icon: '🚪', hot: true, fn: () => enterRoom(en) }; }
+  if (G.in) { const a = indoorAction(); if (a) return a; } else { const en = nearEntry(); if (en) return { label: 'Go inside', icon: '🚪', hot: true, fn: () => { if (doorAt(en) && !me.enter) me.enter = { e: en, t: 0, x0: me.x, z0: me.z }; else if (!me.enter) enterRoom(en); } }; }
   { const rd = G.online && nearRide(); if (rd) return { label: 'Ride with ' + rd.name, passenger: true, cue: 'ride', icon: rideIcons[G.ents.get(rd.v)?.type], hot: true, fn: () => board(rd) }; }
   // A big parked bus is wide: by its side, the little library or garden next to it comes first.
   const e = nearEnt(), beside = e && VEH[e.type].big && !me.item && nearAct();
   if (e && !(beside && beside.k !== e.type && THINGS[beside.k] && hyp(me.x - beside.x, me.z - beside.z) < hyp(me.x - e.x, me.z - e.z))) return { label: e.type === 'car' ? 'Drive ' + TESLA[e.n % 5] : VEH[e.type].label, cue: 'ride', icon: rideIcons[e.type], fn: () => mount(e) };
-  const s = nearSpot(); if (s) return { label: s.k === 'swing' ? 'Swing' : 'Sit', fn: () => { me.sit = s; me.x = s.x; me.z = s.z; me.h = s.r; me.speed = 0; if (!G.sat) { G.sat = 1; G.toast('Tap the button for things to do here. Move to stand up.'); } } };
+  const s = nearSpot(); if (s) return { label: s.k === 'swing' ? 'Swing' : 'Sit', fn: () => { if (me.hop) return; startHop({ x: me.x, z: me.z, y: me.y, h: me.h }, { x: s.x, z: s.z, y: s.k === 'swing' ? .75 : .3, h: s.r }, 0, s.k === 'swing' ? 4 : 3, () => { me.sit = s; }); if (!G.sat) { G.sat = 1; G.toast('Tap the button for things to do here. Move to stand up.'); } } };
   { const sp = sportAction(); if (sp) return sp; }
   const act = nearAct();
   if (act && !(act.k === 'disc' && me.item > 1) && (SPOT[act.k] || !me.item)) {       // the main thing first, then the extras from the list, round and round
@@ -434,7 +437,84 @@ function itemAction(me) {
     G.sfx('blip');
   } };
 }
+// ---------- getting into and out of a car: walk to the door, the door opens, sit, the door closes ----------
+const BOARD = 1.15, sm01 = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
+const doorOf = e => VEH[e.type].door || CARDOOR, CARDOOR = { x: 1.85, z: -.55 }, hasDoors = e => !!(e.model && e.model.userData.doors && (e.type === 'car' || e.type === 'cab' || VEH[e.type].door));
+const carPt = (e, lx, lz) => { const s = Math.sin(e.h), c = Math.cos(e.h); return { x: e.x + c * lx + s * lz, z: e.z - s * lx + c * lz }; };
+function startBoard(e, out) {
+  const me = G.me, dr = doorOf(e), a = carPt(e, -dr.x, dr.z), b = carPt(e, dr.x, dr.z), clear = p => walkable(cell(p.x, p.z));
+  const side = dr.side || (out && !clear(a) && clear(b) ? 1 : -1), D = side < 0 ? a : b, S = carPt(e, -(VEH[e.type].off || 0), 0), I = dr.side ? carPt(e, 0, dr.z) : null;      // I: a bus or a fire truck is entered across, and the seat is along the aisle
+  me.board = { e, out, side, I, t: G.t, x0: me.x, z0: me.z, h0: me.h, dx: D.x, dz: D.z, sx: S.x, sz: S.z, gy: cell(D.x, D.z) === 3 ? .2 : LAWN, sy: (cell(e.x, e.z) === 3 ? .2 : .03) + VEH[e.type].seat };
+  me.speed = 0; me.sit = null; me.emote = null; G.sfx('pop');
+}
+const _via = { x: 0, z: 0 };
+function via(b, ax, az, go) {      // from the door point to the seat: straight for a car, across and then along the aisle for a bus
+  if (!b.I) { _via.x = ax + (b.sx - ax) * go; _via.z = az + (b.sz - az) * go; }
+  else if (go < .55) { const g = go / .55; _via.x = ax + (b.I.x - ax) * g; _via.z = az + (b.I.z - az) * g; }
+  else { const g = (go - .55) / .45; _via.x = b.I.x + (b.sx - b.I.x) * g; _via.z = b.I.z + (b.sz - b.I.z) * g; }
+  return _via;
+}
+function boardStep(me, dt, inp) {
+  const b = me.board, e = b.e, k = (G.t - b.t) / BOARD, door = e.model && e.model.userData.doors && e.model.userData.doors[b.side];
+  if (hyp(inp.x, inp.y) < .3) b.rel = true; const skip = k > .12 && (b.rel && hyp(inp.x, inp.y) > .6 || inp.jump), turn = (from, to, t) => from + angDiff(to, from) * t;
+  let open, go, walk = 0;      // go: 0 beside the door, 1 in the seat
+  if (!b.out) { const w = sm01(k / .3), ax = b.x0 + (b.dx - b.x0) * w, az = b.z0 + (b.dz - b.z0) * w, far = hyp(b.dx - b.x0, b.dz - b.z0);
+    open = sm01((k - .06) / .26) * (1 - sm01((k - .78) / .22)); go = sm01((k - .36) / .36); walk = w < 1 ? Math.min(4, far / (.3 * BOARD)) : 0;
+    { const q = via(b, ax, az, go); me.x = q.x; me.z = q.z; } me.h = turn(turn(b.h0, far > .25 ? Math.atan2(b.dx - b.x0, b.dz - b.z0) : b.h0, sm01(k / .1)), e.h, sm01((k - .3) / .4)); }
+  else { open = sm01(k / .26) * (1 - sm01((k - .78) / .22)); go = 1 - sm01((k - .28) / .4); { const q = via(b, b.dx, b.dz, go); me.x = q.x; me.z = q.z; } me.h = e.h; }
+  let y = b.gy + (b.sy - b.gy) * go + (b.I ? .78 * sm01(go * 3.2) * (1 - sm01((go - .8) / .2)) : 0); me.anim = go > .78 ? VEH[e.type].anim : 0; me.speed = walk;
+  if (door) door.userData.swing(open);
+  if (k >= 1 || skip) { if (door) door.userData.swing(0); me.board = null; me.speed = 0;
+    if (!b.out) { mountNow(e); me.x = b.sx; me.z = b.sz; me.y = b.sy - VEH[e.type].seat; me.anim = VEH[e.type].anim; y = b.sy; }
+    else { me.x = b.dx; me.z = b.dz; me.h = e.h; me.y = y = b.gy; me.anim = 0; settle(e); } }
+  else me.y = y;
+  me.model.position.set(me.x, y, me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed, true); groundShade(me.model, me.x, me.z, y, me.anim, 0, me.anim !== 0); share(dt);
+  if (me.board) { const u = me.model.userData, mid = Math.sin(Math.PI * clamp(go, 0, 1)), big = !!b.I, r = e.type === 'cab' || big ? 0 : open * (1 - go), arm = u.arms[b.side < 0 ? 1 : 0];      // bend under the roof, and one hand on the door
+    if (!big) { u.inner.rotation.x += .6 * mid; u.inner.position.y -= .24 * mid; u.head.rotation.x += .3 * mid; }
+    arm.rotation.z = (b.side < 0 ? 1 : -1) * (.22 + 1.05 * r); arm.rotation.x -= .45 * r; }
+}
+// Friends: a car door opens while a friend on foot is at the door, and closes when the friend sits or goes away.
+function otherDoors(dt) {
+  for (const e of nearEnts) { const ds = hasDoors(e) && e.model.visible && e.model.userData.doors; if (!ds || G.me.board && G.me.board.e === e) continue;
+    const dr = doorOf(e), S = dr.side ? carPt(e, 0, dr.z) : carPt(e, -(VEH.car.off || 0), 0);
+    for (const sd of [-1, 1]) { if (!ds[sd]) continue; const H = carPt(e, sd * (dr.x - .35), dr.z + .25); let want = 0;
+      for (const o of G.others.values()) if (o.has && !o.v && !o.ride) { const dS = hyp(o.x - S.x, o.z - S.z), dH = hyp(o.x - H.x, o.z - H.z); if (dS > .3 && dS < 1.75 && dH < 1.1) want = 1; }
+      const d = ds[sd], cur = d.userData.k; if (!want) d.userData.since = 0; else if (!d.userData.since) d.userData.since = G.t; else if (G.t - d.userData.since > 1.1) want = 0;      // a friend who stays at the door does not hold it open
+      if (!want && !cur) continue; d.userData.swing(cur + clamp(want - cur, -dt * 4.5, dt * 4.5)); } }
+  const wings = m => { const f = m && m.userData.falcon, T = f && m.userData.falconT; if (!T) return; const k = (G.t - T) / 1.5, o = k >= 1 ? 0 : sm01(k / .3) * (1 - sm01((k - .7) / .3)); for (const sd of [-1, 1]) f[sd].userData.swing(o); if (k >= 1) m.userData.falconT = 0; };
+  wings(G.me.vehModel); for (const o of G.others.values()) wings(o.vehModel);
+}
+// A friend gets into or out of the rear seats: the falcon-wing doors of a Model X lift and close again.
+function falcon(id) { const me = G.me; let m = me.veh && me.veh.id === id ? me.vehModel : null; if (!m) for (const q of G.others.values()) if (q.v === id) m = q.vehModel; if (m && m.userData.falcon) m.userData.falconT = G.t; }
+// ---------- hop on and hop off, for every other ride and seat. The parked ride stays in its place while the kid moves to or from the seat ----------
+const landY = (x, z) => { const c = wcell(x, z); return c === 3 ? .2 : c === 5 ? .67 : .02; };
+const rideY = e => (VEH[e.type].water ? .08 : cell(e.x, e.z) === 3 ? .2 : cell(e.x, e.z) === 5 ? .67 : .03) + VEH[e.type].seat;
+function startHop(a, b, animA, animB, done, slide) { const me = G.me, d = hyp(b.x - a.x, b.z - a.z); me.hop = { t: G.t, T: clamp(.42 + .09 * d, .45, 1.1), a, b, animA, animB, done, slide, up: clamp(.25 + d * .08, .3, .7) }; me.speed = 0; me.emote = null; G.sfx('jump'); }
+function hopStep(me, dt, inp) {
+  const p = me.hop, k = Math.min(1, (G.t - p.t) / p.T), w = sm01(k); if (hyp(inp.x, inp.y) < .3) p.rel = true;
+  const skip = k > .15 && (p.rel && hyp(inp.x, inp.y) > .6 || inp.jump);
+  if (p.slide) { const s = p.slide, u = k >= 1 || skip ? 1 : sm01(k / .5); s.e.x = s.x0 + (s.x1 - s.x0) * u; s.e.z = s.z0 + (s.z1 - s.z0) * u; if (s.e.model) s.e.model.position.set(s.e.x, s.e.model.position.y, s.e.z); }      // a kayak slides into the water first
+  me.x = p.a.x + (p.b.x - p.a.x) * w; me.z = p.a.z + (p.b.z - p.a.z) * w; me.h = p.a.h + angDiff(p.b.h, p.a.h) * w; me.speed = 0;
+  let y = p.a.y + (p.b.y - p.a.y) * w + p.up * Math.sin(Math.PI * k); me.anim = k < .5 ? p.animA : p.animB;
+  if (k >= 1 || skip) { me.hop = null; me.model.rotation.z = 0; me.x = p.b.x; me.z = p.b.z; me.h = p.b.h; y = p.b.y; me.anim = p.animB; if (p.done) p.done(); }
+  me.y = y; me.model.position.set(me.x, y, me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, 0, me.anim === 0); groundShade(me.model, me.x, me.z, y, me.anim, 0, false); share(dt);
+  if (me.hop && p.leg) { const u = me.model.userData, air = Math.sin(Math.PI * Math.min(1, k * 1.15)), far = u.legs[p.leg > 0 ? 0 : 1], near = u.legs[p.leg > 0 ? 1 : 0];      // the far leg swings high to the side and over; the near leg stays straight
+    if (k < .5) { far.rotation.set(-.25 * air, 0, 0); near.rotation.set(0, 0, 0); } far.rotation.z += p.leg * 1.25 * air; far.rotation.x -= .3 * air; me.model.rotation.z = -p.leg * .16 * air; for (const a of u.arms) a.rotation.x = -1.1 * sm01(k * 2); if (k >= 1) me.model.rotation.z = 0; }
+  else if (me.hop && !me.anim) { const u = me.model.userData, air = Math.sin(Math.PI * k); for (const l of u.legs) { l.rotation.x = -.7 * air; } u.legs.forEach(l => bendLeg(l, 1.1 * air)); for (const a of u.arms) a.rotation.x = -.9 * air; }      // knees up in the air
+}
 function mount(e) {
+  const me = G.me; if (me.board || me.hop) return;
+  if (hasDoors(e) && hyp(me.x - e.x, me.z - e.z) < (VEH[e.type].door ? 11 : 7) && (!VEH[e.type].door || walkable(cell(carPt(e, VEH[e.type].door.side * VEH[e.type].door.x, VEH[e.type].door.z).x, carPt(e, VEH[e.type].door.side * VEH[e.type].door.x, VEH[e.type].door.z).z)))) return startBoard(e, false);
+  if (e.model && hyp(me.x - e.x, me.z - e.z) < 9) {      // hop onto the seat of the parked ride, and only then take it
+    const a = { x: me.x, z: me.z, y: me.y, h: me.h }, off = VEH[e.type].off || 0; let slide = null;
+    if (e.type === 'kayak') { const w = nearest(e.x, e.z, c => c === 2, 14); if (!w) return G.toast('This kayak is too far from the water.'); slide = { e, x0: e.x, z0: e.z, x1: w[0], z1: w[1] }; }
+    const tx = slide ? slide.x1 : e.x - Math.cos(e.h) * off, tz = slide ? slide.z1 : e.z + Math.sin(e.h) * off;
+    startHop(a, { x: tx, z: tz, y: rideY(e), h: e.h }, 0, VEH[e.type].anim, () => { const yy = me.y; mountNow(e); me.x = tx; me.z = tz; me.y = yy - VEH[e.type].seat; }, slide);
+    if (me.hop && (e.type === 'bike' || e.type === 'scooter')) { me.hop.leg = (a.x - tx) * Math.cos(e.h) - (a.z - tz) * Math.sin(e.h) > 0 ? -1 : 1; me.hop.up = .16; me.hop.T = Math.max(me.hop.T, .72); }      // one leg goes over the saddle; this is a step, not a jump
+    return; }
+  mountNow(e);
+}
+function mountNow(e) {
   const me = G.me;
   if (e.type === 'kayak') { const w = nearest(e.x, e.z, c => c === 2, 14); if (!w) return G.toast('This kayak is too far from the water.'); me.x = w[0]; me.z = w[1]; } else { me.x = e.x; me.z = e.z; }
   if (isDriver(e.type) && !G.driveTip) {
@@ -465,7 +545,20 @@ function tidy(e, px, pz) {
   else if (G.net && G.online) { G.net.send({ t: 'take', id: e.id }); G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); }      // tell everyone it is back
 }
 function dismount(silent) {
-  const me = G.me, e = me.veh; if (!e) return true;
+  const me = G.me, e = me.veh; if (!e) return true; if (me.board || me.hop) return false;
+  const a = { x: me.x, z: me.z, y: me.model.position.y, h: me.h }, animA = VEH[e.type].anim, ok = dismountNow(silent);
+  if (ok && silent !== true && !me.board && !me.veh && hyp(me.x - a.x, me.z - a.z) > .05) {      // the ride stays, and the kid hops from the seat to the ground
+    if (e.model) { e.model.visible = true; e.model.position.set(e.x, rideY(e) - VEH[e.type].seat, e.z); e.model.rotation.set(0, e.h, 0); }
+    const b = { x: me.x, z: me.z, y: landY(me.x, me.z), h: me.h }; me.x = a.x; me.z = a.z; startHop(a, b, animA, 0, null); }
+  return ok;
+}
+function dismountNow(silent) {
+  const me = G.me, e = me.veh; if (!e) return true; if (me.board) return false;
+  const bd = VEH[e.type].door, bq = bd && carPt({ x: me.x, z: me.z, h: me.h }, bd.side * bd.x, bd.z);
+  if (silent !== true && (e.type === 'car' || e.type === 'cab' || bd && walkable(cell(bq.x, bq.z)))) {                // the car stays where it is, and the driver gets out through the door
+    const off = VEH[e.type].off || 0; e.h = me.h; e.x = me.x + Math.cos(me.h) * off; e.z = me.z - Math.sin(me.h) * off; e.holder = 0; me.veh = null; detachVeh(me); entAcc = 1;
+    if (e.model) { e.model.visible = true; e.model.position.set(e.x, cell(e.x, e.z) === 3 ? .2 : .03, e.z); e.model.rotation.set(0, e.h, 0); }
+    G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); startBoard(e, true); return true; }
   let land = null;
   if (e.type === 'kayak') { land = nearest(me.x, me.z, walkable, 11); if (!land) { if (!silent) G.toast('Paddle closer to the shore first.'); return false; } }
   e.x = me.x; e.z = me.z; e.h = me.h; e.holder = 0; me.veh = null; detachVeh(me); entAcc = 1; settle(e); if (VEH[e.type].big) { me.x = e.x; me.z = e.z; }
@@ -596,7 +689,8 @@ function blow(p) {
   G.sfx('pop');
 }
 export function teleport(x, z) {
-  cancelSports();
+  cancelSports(); if (G.veil) G.veil();      // a short fade covers the jump to another place
+  G.me.hop = G.me.board = null;
   G.me.runTime = 0;
   if (G.me.ride) alight();  // Leave the seat before moving, or the next frame puts us back in it.
   if (G.in) goOut(); const me = G.me; if (me.veh && !dismount(true)) { const e = me.veh; e.holder = 0; e.x = me.x; e.z = me.z; me.veh = null; detachVeh(me); G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: me.h }); }
@@ -653,10 +747,12 @@ const ridersOf = id => { const a = []; for (const o of G.others.values()) if (o.
 function seatAt(d, type, seat, out) { const q = SEATS[type][seat] || SEATS[type][0], c = Math.cos(d.h), sn = Math.sin(d.h); out.x = d.x + c * q[0] + sn * q[1]; out.z = d.z - sn * q[0] + c * q[1]; return out; }
 function nearRide() { const me = G.me; let best = null, bd = 3.8; for (const o of G.others.values()) { if (!o.has || !o.v) continue; const ent = G.ents.get(o.v); if (!ent || !SEATS[ent.type]) continue; const d = hyp(o.x - me.x, o.z - me.z) - (VEH[ent.type].long ? 1.5 : 0); if (d < bd && ridersOf(ent.id).length < SEATS[ent.type].length) { bd = d; best = o; } } return best; }
 function freeSeat(id, type) { const used = new Set(ridersOf(id).map(r => r.seat)); for (let i = 0; i < SEATS[type].length; i++) if (!used.has(i)) return i; return -1; }
-function board(o) { const me = G.me, ent = G.ents.get(o.v); if (!ent) return; const seat = freeSeat(ent.id, ent.type); if (seat < 0) return G.toast('That one is full.'); me.ride = { o, id: ent.id, type: ent.type, seat }; me.sit = null; me.speed = 0; me.emote = null; stopFishing(); G.sfx('pop'); G.toast(ent.type === 'cab' ? `You are riding with ${o.name}. They pick where the cab goes.` : `You are riding with ${o.name}. They are driving.`); }
-function alight(why) { const me = G.me, r = me.ride; if (!r) return; me.ride = null; me.speed = 0;
+function board(o) { const me = G.me, ent = G.ents.get(o.v); if (!ent) return; const seat = freeSeat(ent.id, ent.type); if (seat < 0) return G.toast('That one is full.'); if (me.hop) return; falcon(ent.id); me.sit = null; me.speed = 0; me.emote = null; stopFishing();
+  const go = () => { me.ride = { o, id: ent.id, type: ent.type, seat }; G.sfx('pop'); G.toast(ent.type === 'cab' ? `You are riding with ${o.name}. They pick where the cab goes.` : `You are riding with ${o.name}. They are driving.`); };
+  if ((o.speed || 0) < 1) { seatAt(o, ent.type, seat, _seat); startHop({ x: me.x, z: me.z, y: me.y, h: me.h }, { x: _seat.x, z: _seat.z, y: (o.y || 0) + VEH[ent.type].seat, h: o.h }, 0, 3, go); } else go(); }
+function alight(why) { const me = G.me, r = me.ride; if (!r) return; falcon(r.id); me.ride = null; me.speed = 0; const a = { x: me.x, z: me.z, y: me.model.position.y, h: me.h };
   for (const side of [1, -1, 0]) { const d = VEH[r.type].long ? 2.6 : 2.1, x = r.o.x + Math.cos(r.o.h) * d * side, z = r.o.z - Math.sin(r.o.h) * d * side; if (!side || walkable(cell(x, z))) { me.x = x; me.z = z; break; } }
-  if (why) G.toast(why); G.sfx('pop'); }
+  if (why) G.toast(why); G.sfx('pop'); if (hyp(me.x - a.x, me.z - a.z) < 6) { const b = { x: me.x, z: me.z, y: landY(me.x, me.z), h: me.h }; me.x = a.x; me.z = a.z; startHop(a, b, 3, 0, null); } }
 const _seat = {};
 function rideAlong(dt) {
   const me = G.me, r = me.ride, now = G.online ? G.others.get(r.o.id) : null;
@@ -699,6 +795,80 @@ function updateSummon(dt) {
 }
 
 // ---------- swimming and diving ----------
+const wcell = (x, z) => { const c = cell(x, z); return c === 5 && !W.deck(x, z) ? 2 : c; };          // beside the planks of a pier is water
+// Getting in and out of the water is an action with a start and an end, not a line on the map.
+// In: a jump from the bank or the dock, an arc, a splash, a short dip. Out: a push up onto the land.
+const LEAP = .8, CLIMB = 1.1, DUNK = .8;
+const dunk = me => { const k = (G.t - (me.dunkAt ?? -9)) / DUNK; return k > 0 && k < 1 ? .95 * Math.sin(Math.PI * Math.sqrt(k)) : 0; };
+function waterMoves(me, mag) {
+  if (me.veh || me.sit || G.in) { me.wet = false; me.leap = me.climb = null; return; }
+  if (me.leap || me.climb) return;
+  const c0 = wcell(me.x, me.z), fx = Math.sin(me.h), fz = Math.cos(me.h);
+  if (me.wet && c0 !== 2) me.wet = false;                                   // carried out of the water some other way
+  if (!me.wet) {
+    if (c0 === 2 && W.open(me.x, me.z, .8)) { me.wet = true; return; }      // already out in the water: got off a kayak, or came here by map
+    if (mag < .3 || me.y > (c0 === 5 ? .72 : .3)) return;
+    const look = c0 === 5 ? .55 : 1;
+    if (!W.open(me.x + fx * look, me.z + fz * look)) { if (c0 === 2 && W.open(me.x, me.z, .3)) me.wet = true; return; }
+    for (const d of [3, 2.5, 2]) if (W.open(me.x + fx * d, me.z + fz * d, 1.1)) { me.leap = { t: G.t, x: me.x, z: me.z, y: me.y, dx: fx * d, dz: fz * d, h: me.h }; G.sfx('jump'); return; }
+    if (c0 === 2 && W.open(me.x, me.z, .3)) me.wet = true;                  // a narrow creek: step in
+  } else if (mag > .3 && !me.dive && me.depth < .2 && !W.open(me.x + fx * .9, me.z + fz * .9)) {
+    for (const d of [1, 1.5, 2, 2.5, 3, 3.5]) { const x = me.x + fx * d, z = me.z + fz * d, c = wcell(x, z); if (c === 1) break;
+      if (walkable(c) && !W.open(x, z)) { const e = walkable(wcell(x + fx * .6, z + fz * .6)) ? .6 : 0, tx = x + fx * e, tz = z + fz * e, tc = wcell(tx, tz);
+        me.climb = { t: G.t, x: me.x, z: me.z, y: me.y, dx: tx - me.x, dz: tz - me.z, to: tc === 5 ? .67 : tc === 3 ? .2 : LAWN, h: me.h }; splashAt(me.x, me.z, .6); return; } }
+  }
+}
+// While a jump or a climb runs, it carries the player along its own path. Returns the height, or null.
+function waterPath(me) {
+  const L = me.leap, Cl = me.climb, ease = k => k * k * (3 - 2 * k);
+  if (L) { const k = Math.min(1, (G.t - L.t) / LEAP), run = k < .25 ? 0 : (k - .25) / .75;             // a crouch on the spot, then the arc
+    me.x = L.x + L.dx * run; me.z = L.z + L.dz * run; me.h = L.h; me.speed = 0;
+    if (k >= 1) { me.leap = null; me.wet = true; me.dunkAt = G.t; splashAt(me.x, me.z, 1.3); return .05; }
+    return L.y + (.05 - L.y) * run * run + 4 * 1.25 * run * (1 - run); }
+  if (Cl) { const k = Math.min(1, (G.t - Cl.t) / CLIMB), go = ease(Math.max(0, Math.min(1, (k - .46) / .46)));          // the body stays at the edge for the pull, then goes over it
+    me.x = Cl.x + Cl.dx * go; me.z = Cl.z + Cl.dz * go; me.h = Cl.h; me.speed = 0;
+    if (k >= 1) { me.climb = null; me.wet = false; return Cl.to; }
+    return Cl.y + (Cl.to - Cl.y) * go; }
+  return null;
+}
+// The soft shade stays on the ground or on the water while the body jumps, and it is the dark shape of the body under a swimmer.
+function groundShade(m, x, z, y, anim, speed, riding) {
+  const s = m.userData.shade; if (!s) return; let py = .03, sx = .44, sz = .44, pz = 0;
+  if (!riding) { const c = wcell(x, z), water = c === 2 && W.open(x, z), gy = water ? .15 : c === 3 ? .2 : c === 5 ? .67 : LAWN;
+    if (anim === 2 || anim === 18) { const w = Math.max(0, Math.min(1, (speed / 4 - .06) / .22)); py = .18 - y; sx = .4; sz = .4 + .45 * w; pz = .7 * w; }
+    else if (anim === 41 || water || y > gy + .08) { const lift = Math.max(0, y - gy); py = gy + .03 - y; sx = sz = .44 * Math.max(.55, 1 - lift * .3); } }
+  s.position.set(0, py, pz); s.scale.set(sx, 1, sz);
+}
+// Splashes: drops that fly up and fall, and rings that widen on the water. A wake follows a swimmer. All of it stays on open water.
+const drops = [], rings = [], crowns = []; let dropMesh = null, crownMesh = null, wakeAt = 0;
+function splashAt(x, z, size) {
+  if (!dropMesh) return;
+  if (size >= 1 && W.open(x, z, .6)) crowns.push({ x, z, t: G.t, s: size });
+  if (W.open(x, z, 1.2)) for (const r of [.25, .7]) rings.push({ x, z, t: G.t - (r > .5 ? .12 : 0), r0: r * size, r1: (1.1 + r) * size, life: .9 });
+  for (let i = 0; i < 12 * size && drops.length < 60; i++) { const a = i * 2.4, v = .7 + (i * 7 % 5) * .28; drops.push({ x, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 2.6 + (i * 3 % 4) * .7, t: G.t }); }
+}
+const _dm = new THREE.Object3D();
+function updateSplashes(me, swimming) {
+  if (!dropMesh) return;
+  if (swimming && me.depth < .3 && me.speed > .8 && G.t > wakeAt && W.open(me.x, me.z, 1.4)) { wakeAt = G.t + .62; rings.push({ x: me.x + Math.sin(me.h) * .2, z: me.z + Math.cos(me.h) * .2, t: G.t, r0: .45, r1: 1.2, life: .8 }); }
+  if (swimming && me.depth < .3 && me.speed > .8 && G.t > (me.kickAt || 0) && drops.length < 50) { me.kickAt = G.t + .16; const bx = me.x - Math.sin(me.h) * .15, bz = me.z - Math.cos(me.h) * .15, s = (G.t * 9 | 0) % 2 ? 1 : -1;          // the kick throws up a few drops behind the swimmer
+    drops.push({ x: bx + Math.cos(me.h) * .13 * s, z: bz - Math.sin(me.h) * .13 * s, vx: -Math.sin(me.h) * .5 + s * .2, vz: -Math.cos(me.h) * .5, vy: 1.5 + (s > 0 ? .4 : 0), t: G.t }); }
+  for (const o of G.others.values()) if (o.has) { const a = o.anim || 0; if (o.wasAnim === 40 && a !== 40) splashAt(o.x, o.z, 1); o.wasAnim = a; }
+  let n = 0;
+  for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i], k = G.t - d.t, y = .16 + d.vy * k - 6.5 * k * k; if (y < .1) { drops.splice(i, 1); continue; }
+    _dm.position.set(d.x + d.vx * k, y, d.z + d.vz * k); _dm.scale.setScalar(.09 * (1 - k * .5)); _dm.rotation.set(0, 0, 0); _dm.updateMatrix(); dropMesh.setMatrixAt(n++, _dm.matrix); }
+  for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i], k = (G.t - r.t) / r.life; if (k >= 1) { rings.splice(i, 1); continue; } if (k < 0) continue;
+    const R = r.r0 + (r.r1 - r.r0) * Math.sqrt(k), wdt = .075 * (1 - k) + .015;
+    for (let j = 0; j < 20 && n < 236; j++) { const a = j / 20 * 6.2832; _dm.position.set(r.x + Math.cos(a) * R, .175, r.z + Math.sin(a) * R); _dm.rotation.set(0, -a, 0); _dm.scale.set(wdt, .012, R * .19); _dm.updateMatrix(); dropMesh.setMatrixAt(n++, _dm.matrix); } }
+  // the big splash: a white patch of foam on the water and a crown of flat water tongues that rise, lean out and fall
+  let m = 0;
+  for (let i = crowns.length - 1; i >= 0; i--) { const c = crowns[i], k = (G.t - c.t) / .62; if (k >= 1) { crowns.splice(i, 1); continue; }
+    const up = Math.sin(Math.PI * Math.min(1, k * 1.08)), R = c.s * (.28 + .6 * k), F = c.s * .95 * Math.sin(Math.PI * Math.pow(k, .55));
+    if (n < 240) { _dm.position.set(c.x, .172, c.z); _dm.rotation.set(0, 0, 0); _dm.scale.set(F, .012, F); _dm.updateMatrix(); dropMesh.setMatrixAt(n++, _dm.matrix); }
+    for (let j = 0; j < 9 && m < 36; j++) { const a = j / 9 * 6.2832 + c.x, tall = j % 2 ? 1 : .62; _dm.position.set(c.x + Math.cos(a) * R, .16, c.z + Math.sin(a) * R); _dm.rotation.set(0, -a, -(.3 + .6 * k)); _dm.scale.set(.1 * c.s, Math.max(.01, 1.25 * c.s * up * tall), .3 * c.s * (1 - .45 * k)); _dm.updateMatrix(); crownMesh.setMatrixAt(m++, _dm.matrix); } }
+  crownMesh.count = m; crownMesh.visible = m > 0; crownMesh.instanceMatrix.needsUpdate = true;
+  dropMesh.count = n; dropMesh.visible = n > 0; dropMesh.instanceMatrix.needsUpdate = true;
+}
 const GEAR_HINT = 'To dive under you need diving gear: look for the red bag at the end of the fishing dock in Brushy Creek Lake Park.';
 let ripple = null, diveBag = null;
 function takeGear() { const me = G.me; G.gear = true; progress.saveGear(); G.sfx('win'); bubble(me, '🤿'); me.emote = { anim: 7, until: G.t + 1.5 }; G.toast('You found the diving gear: a mask, a snorkel and flippers! Swim out into the lake and tap Dive.'); }
@@ -735,7 +905,7 @@ function thud(v) { const me = G.me; if (G.t < (me.thudT || 0)) return; me.thudT 
 const ONE = [0], LONG = [-1.35, 0, 1.35], XL = [-3.2, -1.6, 0, 1.6, 3.2, 4.8];
 function bump() {
   const me = G.me, type = me.veh ? me.veh.type : '', big = !!type && VEH[type].big, lg = big && VEH[type].long, offs = lg ? XL : big ? LONG : ONE, r = lg ? 1.25 : big ? 1 : type === 'cart' ? .85 : type ? .42 : .33;
-  gather(me.x, me.z, 7); if (!_cs.length) return; const fx = Math.sin(me.h), fz = Math.cos(me.h); let hard = 0;
+  gather(me.x, me.z, 7); if (!_cs.length) { if (!type && !G.in) { W.wall(me.x, me.z, .62, _wall); if (_wall.hit && canGo(_wall.x, _wall.z)) { me.x = _wall.x; me.z = _wall.z; } } return; } const fx = Math.sin(me.h), fz = Math.cos(me.h); let hard = 0;
   for (let pass = 0; pass < 2; pass++) for (const k of offs) { const cx = me.x + fx * k, cz = me.z + fz * k;
     for (let i = 0; i < _cs.length; i += 3) { const dx = cx - _cs[i], dz = cz - _cs[i + 1], rr = r + _cs[i + 2], d2 = dx * dx + dz * dz; if (d2 >= rr * rr) continue;
       if (!type && me.y > .9 && _cs[i + 2] < .3) continue;                     // you can jump over small things
@@ -743,25 +913,47 @@ function bump() {
       if (canGo(me.x + nx * push, me.z + nz * push)) { me.x += nx * push; me.z += nz * push; }
       if (into > .25 && !pass) { hard = Math.max(hard, me.speed * into); me.speed *= 1 - Math.min(1, into) * (type ? .55 : .3); } } }
   if (hard > 4) thud(hard);
+  if (!type && !G.in) { W.wall(me.x, me.z, .62, _wall); if (_wall.hit && canGo(_wall.x, _wall.z)) { me.x = _wall.x; me.z = _wall.z; } }      // the full body stays out of walls and window sills
 }
+const _wall = {};
 function share(dt) { const me = G.me; sendAcc += dt; if (G.net && G.online && sendAcc > .1) { sendAcc = 0; const r = v => Math.round(v * 100) / 100; G.net.send({ t: 's', s: [r(me.x), r(me.z), r(me.y), r(me.h), me.anim, me.veh ? me.veh.id : 0, me.item, r(me.speed), me.ride ? me.ride.id : 0, me.ride ? me.ride.seat : me.auto ? destinationCode(me.auto.name) : 0] }); } }
 function updateMe(dt) {
   const me = G.me, inp = G.input; let mag = Math.min(1, hyp(inp.x, inp.y));
+  if (me.board) { boardStep(me, dt, inp); inp.jump = false; return; }
+  if (me.hop) { hopStep(me, dt, inp); inp.jump = false; return; }
   if (me.slide || me.ride) me.runTime = 0;
+  if (me.enter) {                                             // go into a building: walk to the door, the door slides open, walk in
+    const q = me.enter, d = doorAt(q.e); q.t += dt; const a = clamp(q.t / .5, 0, 1), b = clamp((q.t - .55) / .45, 0, 1), fx = d.x + d.nx * 1.3, fz = d.z + d.nz * 1.3, tx = d.x - d.nx * .5, tz = d.z - d.nz * .5;
+    if (G.in) { me.enter = null; doorOpen(null); return; }
+    const px = me.x, pz = me.z; me.x = q.x0 + (fx - q.x0) * a + (tx - fx) * b; me.z = q.z0 + (fz - q.z0) * a + (tz - fz) * b; const mv = hyp(me.x - px, me.z - pz);
+    if (mv > .001) me.h += angDiff(Math.atan2(me.x - px, me.z - pz), me.h) * Math.min(1, dt * 12); me.speed = mv / Math.max(dt, .001); me.anim = 0; me.vy = 0; inp.jump = false;
+    doorOpen(q.e, clamp((q.t - .2) / .4, 0, 1)); if (q.t > .8 && !q.go) { q.go = true; enterRoom(q.e); } if (q.t > 2) { me.enter = null; doorOpen(null); }
+    me.model.position.set(me.x, me.y, me.z); me.model.rotation.y = me.h; poseKid(me.model, 0, G.t, Math.min(me.speed, 3.2)); groundShade(me.model, me.x, me.z, me.y, 0, me.speed, false); share(dt); return;
+  }
   if (me.slide) {                                             // climb the ladder, then whoosh down
     if (me.emote?.toy) me.emote = null;
     // a zipline (s.top, s.long) climbs higher and rides longer, hanging below the cable
     const q = me.slide, s = q.s, top = s.top || 1.95, long = s.long || 1.1; q.t += dt; const up = Math.min(1, q.t / .7), dn = clamp((q.t - .9) / long, 0, 1);
-    if (q.t < .9) { me.x = s.x + (s.ax - s.x) * up; me.z = s.z + (s.az - s.z) * up; me.y = (s.top ? 1.5 : 1.95) * up; me.anim = 0; } else { me.x = s.ax + (s.bx - s.ax) * dn; me.z = s.az + (s.bz - s.az) * dn; me.y = s.top ? 1.5 - .4 * dn : 1.95 - 1.75 * dn; me.anim = s.top ? 0 : 3; }
+    if (q.t < .9) { me.x = s.x + (s.ax - s.x) * up; me.z = s.z + (s.az - s.z) * up; me.y = (s.top ? 1.5 : 1.95) * up; me.anim = 0; } else { me.x = s.ax + (s.bx - s.ax) * dn; me.z = s.az + (s.bz - s.az) * dn; me.y = s.top ? .75 - .55 * dn : 1.95 - 1.75 * dn; me.anim = 3; }
     me.h = Math.atan2(s.bx - s.ax, s.bz - s.az); me.speed = q.t < .9 ? 3 : 0; me.vy = 0; inp.jump = false;
-    if (q.t > .95 + long) { me.slide = null; if (s.top) { me.y = 0; G.toast('Zoom! What a ride!'); note('Zipline Ride'); } else { G.toast('Wheee!'); note('Slide Ride'); } G.sfx('win'); }
-    me.model.position.set(me.x, me.y, me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed); share(dt); return;
+    if (q.t > .95 + long) { me.slide = null; if (me.model.userData.zipSeat) me.model.userData.zipSeat.visible = false; me.model.rotation.x = 0; if (s.top) { me.y = 0; G.toast('Zoom! What a ride!'); note('Zipline Ride'); } else { G.toast('Wheee!'); note('Slide Ride'); } G.sfx('win'); }
+    me.model.position.set(me.x, me.y, me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed);
+    // The zipline: the kid sits on a round seat that hangs on a rope from the cable, with two hands on the rope.
+    if (s.top) { let z = me.model.userData.zipSeat; if (!z) { z = me.model.userData.zipSeat = new THREE.Group();
+        const rope = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 2.05, 6), new THREE.MeshBasicMaterial({ color: 0x6b5a48 })); rope.position.set(0, 1.33, .2);
+        const seat = new THREE.Mesh(new THREE.CylinderGeometry(.27, .27, .07, 14), new THREE.MeshBasicMaterial({ color: 0xe9483f })); seat.position.set(0, .3, .1);
+        const car = new THREE.Mesh(new THREE.BoxGeometry(.12, .16, .34), new THREE.MeshBasicMaterial({ color: 0x3f4650 })); car.position.set(0, 2.38, .2); z.add(rope, seat, car); me.model.add(z); }
+      z.visible = q.t >= .9 && !!me.slide;
+      if (z.visible) { const u = me.model.userData, sway = Math.sin(q.t * 4.5) * .1 * (1 - dn * .6); me.model.rotation.x = sway; for (const sd of [0, 1]) { u.arms[sd].rotation.x = -1.35; u.arms[sd].rotation.z = (sd ? 1 : -1) * .28; } } else me.model.rotation.x = 0; }
+    share(dt); return;
   }
   if (me.ride) { rideAlong(dt); share(dt); return; }
   if (me.sit) { if (mag > .45 || inp.jump) { me.sit = null; } else mag = 0; }
   if (me.fish && mag > .3) stopFishing();
   if (me.busy > 0) { me.busy -= dt; mag = 0; if (me.busy <= 0 && me.digging) digDone(); if (me.busy <= 0 && me.then) { const f = me.then; me.then = null; f(); } }
-  const spec = me.veh ? VEH[me.veh.type] : null, c0 = cell(me.x, me.z), swimming = !me.veh && c0 === 2;
+  const spec = me.veh ? VEH[me.veh.type] : null, c0 = wcell(me.x, me.z);
+  waterMoves(me, mag);
+  let swimming = !me.veh && c0 === 2 && !!me.wet;
   me.runTime = runTime(me, inp, G.in, swimming, dt);
   if (me.runTime === RUN_DELAY) mag *= runBoost(inp);  // use the usual acceleration and braking
   if (!swimming || !me.dive) me.sunfish = false;
@@ -796,26 +988,31 @@ function updateMe(dt) {
   if (!me.sit && !(spec && spec.auto)) bump();
   if (me.runTime && hyp(me.x - x0, me.z - z0) < 3 * dt) me.runTime = 0;
   if (me.veh) { me.veh.x = me.x; me.veh.z = me.z; me.veh.h = me.h; }
-  const c = cell(me.x, me.z), ground = me.sit ? (me.sit.k === 'swing' ? .75 : .3) : me.veh ? (spec.water ? .08 : c === 3 ? .2 : c === 5 ? .67 : .03) : swimming ? .05 - me.depth : c === 3 ? .2 : c === 5 ? .67 : .02;
+  const moved = waterPath(me); if (!swimming && !me.veh && !me.leap && me.wet && wcell(me.x, me.z) === 2) swimming = true;      // the jump ended in the water during this frame
+  const c = wcell(me.x, me.z), ground = me.sit ? (me.sit.k === 'swing' ? .75 : .3) : me.veh ? (spec.water ? .08 : c === 3 ? .2 : c === 5 ? .67 : .03) : swimming ? .05 - me.depth - dunk(me) : G.in ? .02 : c === 3 ? .2 : c === 5 ? .67 : LAWN;
   if (inp.jump && me.veh && !spec.auto && me.y <= ground + .05) { const q = thingFor(me.veh.type === 'firetruck' ? 'horn' : me.veh.type); if (spec.long) G.sfx('horn', .5); if (q) { doThing(q, true); if (me.veh.type === 'board' || me.veh.type === 'scooter') me.vy = 4.6; } }
   if (inp.jump && swimming) toggleDive();                    // in the water the Jump button dives and comes back up
-  if (inp.jump && !me.veh && !swimming && !me.sit && me.y <= ground + .02) { me.vy = 6.8; G.sfx('jump'); } inp.jump = false;
+  if (inp.jump && !me.veh && !swimming && !me.sit && !me.leap && !me.climb && me.y <= ground + .02) { me.vy = 6.8; G.sfx('jump'); } inp.jump = false;
   if (me.veh && !spec.auto) {
     const kind = me.veh.type === 'firetruck' ? 'horn' : me.veh.type;
     G.jumpLabel = rideLabel(kind, (thingIx[kind] || 0) % THINGS[kind].list.length);
   } else G.jumpLabel = swimming ? (me.dive ? 'Surface' : 'Dive') : 'Jump';
   me.vy -= 19 * dt; me.y += me.vy * dt; if (me.y <= ground) { me.y += (ground - me.y) * Math.min(1, dt * 14); if (me.y < ground - .6) me.y = ground - .6; me.vy = Math.max(0, me.vy); }
+  if (moved !== null) { me.y = moved; me.vy = 0; }
   if (me.emote?.toy && (me.veh || me.sit || swimming)) me.emote = null;
   if (me.emote && (G.t > me.emote.until || (mag > .2 && !me.emote.toy))) {
     if (me.emote.toy) finishTrick(me.emote.toy);
     me.emote = null;
   }
-  me.anim = me.sit ? (me.sit.k === 'swing' ? 4 : 3) : me.veh ? spec.anim : swimming ? (me.emote ? me.emote.anim : me.depth > .4 ? 18 : 2) : me.digging ? 8 : me.fish ? 11 : me.emote ? me.emote.anim : 0;
+  me.anim = me.leap ? 40 : me.climb ? 41 : me.sit ? (me.sit.k === 'swing' ? 4 : 3) : me.veh ? spec.anim : swimming ? (me.emote ? me.emote.anim : me.depth > .4 ? 18 : 2) : me.digging ? 8 : me.fish ? 11 : me.emote ? me.emote.anim : 0;
   me.model.position.set(me.x, me.y + (spec ? spec.seat : 0), me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed, !spec);
+  if (swimming && !me.leap && !me.climb) { const want = ((me.dive ? 2.75 : 0) - me.depth) / 2.75; me.tip = (me.tip || 0) + (want - (me.tip || 0)) * Math.min(1, dt * 6); me.model.userData.inner.rotation.x += me.tip * .95; } else me.tip = 0;      // a dive goes head first, and the way up to the surface is head first too
+  { const up = me.y - ground, foot = !spec && !swimming && !me.sit && me.anim === 0; if (foot && me.wasUp > .2 && up < .03) me.land = 1; me.wasUp = foot ? up : 0; me.land = Math.max(0, (me.land || 0) - dt * 4); if (foot) airPose(me.model, up, me.vy, me.land); }      // a jump has its own pose, and the knees give at the landing
+  groundShade(me.model, me.x, me.z, me.y, me.anim, me.speed, !!spec);
   updateMotor(me, G.t, dt);
   poseSmallRide(me, G.t, dt);
   if (swimming && !me.wasSwim) { G.sfx('plop'); G.sfx('splash', .6); if (!G.swimTip) { G.swimTip = 1; G.toast(G.gear ? 'You are swimming! Tap Dive to go under the water.' : 'You are swimming! ' + GEAR_HINT); } } me.wasSwim = swimming;
-  { const mk = me.model.userData.mask; if (mk) mk.visible = G.gear && swimming; const up = swimming && me.depth < .4; ripple.visible = up; if (up) { const k = (G.t * .9) % 1; ripple.position.set(me.x + Math.sin(me.h) * .5, .185, me.z + Math.cos(me.h) * .5); ripple.scale.setScalar(.7 + k * (1.1 + me.speed * .25)); ripple.material.opacity = .65 * (1 - k); }
+  { const mk = me.model.userData.mask; if (mk) mk.visible = G.gear && swimming; const up = swimming && me.depth < .4 && W.open(me.x, me.z, 1.6); ripple.visible = up; updateSplashes(me, swimming); if (up) { const k = (G.t * .9) % 1; ripple.position.set(me.x + Math.sin(me.h) * .5, .185, me.z + Math.cos(me.h) * .5); ripple.scale.setScalar(.7 + k * (1.1 + me.speed * .25)); ripple.material.opacity = .65 * (1 - k); }
     if (me.depth > 1 && G.t > (me.nextBub || 0)) { me.nextBub = G.t + 2.6; blow(me); } diveBag.rotation.y = G.t * .8; diveBag.position.y = .95 + Math.sin(G.t * 2) * .08; }
   // fishing
   if (me.fish) {
@@ -859,9 +1056,10 @@ function updateOthers(dt) {
     if (hyp(o.tx - o.x, o.tz - o.z) > 30) { o.x = o.tx; o.z = o.tz; } o.x += (o.tx - o.x) * k; o.z += (o.tz - o.z) * k; o.y += (o.ty - o.y) * k; o.h += angDiff(o.th, o.h) * k;
     const ent = o.v ? G.ents.get(o.v) : null; let type = ent ? ent.type : null; if (type !== o.vehType) attachVeh(o, ent); if (o.vid && o.vid !== o.v) { const pe = G.ents.get(o.vid); if (pe && pe.holder === o.id) pe.holder = 0; } o.vid = o.v;
     if (ent) { ent.x = o.x; ent.z = o.z; ent.h = o.h; if (!ent.holder) ent.holder = o.id; if (ent.model) ent.model.visible = false; }
+    if ((o.ride || 0) !== (o.wasRide || 0)) { falcon(o.ride || o.wasRide); o.wasRide = o.ride || 0; }
     if (o.ride && !ent) { const re = G.ents.get(o.ride), me = G.me; let d = me.veh && me.veh.id === o.ride ? me : null; if (!d) for (const q of G.others.values()) if (q.v === o.ride) d = q; if (d && re && SEATS[re.type]) { seatAt(d, re.type, o.seat, o); o.h = d.h; o.y = d.y; type = re.type; } }      // a passenger sits beside whoever drives
     if (o.emote && G.t > o.emote.until) o.emote = null;
-    o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed, !type); setHand(o, o.item);
+    o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed, !type); if (!type && !o.anim && !o.emote) { const oc = cell(o.x, o.z), up = o.y - (oc === 3 ? .2 : oc === 5 ? .67 : LAWN), vy = (o.y - (o.py ?? o.y)) / Math.max(dt, .001); if (o.wasUp > .2 && up < .04) o.land = 1; o.wasUp = up; o.land = Math.max(0, (o.land || 0) - dt * 4); if (oc !== 2) airPose(o.model, up, vy, o.land); } o.py = o.y; groundShade(o.model, o.x, o.z, o.y, o.anim || 0, o.speed, !!type); setHand(o, o.item);
     if (o.ride && !ent && type) poseMotorSeat(o.model, type);
     updateMotor(o, G.t, dt);
     poseSmallRide(o, G.t, dt);
@@ -880,7 +1078,7 @@ export function showParked(e, summon, occupied) {
 }
 
 function updateEnts(dt) {
-  const me = G.me; entAcc += dt;
+  const me = G.me; entAcc += dt; otherDoors(dt);
   if (entAcc > .35) {
     entAcc = 0;
     nearEnts = [];

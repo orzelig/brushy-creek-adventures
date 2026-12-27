@@ -42,6 +42,14 @@ function shell(K, floor, wall) {
   K.box(0, -.12, d / 2, w, .12, d, floor);
   const side = (x, z, len, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(len, H), wm); m.position.set(x, H / 2, z); m.rotation.y = ry; g.add(m); };
   side(0, 0, w, 0); side(0, d, w, Math.PI); side(-w / 2, d / 2, d, Math.PI / 2); side(w / 2, d / 2, d, -Math.PI / 2);
+  // The finish of a room, as in a picture book: a darker lower wall with a rail, a skirting board, and joints in the floor. Each is one mesh.
+  { const wc = new THREE.Color(wall), fc = new THREE.Color(floor), low = wc.clone().multiplyScalar(.84), rail = wc.clone().multiplyScalar(.66), joint = fc.clone().multiplyScalar(.9), A = new Acc(), e = .05;
+    const quad = (p, c, nx = 0, ny = 1, nz = 0) => { const i = A.v(...p[0], nx, ny, nz, c); A.v(...p[1], nx, ny, nz, c); A.v(...p[2], nx, ny, nz, c); A.v(...p[3], nx, ny, nz, c); A.idx.push(i, i + 1, i + 2, i, i + 2, i + 3, i, i + 2, i + 1, i, i + 3, i + 2); };
+    const band = (y0, y1, c, o) => { const x0 = -w / 2 + o, x1 = w / 2 - o, z0 = o, z1 = d - o; for (const [ax, az, bx, bz] of [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]]) quad([[ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az]], c, -(bz - az) / Math.hypot(bx - ax, bz - az), 0, (bx - ax) / Math.hypot(bx - ax, bz - az)); };
+    band(0, 1.05, low, e); band(1.05, 1.17, rail, e * 2); band(0, .2, rail, e * 3);
+    for (let x = -w / 2 + 1.5; x < w / 2 - .2; x += 1.5) quad([[x - .03, .03, 0], [x + .03, .03, 0], [x + .03, .03, d], [x - .03, .03, d]], joint);
+    for (let z = 1.5; z < d - .2; z += 1.5) quad([[-w / 2, .03, z - .02], [w / 2, .03, z - .02], [w / 2, .03, z + .02], [-w / 2, .03, z + .02]], joint);
+    g.add(A.mesh(new THREE.MeshLambertMaterial({ vertexColors: true }))); }
   K.box(0, 0, d - .9, 2.8, .03, 1.5, 0x3d8b5f); K.exitSign = K.sign('Way out', 0, 2.5, d - .25);
 }
 function shelf(K, x, z, len, seed) {                     // a supermarket shelf running from back to front, stocked on both sides
@@ -135,7 +143,12 @@ function cafe(K) {
   K.hello = () => 'Order at the counter, make a pizza or play the jukebox!';
 }
 const ROOMS = { shop: [30, 24, shop], fire: [24, 18, fire], school: [30, 22, school], center: [28, 22, center], cafe: [20, 16, cafe] };
-function getRoom(kind) { let K = rooms.get(kind); if (!K) { const [w, d, make] = ROOMS[kind]; K = kit(w, d); make(K); K.g.visible = false; scene.add(K.g); rooms.set(kind, K); } return K; }
+// A soft flat shade on the floor around each solid thing, so that shelves, tables and counters stand on the floor.
+function shades(K) {
+  const A = new Acc(), c = new THREE.Color(0), o = .16; for (const [x0, z0, x1, z1] of K.solids) { if (x1 - x0 > K.w - 1 || z1 - z0 > K.d - 1) continue; const i = A.v(x0 - o, .045, z0 - o, 0, 1, 0, c); A.v(x0 - o, .045, z1 + o * 1.6, 0, 1, 0, c); A.v(x1 + o, .045, z1 + o * 1.6, 0, 1, 0, c); A.v(x1 + o, .045, z0 - o, 0, 1, 0, c); A.idx.push(i, i + 1, i + 2, i, i + 2, i + 3); }
+  if (A.count) K.g.add(A.mesh(new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .13, depthWrite: false })));
+}
+function getRoom(kind) { let K = rooms.get(kind); if (!K) { const [w, d, make] = ROOMS[kind]; K = kit(w, d); make(K); shades(K); K.g.visible = false; scene.add(K.g); rooms.set(kind, K); } return K; }
 
 // ---------- going in and out ----------
 export function initIndoor(sc, skyMesh) {
@@ -168,6 +181,17 @@ export function standAtDoor(e, faceIn = false) {
   G.cam.pitch = .32; G.forceWorld = true; W.tuftAt = [1e9, 1e9];
 }
 export const enterRoom = e => blink(() => goIn(e));
+// The door of a building, seen from outside: where it is, and which way it faces. null when the place in front of the door is not free.
+export function doorAt(e) { const dx = e.ox - e.x, dz = e.oz - e.z, l = Math.hypot(dx, dz); if (l < .5) return null; const nx = dx / l, nz = dz / l; return { x: e.x - nx * 2, z: e.z - nz * 2, nx, nz }; }
+// Two glass leaves that slide apart in front of a dark doorway. k: 0 closed, 1 open. With e null the door is put away.
+let doorG = null;
+export function doorOpen(e, k) {
+  if (!e) { if (doorG) doorG.visible = false; return; } const d = doorAt(e); if (!d) return;
+  if (!doorG) { doorG = new THREE.Group(); const hole = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.5), new THREE.MeshBasicMaterial({ color: 0x20242c })); hole.position.y = 1.25; doorG.add(hole);
+    for (const s of [-1, 1]) { const leaf = new THREE.Group(), glass = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 2.3), new THREE.MeshBasicMaterial({ color: 0xa9dcea })), frame = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 2.5), new THREE.MeshBasicMaterial({ color: 0xf3f1ea })); glass.position.z = .01; leaf.add(frame, glass); leaf.position.set(s * .575, 1.25, .03); leaf.userData.s = s; doorG.add(leaf); }
+    scene.add(doorG); }
+  doorG.visible = true; doorG.position.set(d.x + d.nx * .12, .2, d.z + d.nz * .12); doorG.rotation.y = Math.atan2(d.nx, d.nz); const q = k * k * (3 - 2 * k); for (const leaf of doorG.children) if (leaf.userData.s) leaf.position.x = leaf.userData.s * (.575 + 1.1 * q);
+}
 export const leaveRoom = () => blink(goOut);
 // can you stand here? (inside the walls and not in a shelf, table or counter)
 export function roomFree(x, z) {

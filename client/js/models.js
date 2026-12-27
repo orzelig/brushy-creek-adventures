@@ -35,6 +35,17 @@ function softShade(root, r) {
   const o = new THREE.Mesh(geo('shade', () => new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2)), shadeM || (shadeM = new THREE.MeshBasicMaterial({ color: 0x17361f, transparent: true, opacity: .24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
   o.scale.set(r, 1, r); o.position.y = .03; o.renderOrder = 1; root.add(o); return o;
 }
+// Meshes of one group that have the same material become one mesh: a kid is drawn in fewer steps. The joined shape is kept and used again
+// for each kid with the same parts. Groups (limbs that move) and meshes with their own children are not changed, and the order of the groups stays.
+const fused = new Map();
+function fuse(parent) {
+  const by = new Map(); for (const o of parent.children) if (o.isMesh && o.visible && !o.children.length && !o.name && o.geometry.index) { let l = by.get(o.material); if (!l) by.set(o.material, l = []); l.push(o); }
+  for (const [mat, l] of by) { if (l.length < 2) continue;
+    const key = l.map(o => { o.updateMatrix(); return o.geometry.uuid + ':' + o.matrix.elements.map(v => v.toFixed(3)).join(','); }).join('|'); let g = fused.get(key);
+    if (!g) { const pos = [], nor = [], idx = []; for (const o of l) { const c = o.geometry.clone().applyMatrix4(o.matrix), base = pos.length / 3; pos.push(...c.attributes.position.array); nor.push(...c.attributes.normal.array); for (const i of c.index.array) idx.push(base + i); c.dispose(); }
+      g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); fused.set(key, g); }
+    const m = new THREE.Mesh(g, mat); m.castShadow = l[0].castShadow; parent.remove(...l); parent.add(m); }
+}
 function add(g, m, x, y, z, parent) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
 
 // A little trail pack. Batch the straps, bedroll and compass patch into one
@@ -97,6 +108,7 @@ export function makeKid(look = {}, grown = false) {
   else if (hat === 2) { add(cylg(.55, .55, .03, 20), lam(0xf2dfa0), 0, .2, 0, head); add(geo('sunh', () => new THREE.SphereGeometry(.34, 20, 12, 0, 6.2832, 0, 1.4)), lam(0xf2dfa0), 0, .1, 0, head); }
   else if (hat === 3) { for (const s of [-1, 1]) add(sph(.11, 10, 8), lam(0xff5a8a), s * .12, .36, 0, head).scale.set(1.2, .8, .5); add(sph(.05, 8, 6), lam(0xffffff), 0, .36, 0, head); }
   add(geo('trailPack', trailPack), packMaterial, 0, 0, 0, g);
+  fuse(head); for (const leg of u.legs) fuse(leg.children[2]); for (const arm of u.arms) fuse(arm.children[2]);
   root.userData.shade = softShade(root, .44);
   return root;
 }

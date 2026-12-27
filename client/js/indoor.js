@@ -19,6 +19,7 @@ import { angDiff } from './util.js';
 import { reach, toKid, handAt } from './acts.js';
 import { cafe } from './cafe.js';
 import { fire } from './fire.js';
+import { shop } from './shop.js';
 
 const UNIT = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(.5, .5, 1, 16), SHAPES = { box: UNIT, cyl: new THREE.CylinderGeometry(.5, .5, 1, 20), ball: new THREE.SphereGeometry(.5, 16, 12), cone: new THREE.ConeGeometry(.5, 1, 20), ring: new THREE.TorusGeometry(.5, .08, 8, 20), dome: new THREE.SphereGeometry(.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), wedge: new THREE.CylinderGeometry(.5, .5, 1, 6, 1, false, 0, Math.PI / 4) }, mats = new Map(), BG = new THREE.Color(0x20242c);
 const mat = lam;          // the same flat two-tone paint as the world outside
@@ -49,7 +50,7 @@ function kit(w, d) {
     act(key, def) { K.acts[key] = def; def.key = key; },
     shell(floor, wall) { shell(K, floor, wall); },
     paint: lam, own: c => lam(c).clone(),          // the shared paint of a colour, and a paint of its own for a thing that changes colour
-    lives: [], acts: {}, P: {},
+    lives: [], acts: {}, P: {}, tools: { playAct: (k, v, done) => playAct(k, v, done), me: () => G.me, toast: s => G.toast(s), sfx: (n, v) => G.sfx(n, v), thing: (k, i) => thing(k, i), tune: n => tune(n) },
   };
   return K;
 }
@@ -82,23 +83,7 @@ const hoop = (K, x, z, face) => {
 const tune = notes => notes.forEach((n, i) => setTimeout(() => G.sfx(n), i * 190));
 
 // ---------- 1. the grocery store ----------
-const FOOD = [['apples', 11, 10], ['bread', -11.4, 10], ['milk', -10, 2.1], ['cheese', 0, 2.1], ['eggs', 10, 2.1], ['cereal', -5.9, 10], ['pasta', 1.1, 10], ['juice', 8.1, 7.5]];
-function shop(K) {
-  shell(K, 0xe9e4d8, 0xf3ead6); const st = { list: [], got: new Set() };
-  for (const [i, x] of [[0, -7], [1, 0], [2, 7]]) shelf(K, x, 10, 8, i * 3);
-  for (const [n, x, c] of [['Milk', -10, 0xbfe3ff], ['Cheese', 0, 0xffe08a], ['Eggs', 10, 0xfff3d6]]) { K.block(x, .6, 7, 2.1, 1.2, WHITE); K.box(x, .5, 1.22, 6.4, 1.4, .06, c); K.sign(n, x, 2.7, 1.3); }
-  K.block(-13.4, 10, 2, .9, 5, WOOD); for (let i = 0; i < 5; i++) K.box(-13.4, .9, 8.2 + i * .9, 1.3, .28, .5, i % 2 ? 0xd9a05b : 0xf0c987); K.sign('Bakery', -13.4, 2.4, 10); K.spot('in_bakery', -11.4, 12);
-  K.block(13.2, 10, 2.2, .8, 5, 0x4d8a3f); for (let i = 0; i < 12; i++) K.cyl(12.6 + (i % 2) * 1.1, .8, 8.1 + Math.floor(i / 2) * .78, .26, .42, [0xe2392f, 0xffa733, 0x7cc142, 0xffd23f][i % 4]); K.sign('Fruit', 13.2, 2.4, 10); K.spot('in_fruit', 11, 12);
-  K.block(-12.5, 19, 2.6, .7, 1.6, 0x6b4a2b); for (let i = 0; i < 6; i++) K.cyl(-13.4 + i * .38, .7, 19 + (i % 2 ? .3 : -.3), .16, .5 + (i % 3) * .12, [0xff7ab8, 0xffd23f, 0xe2392f][i % 3]); K.sign('Flowers', -12.5, 2.2, 19); K.spot('in_flowers', -12.5, 20.9, 2);
-  K.table(8, 17.2, 1.8, 1.1, WHITE); K.box(8, .76, 17.2, 1.2, .1, .6, 0xffc93c); K.sign('Free samples', 8, 2, 17.2, .6); K.spot('sample', 8, 18.6, 1.9);
-  for (const s of [-1, 1]) { K.block(s * 5, 19.4, 1.2, .95, 3, 0x51606e); K.box(s * 5, .95, 18.4, .5, .45, .4, DARK); K.station(s * 3.5, 19.4, 1.9, () => st.got.size >= st.list.length ? 'Pay at the checkout' : 'Check my shopping list', () => {
-    if (st.got.size < st.list.length) return G.toast('Shopping list: ' + st.list.map(n => st.got.has(n) ? n + ' ✔' : n).join(', ') + '.');
-    tune(['sol', 'sol', 'sol', 'do']); thing('in_shop', 0); K.reset(); G.toast('New shopping list: ' + st.list.join(', ') + '.'); }); }
-  K.sign('Checkout', 0, 3.3, 19.4, .6);
-  for (const [n, x, z] of FOOD) K.station(x, z, 1.7, () => st.list.includes(n) && !st.got.has(n) ? 'Take the ' + n : null, () => { st.got.add(n); G.sfx('pop'); const left = st.list.length - st.got.size; G.toast(left ? `Got the ${n}! ${left} more to find.` : `Got the ${n}! That is everything. Now pay at the checkout.`); });
-  K.reset = () => { st.got.clear(); st.list = FOOD.map(f => f[0]).sort(() => Math.random() - .5).slice(0, 4); };
-  K.hello = () => 'Shopping list: ' + st.list.join(', ') + '. Find them, then pay at the checkout!';
-}
+// 1. a grocery store: see shop.js
 // 2. a fire station: see fire.js
 // ---------- 3. a school ----------
 function school(K) {
@@ -258,7 +243,8 @@ const C = { t: 0, v: 0, p: null, u: null, R: null, mine: false, prev: 0, tmp: []
   anim(n, w) { if (w <= 0) return; const u = C.u, list = [u.inner, u.head, ...u.legs, ...u.arms, ...u.legs.map(l => l.children[2]), ...u.legs.map(l => l.children[1]), ...u.arms.map(l => l.children[2])], was = list.map(o => [o.quaternion.clone(), o.position.clone()]);
     poseKid(C.p.model, n, G.t, 0); if (w < 1) list.forEach((o, i) => { o.quaternion.slerp(was[i][0], 1 - w); o.position.lerp(was[i][1], 1 - w); }); },
   // make(u) builds the parts on the kid's model u and returns them in a list
-  wear(name, make) { const p = C.p; p.worn = p.worn || {}; if (!p.worn[name]) p.worn[name] = make(C.u); }, unwear(name) { unwear(C.p, name); }, wears(name) { return !!C.p.worn?.[name]; },
+  // hold: [hand, x, y, z] keeps a hand on the thing (the handle of a basket) at all times
+  wear(name, make, hold) { const p = C.p; p.worn = p.worn || {}; if (!p.worn[name]) { p.worn[name] = make(C.u); p.worn[name].hold = hold; } }, unwear(name) { unwear(C.p, name); }, wears(name) { return !!C.p.worn?.[name]; },
   // once, at the moment the time passes s
   at(s, fn) { if (C.prev < s && C.t >= s) fn(); },
   sfx(s, name, vol = 1) { if (C.prev < s && C.t >= s) G.sfx(name, C.mine ? vol : vol * .5); },
@@ -270,8 +256,9 @@ function runAct(p, a) {
 }
 // Things a kid wears in a room (the fire boots and coat): parts on the kid's own model. They come off at the door.
 export function unwear(p, name) { for (const k of name ? [name] : Object.keys(p.worn || {})) { for (const m of p.worn?.[k] || []) m.removeFromParent(); if (p.worn) delete p.worn[k]; } }
+export function poseWorn(p) { const u = p.model?.userData; if (p.worn && u?.arms) for (const k in p.worn) { const h = p.worn[k].hold; if (h) reach(u, h[0], h[1], h[2], h[3], 1); } }
 export function wornCheck(o) { if (o.worn && !inRoom(o, G.in)) { unwear(o); o.worn = null; } }
-export function poseAct(p) { const a = p.act; if (a && a.t >= 0 && a.room === G.in) runAct(p, a); }
+export function poseAct(p) { const a = p.act; if (a && a.t >= 0 && a.room === G.in) runAct(p, a); poseWorn(p); }
 
 // where you are on the map while indoors: at the building's door
 export const mapAt = () => G.in ? G.in.back : G.me;

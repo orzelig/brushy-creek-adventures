@@ -17,7 +17,7 @@ import { makeKid, poseKid, airPose, bendLeg, VEH, TESLA, makeVehicle, makeBall, 
 import { hyp, clamp, angDiff, rng, at, aOrAn } from './util.js';
 import { showFind } from './finds.js';
 import { poseGarden, startBloom, POUR, SWEEP } from './garden.js';
-import { nearEntry, enterRoom, doorAt, doorOpen, goOut, roomFree, indoorAction, updateIndoor, playAct, friendAct, actMe, actFriend, poseAct, wornCheck } from './indoor.js';
+import { nearEntry, enterRoom, doorAt, doorOpen, goOut, roomFree, indoorAction, updateIndoor, playAct, friendAct, actMe, actFriend, poseAct, wornCheck, poseWorn } from './indoor.js';
 import { paintChalk, walkOnChalk } from './chalk.js';
 import { drive, isDriver, rideLabel } from './driving.js';
 import { loadProgress } from './progress.js';
@@ -949,7 +949,7 @@ function updateMe(dt) {
     if (q.t < .9) { me.x = s.x + (s.ax - s.x) * up; me.z = s.z + (s.az - s.z) * up; me.y = (s.top ? 1.5 : 1.95) * up; me.anim = 0; } else { me.x = s.ax + (s.bx - s.ax) * dn; me.z = s.az + (s.bz - s.az) * dn; me.y = s.top ? .75 - .55 * dn : 1.95 - 1.75 * dn; me.anim = 3; }
     me.h = Math.atan2(s.bx - s.ax, s.bz - s.az); me.speed = q.t < .9 ? 3 : 0; me.vy = 0; inp.jump = false;
     if (q.t > .95 + long) { me.slide = null; if (me.model.userData.zipSeat) me.model.userData.zipSeat.visible = false; me.model.rotation.x = 0; if (s.top) { me.y = 0; G.toast('Zoom! What a ride!'); note('Zipline Ride'); } else { G.toast('Wheee!'); note('Slide Ride'); } G.sfx('win'); }
-    me.model.position.set(me.x, me.y, me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed);
+    me.model.position.set(me.x, me.y, me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed); if (me.worn) poseWorn(me);
     // The zipline: the kid sits on a round seat that hangs on a rope from the cable, with two hands on the rope.
     if (s.top) { let z = me.model.userData.zipSeat; if (!z) { z = me.model.userData.zipSeat = new THREE.Group();
         const rope = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 2.05, 6), new THREE.MeshBasicMaterial({ color: 0x6b5a48 })); rope.position.set(0, 1.33, .2);
@@ -1071,7 +1071,7 @@ function updateOthers(dt) {
     if ((o.ride || 0) !== (o.wasRide || 0)) { falcon(o.ride || o.wasRide); o.wasRide = o.ride || 0; }
     if (o.ride && !ent) { const re = G.ents.get(o.ride), me = G.me; let d = me.veh && me.veh.id === o.ride ? me : null; if (!d) for (const q of G.others.values()) if (q.v === o.ride) d = q; if (d && re && SEATS[re.type]) { seatAt(d, re.type, o.seat, o); o.h = d.h; o.y = d.y; type = re.type; } }      // a passenger sits beside whoever drives
     if (o.emote && G.t > o.emote.until) o.emote = null;
-    o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed, !type); if (!type && !o.anim && !o.emote) { const oc = cell(o.x, o.z), up = o.y - (oc === 3 ? .2 : oc === 5 ? .67 : LAWN), vy = (o.y - (o.py ?? o.y)) / Math.max(dt, .001); if (o.wasUp > .2 && up < .04) o.land = 1; o.wasUp = up; o.land = Math.max(0, (o.land || 0) - dt * 4); if (oc !== 2) airPose(o.model, up, vy, o.land); } o.py = o.y; groundShade(o.model, o.x, o.z, o.y, o.anim || 0, o.speed, !!type); setHand(o, o.item); if (o.act) { actFriend(o, dt); poseAct(o); } if (o.worn) wornCheck(o);
+    o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed, !type); if (!type && !o.anim && !o.emote) { const oc = cell(o.x, o.z), up = o.y - (oc === 3 ? .2 : oc === 5 ? .67 : LAWN), vy = (o.y - (o.py ?? o.y)) / Math.max(dt, .001); if (o.wasUp > .2 && up < .04) o.land = 1; o.wasUp = up; o.land = Math.max(0, (o.land || 0) - dt * 4); if (oc !== 2) airPose(o.model, up, vy, o.land); } o.py = o.y; groundShade(o.model, o.x, o.z, o.y, o.anim || 0, o.speed, !!type); setHand(o, o.item); if (o.act) { actFriend(o, dt); poseAct(o); } else if (o.worn) poseWorn(o); if (o.worn) wornCheck(o);
     if (o.ride && !ent && type) poseMotorSeat(o.model, type);
     updateMotor(o, G.t, dt);
     poseSmallRide(o, G.t, dt);

@@ -113,7 +113,7 @@ export function makeKid(look = {}, grown = false) {
   root.userData.shade = softShade(root, .44);
   return root;
 }
-// anim: 0 walk/idle, 2 swim, 40 jump into the water, 41 climb out, 18 dive, 3 sit, 4 swing, 5 dance, 6 wave, 7 cheer, 8 dig, 9 ride, 10 paddle, 11 fish
+// anim: 0 walk/idle, 2 swim, 40 jump into the water, 41 climb out, 42 hop up onto a low thing, 43 climb onto a high thing, 18 dive, 3 sit, 4 swing, 5 dance, 6 wave, 7 cheer, 8 dig, 9 ride, 10 paddle, 11 fish
 // A jump, on top of the walking pose. up: height above the ground. vy: speed up or down. land: 1 just after the feet touch the ground, then down to 0.
 // Going up, the knees come up and the arms swing high. Coming down, the legs reach for the ground. On the ground, the knees give for a moment.
 export function airPose(k, up, vy, land) {
@@ -179,6 +179,21 @@ function poseBody(u, anim, t, amt, run) {
       [a0, a1].forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (.22 + .75 * A * (1 - S)); a.rotation.x = ((-2.9 + 1 * A) * (1 - P) - .25 * P) * (1 - S); if (a.children[2]) a.children[2].rotation.x = -.7 * A * (1 - P); });
       l0.rotation.z = .55 * Kn; l0.rotation.x = -1.5 * Kn; bend(l0, 1.7 * Kn); l1.rotation.x = .45 * P * (1 - S); bend(l1, .25 * P * (1 - S));
       u.head.rotation.x = -1.2 * (1 - A) - .45 * P * (1 - S); break; }
+    // a hop up onto a low thing (a bench, a log): bend the knees with the arms back, then spring with one knee high, and land with soft knees
+    case 42: { const k = Math.min(1, (t - (u.animStart ?? t)) / .5), sm = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+      const q = Math.max(0, (k - .2) / .8), down = k < .2 ? Math.sin(k / .2 * Math.PI / 2) : 1 - sm(q / .25), air = Math.sin(Math.PI * Math.min(1, q / .8)), land = Math.sin(Math.PI * sm((q - .75) / .25));
+      g.position.y = -.2 * down - .07 * land; g.rotation.x = .3 * down + .12 * air;
+      l0.rotation.x = -.7 * down - 1.25 * air - .3 * land; bend(l0, 1.3 * down + 1.5 * air + .6 * land); l1.rotation.x = -.7 * down + .35 * air - .3 * land; bend(l1, 1.3 * down + .5 * air + .6 * land);
+      [a0, a1].forEach((a, i) => { a.rotation.x = .9 * down - 1.5 * air; a.rotation.z = (i ? 1 : -1) * (.22 + .3 * air); if (a.children[2]) a.children[2].rotation.x = -.5 * air; });
+      u.head.rotation.x = .15 * down - .15 * air; break; }
+    // a climb onto a high thing (u.rise metres above the feet): two hands on the edge, pull the body up, lean over the edge and push down on the hands, bring one knee up, then stand
+    case 43: { const k = Math.min(1, (t - (u.animStart ?? t)) / 1.05), sm = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+      const A = sm(k / .18), up = sm((k - .18) / .42), over = sm((k - .5) / .42), Kn = Math.sin(Math.PI * Math.max(0, Math.min(1, (k - .42) / .46))), S = sm((k - .78) / .22), left = (u.rise ?? .9) * (1 - up);
+      const hand = Math.acos(Math.max(-1, Math.min(1, (1.02 - left) / .5)));          // the angle that puts the hands at the height of the edge
+      g.rotation.x = (.16 * A + .5 * Math.sin(Math.PI * up * .5)) * (1 - S); g.position.y = -.05 * A * (1 - up);
+      [a0, a1].forEach((a, i) => { a.rotation.x = -hand * A * (1 - S) - .3 * Math.sin(Math.PI * over) * (1 - S); a.rotation.z = (i ? 1 : -1) * (.22 + .12 * A * (1 - S)); if (a.children[2]) a.children[2].rotation.x = -1.1 * Math.sin(Math.PI * up) * (1 - S); });
+      l0.rotation.z = .4 * Kn; l0.rotation.x = -1.45 * Kn; bend(l0, 1.7 * Kn); l1.rotation.x = .2 * up * (1 - over) + .4 * Math.sin(Math.PI * over); bend(l1, .5 * Math.sin(Math.PI * up) * (1 - over));
+      u.head.rotation.x = -.4 * A * (1 - up) + .2 * Math.sin(Math.PI * over); break; }
     // diving: level under the water, arms sweeping out and back, slow frog kicks
     case 18: { const s = Math.sin(t * 3) * .5 + .5; g.rotation.x = 1.5; g.position.y = .15; g.rotation.z = Math.sin(t * 1.5) * .07; a0.rotation.set(-3 + s * 1.3, 0, -.2 - s * 1); a1.rotation.set(-3 + s * 1.3, 0, .2 + s * 1); l0.rotation.x = Math.sin(t * 5) * .35; l1.rotation.x = -Math.sin(t * 5) * .35; l0.rotation.z = -s * .25; l1.rotation.z = s * .25; u.head.rotation.x = -1.15; break; }
     case 3: case 9: l0.rotation.x = l1.rotation.x = -1.45; g.position.y = -.28; if (anim === 9) { a0.rotation.x = a1.rotation.x = -1.1; } break;

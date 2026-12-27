@@ -1,6 +1,7 @@
 // Builds the Brushy Creek world from real OpenStreetMap data.
 // Ground, roads and water are built once; houses, trees and props stream in around the player in chunks.
 import { wallIndex } from './walls.js';
+import * as S from './solids.js';
 import * as THREE from 'three';
 import { Acc, C, fill, ribbon, disc, dashes, box, cyl, blob, walls, appendExtrude, toon } from './geo.js';
 import { hyp, rng, hash2, pip, bbox, centroid, area, chaikin, pathLen, at, clamp } from './util.js';
@@ -101,10 +102,12 @@ function leafDome(acc, x, y, z, r, t, R) {
   skirt(acc, x, z, r * .4, y + r * .86, r * .74, y + r * .54, r * 1.08, y + r * .22, 7, R() * 6, BUSH[t + 1], R);
   skirt(acc, x, z, 0, y + r * 1.02, r * .42, y + r * .84, r * .74, y + r * .6, 6, R() * 6, BUSH[t + 2], R);
 }
-function berryBush(acc, x, z, s, R) {
+function berryBush(acc, x, z, s, R, sol) {
+  let reach = 0;
   for (let i = 0; i < 6; i++) { const a = i * 1.05 + R(), d = i ? (.6 + R() * .5) * s : 0, cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d, r = (.8 + R() * .3) * s, y = (i ? .25 : .6) * s + R() * .2, t = i % 2;
-    leafDome(acc, cx, y, cz, r, t, R);
+    leafDome(acc, cx, y, cz, r, t, R); reach = Math.max(reach, d + r * .92);
     for (let k = 0; k < 5; k++) { const b = R() * 6.28, q = .25 + R() * .7, h = Math.sqrt(Math.max(0, 1 - q * q * .8)); blob(acc, cx + Math.cos(b) * q * r, y + r * (h + .03), cz + Math.sin(b) * q * r, .09, .09, .09, BERRY, 5); } }
+  if (sol) S.post(sol, x, z, reach, 1.9 * s);      // solid as far as its leaves go, so a kid does not walk into the bush
 }
 const REED = [C(0x4f8f3a), C(0x3f7f35), C(0x5c9c42)], STALK = C(0xb98a5a), HEAD = C(0x7a4a26);
 function cattails(acc, x, z, R) {
@@ -661,10 +664,10 @@ function* buildChunk(cx, cz, lod) {
   for (const b of blist) { b.kind ? landmark(acc, b, lod, boards) : house(acc, b, lod, boards); lawnShade(acc, b); if (late()) yield; }
   // ----- props -----
   const signs = [];
-  const sol = [];                     // round things you bump into: x, z, radius
+  const sol = [];                     // solid things with a shape and a height (see solids.js)
   const crowns = [];                  // the leaves of each tree as a ball: x, y, z, radius. The camera stays out of them.
   for (const pr of W.props.get(key) || []) { if (pr.live) continue;       // the bus and the fire truck can be driven: game.js makes them
-    if (pr.t === 'sign') signs.push(pr); drawProp(acc, pr, lod, boards); const rr = SOLID[pr.t]; if (rr > 0 && rr < 3 && cell(pr.x, pr.z) === 0) disc(pl, pr.x - .22, .154, pr.z - .2, rr * 1.05 + .28, C(0x4f8c3d), 12); if (rr > 0) sol.push(pr.x, pr.z, rr); else if (rr < 0) { const cs = Math.cos(pr.r || 0), sn = Math.sin(pr.r || 0); for (let d = -3; d <= 3; d += 1.5) sol.push(pr.x + d * sn, pr.z + d * cs, 1.35); } if (late()) yield; }
+    if (pr.t === 'sign') signs.push(pr); drawProp(acc, pr, lod, boards); const rr = SOLID[pr.t]; if (rr > 0 && rr < 3 && cell(pr.x, pr.z) === 0) disc(pl, pr.x - .22, .154, pr.z - .2, rr * 1.05 + .28, C(0x4f8c3d), 12); propSolid(sol, pr, rr); if (late()) yield; }
   // ----- shore rocks and reeds -----
   const sh = W.shoreIdx.get(key);
   if (sh) for (let i = 0; i < sh.length; i += 2) { const r = R(), sx = sh[i], sz = sh[i + 1];
@@ -672,17 +675,17 @@ function* buildChunk(cx, cz, lod) {
     if (r < .1) { const q = .3 + R() * .5, x = sx + (R() - .5) * 5, z = sz + (R() - .5) * 5; if (off(x, z)) blob(acc, x, .12, z, q * 1.4, q * .5, q * 1.1, C(pk([0xa7ada4, 0x979d96, 0xb5b9ae])), 6); }
     else if (r < .42 && lod) { const x = sx + (R() - .5) * 2.4, z = sz + (R() - .5) * 2.4; if (off(x, z) && off(x + 1.2, z) && off(x - 1.2, z) && off(x, z + 1.2) && off(x, z - 1.2)) cattails(pl, x, z, R); }
     if (!lod) continue;
-    if (R() < .3) { const x = sx + (R() - .5) * 13, z = sz + (R() - .5) * 13; if (cell(x, z) === 0 && cell(x + 1.6, z) === 0 && cell(x - 1.6, z) === 0 && cell(x, z + 1.6) === 0 && cell(x, z - 1.6) === 0) { berryBush(pl, x, z, 1 + R() * .5, R); sol.push(x, z, 1.1); } }
+    if (R() < .3) { const x = sx + (R() - .5) * 13, z = sz + (R() - .5) * 13; if (cell(x, z) === 0 && cell(x + 1.6, z) === 0 && cell(x - 1.6, z) === 0 && cell(x, z + 1.6) === 0 && cell(x, z - 1.6) === 0) { berryBush(pl, x, z, 1 + R() * .5, R, sol); } }
     if (R() < .22) { const x = sx + (R() - .5) * 9, z = sz + (R() - .5) * 9; if (cell(x, z) === 2 && cell(x + 1, z) === 2 && cell(x - 1, z) === 2 && cell(x, z + 1) === 2 && cell(x, z - 1) === 2) lily(pl, x, z, R); }
     if (R() < .3) { const x = sx + (R() - .5) * 24, z = sz + (R() - .5) * 24; if (cell(x, z) === 2 && cell(x + 2, z) === 2 && cell(x - 2, z) === 2 && cell(x, z + 2) === 2 && cell(x, z - 2) === 2) fishShade(pl, x, z, R() * 6.28, .8 + R() * .7); } }
   // The fishing dock always has berry bushes, cattails, water lilies and fish next to it.
   { const d = W.dock, P = (a, b) => [d.x - d.inz * a + d.inx * b, d.z + d.inx * a + d.inz * b];
     if (lod && ckey(d.x, d.z) === key) {
-      for (const [a, b, q] of [[-9, -4.5, 1.3], [-11.5, -5.5, 1.1], [-10, -7, 1.45], [7, -4.5, 1.2], [9.5, -5.5, 1.4]]) { const [x, z] = P(a, b); if (cell(x, z) === 0) { berryBush(pl, x, z, q, R); sol.push(x, z, 1.1); } }
+      for (const [a, b, q] of [[-9, -4.5, 1.3], [-11.5, -5.5, 1.1], [-10, -7, 1.45], [7, -4.5, 1.2], [9.5, -5.5, 1.4]]) { const [x, z] = P(a, b); if (cell(x, z) === 0) { berryBush(pl, x, z, q, R, sol); } }
       for (const [a, b] of [[-6.5, .9], [-10, 1.2], [4.5, .9], [8, 1.3]]) cattails(pl, ...P(a, b), R);
       for (const [a, b] of [[-5, 5.5], [-9, 7], [5.5, 6]]) { const [x, z] = P(a, b); if (cell(x, z) === 2) lily(pl, x, z, R); }
       for (const [a, b, r] of [[-4, 9, .4], [3.5, 11, 2.6], [-9.5, 12, 5], [6.5, 4.5, 1.2], [-2.5, 15, 3.6]]) { const [x, z] = P(a, b); if (cell(x, z) === 2) fishShade(pl, x, z, r, 1.1); } }
-    const c = W.camp; if (lod && c && ckey(c.x, c.z) === key) { camp(pl, c.x, c.z, R); sol.push(c.x - 3.5, c.z - 2.5, 1.6, c.x + 1.4, c.z + 2.2, 1.1, c.x - .9, c.z - 3.6, .4, c.x - .9, c.z - .9, .5, c.x + 3.4, c.z - 1.6, .8, c.x + 4.6, c.z + 1.7, .7); } }
+    const c = W.camp; if (lod && c && ckey(c.x, c.z) === key) { camp(pl, c.x, c.z, R); for (const [u, v, q] of [[-3.5, -2.5, 1.6], [1.4, 2.2, 1.1], [-.9, -3.6, .4], [-.9, -.9, .5], [3.4, -1.6, .8], [4.6, 1.7, .7]]) S.post(sol, c.x + u, c.z + v, q); } }
   yield;
   // ----- trees -----
   const pts = [], used = new Set();
@@ -709,12 +712,12 @@ function* buildChunk(cx, cz, lod) {
       const x = x0 + gx + 6 + hash2(hx, hz + 40) * (G0 - 12), z = z0 + gz + 6 + hash2(hx + 40, hz) * (G0 - 12); let open = true; for (const [dx, dz] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5], [3.5, 3.5], [-3.5, -3.5]]) if (cell(x + dx, z + dz) !== 0) open = false;
       if (!open || paved(x, z) || W.wall(x, z, 11, _tw).hit || !far(x, z, 6) || W.keepClear.some(([cx, cz, r]) => (x - cx) ** 2 + (z - cz) ** 2 < (r + 4) * (r + 4))) continue;
       const a = h * 40, ca = Math.cos(a), sa = Math.sin(a), at = (u, v) => [x + u * ca - v * sa, z + u * sa + v * ca], shade = (px, pz, r) => disc(pl, px - .25, .131, pz - .22, r, C(0x4f8c3d), 12), kind = Math.floor(h * 6) % 3;
-      const rock = (u, v, q) => { const [px, pz] = at(u, v); shade(px, pz, q * 1.25); blob(acc, px, q * .28, pz, q * 1.25, q * .62, q, C(rockC[Math.floor(hash2(px, pz) * 3)]), 7); if (q > .7) sol.push(px, pz, q * .9); };
-      const bush = (u, v, q) => { const [px, pz] = at(u, v), g = C(GREENS[Math.floor(hash2(px * 2, pz) * GREENS.length)]); shade(px, pz, q * 1.1); blob(pl, px, q * .5, pz, q, q * .72, q * .9, g, 8); blob(pl, px + q * .5, q * .8, pz + q * .3, q * .6, q * .5, q * .6, C(g).multiplyScalar(1.12), 7); sol.push(px, pz, q * .8); };
+      const rock = (u, v, q) => { const [px, pz] = at(u, v); shade(px, pz, q * 1.25); blob(acc, px, q * .28, pz, q * 1.25, q * .62, q, C(rockC[Math.floor(hash2(px, pz) * 3)]), 7); S.dome(sol, px, pz, q * 1.1, q * .28, q * .62); };      // a kid can walk up onto a rock
+      const bush = (u, v, q) => { const [px, pz] = at(u, v), g = C(GREENS[Math.floor(hash2(px * 2, pz) * GREENS.length)]); shade(px, pz, q * 1.1); blob(pl, px, q * .5, pz, q, q * .72, q * .9, g, 8); blob(pl, px + q * .5, q * .8, pz + q * .3, q * .6, q * .5, q * .6, C(g).multiplyScalar(1.12), 7); S.post(sol, px + q * .05, pz + q * .03, q * .98, q * 1.3); };
       if (kind === 0) { rock(0, 0, 1.1); rock(1.5, .5, .6); rock(-.9, 1.2, .38); bush(-1.9, -.6, .8); }
-      else if (kind === 1) { const [bx, bz] = at(0, 0); berryBush(pl, bx, bz, 1.15, R); sol.push(bx, bz, 1.1); rock(2.1, .7, .55); bush(-2.2, .9, .7); rock(-1.2, -1.6, .3); }
+      else if (kind === 1) { const [bx, bz] = at(0, 0); berryBush(pl, bx, bz, 1.15, R, sol); rock(2.1, .7, .55); bush(-2.2, .9, .7); rock(-1.2, -1.6, .3); }
       else { const [lx, lz] = at(0, 0), [tx, tz] = at(2.3, 1.1), bark = C(0x8a6238); shade(lx, lz, 1.5); box(acc, lx, .3, lz, 2.9, .56, .6, -a, bark); for (const e of [-1.45, 1.45]) { const [ex, ez] = at(e, 0); box(acc, ex, .3, ez, .06, .5, .52, -a, C(0xd9b382)); }      // a fallen log with pale cut ends, and a stump
-        cyl(acc, tx, 0, tz, .42, .36, .5, bark, 8); disc(acc, tx, .51, tz, .36, C(0xd9b382), 8); sol.push(lx, lz, 1.1, tx, tz, .5); bush(-2, 1.2, .65); rock(1.2, -1.5, .34); } } }
+        cyl(acc, tx, 0, tz, .42, .36, .5, bark, 8); disc(acc, tx, .51, tz, .36, C(0xd9b382), 8); S.box(sol, lx, lz, 2.96, .6, -a, .58); S.round(sol, tx, tz, .4, .51); bush(-2, 1.2, .65); rock(1.2, -1.5, .34); } } }
   const nT = pts.length / 4; let foliage = null;
   yield;
   if (nT) {
@@ -731,10 +734,10 @@ function* buildChunk(cx, cz, lod) {
       if (h < .45) { const a = a0 + 1, r = (1.5 + h * 3) * s, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, g1 = C(0x2f7d3a), g2 = C(0x46994a); if (cell(px, pz) === 0) for (let k = 0; k < 7; k++) { const b = k / 7 * 6.2832 + h, L = .55 + hash2(px + k, pz) * .25, ca = Math.cos(b), sa = Math.sin(b), w = .11;      // a fern: a ring of fronds that bend out
         tri(pl, [px - sa * w, .16, pz + ca * w], [px + sa * w, .16, pz - ca * w], [px + ca * L * .6, .16 + L * .62, pz + sa * L * .6], k % 2 ? g1 : g2); tri(pl, [px + ca * L * .6 - sa * w * .8, .16 + L * .62, pz + sa * L * .6 + ca * w * .8], [px + ca * L * .6 + sa * w * .8, .16 + L * .62, pz + sa * L * .6 - ca * w * .8], [px + ca * L * 1.15, .16 + L * .38, pz + sa * L * 1.15], k % 2 ? g1 : g2); } }
       else if (h > .9) { const a = a0 + 2.5, r = 1.2 * s, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (cell(px, pz) === 0) for (const [dx, dz, q] of [[0, 0, 1], [.24, .1, .7], [-.1, .22, .55]]) { cyl(acc, px + dx, 0, pz + dz, .035 * q, .045 * q, .2 * q, C(0xf2ead8), 6); blob(acc, px + dx, .2 * q, pz + dz, .13 * q, .07 * q, .13 * q, C(0xd9503a), 7); } }      // three small mushrooms
-      else if (h > .82) { const a = a0 + 4, r = 2.4 * s, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (cell(px, pz) === 0 && cell(px + 1.4, pz) === 0 && cell(px - 1.4, pz) === 0) { box(acc, px, .28, pz, 2.4, .5, .5, a, C(0x7a5632)); for (const e of [-1.2, 1.2]) box(acc, px + Math.cos(a) * e, .28, pz - Math.sin(a) * e, .05, .44, .44, a, C(0xd9b382)); sol.push(px, pz, .9); } } };      // a fallen log
+      else if (h > .82) { const a = a0 + 4, r = 2.4 * s, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (cell(px, pz) === 0 && cell(px + 1.4, pz) === 0 && cell(px - 1.4, pz) === 0) { box(acc, px, .28, pz, 2.4, .5, .5, a, C(0x7a5632)); for (const e of [-1.2, 1.2]) box(acc, px + Math.cos(a) * e, .28, pz - Math.sin(a) * e, .05, .44, .44, a, C(0xd9b382)); S.box(sol, px, pz, 2.45, .5, a, .53); } } };      // a fallen log
     for (let i = 0; i < pts.length; i += 4) { const x = _tree.x = pts[i], z = _tree.z = pts[i + 1], kind = pts[i + 2], high = pts[i + 3], s = high ? clamp(high / (kind === 2 ? 9.5 : kind === 4 ? 2.6 : 6.4), .45, 2.5) : kind === 3 ? 1.35 + R() * .3 : .8 + R() * .7, ty = R();
       put(sh, x + .4 * s, .27, z + .3 * s, 0, (kind === 4 ? 1.5 : 2.7) * s, 1, (kind === 4 ? 1.3 : 2.3) * s);
-      if (kind === 2 || kind === 3 || kind === 5 || kind !== 4 && ty < .86) sol.push(x, z, (kind === 2 ? .3 : kind === 3 || ty < .62 ? .4 : .3) * s);
+      if (kind === 2 || kind === 3 || kind === 5 || kind !== 4 && ty < .86) S.post(sol, x, z, (kind === 2 ? .3 : kind === 3 || ty < .62 ? .4 : .3) * s);
       if (kind === 2) crowns.push(x, 1.6 + 3.2 * s, z, 2.3 * s, x, 1.6 + .9 * s, z, 1.7 * s); else if (kind === 3 || kind === 5 || kind < 4 && ty < .62) crowns.push(x, 4 * s, z, 2.5 * s); else if (kind !== 4 && ty < .86) crowns.push(x, 1 + 2.2 * s, z, 2.3 * s);
       if (lod && kind !== 4 && dense(x, z) >= 4 && cell(x, z) === 0) woodFloor(x, z, Math.min(s, 1.4));
       if (lod && kind !== 4 && hash2(x * 3.1, z * 2.3) < .6) { const ba = hash2(x, z * 1.7) * 6.28, g1 = C(0x3f8f3a), g2 = C(0x57a747), n = 6 + Math.floor(hash2(x * 5.3, z) * 4); for (let k = 0; k < n; k++) { const a = ba + k * 6.2832 / n + hash2(x + k, z) * .5, r = (.3 + hash2(x, z + k) * .22) * s, hh = .32 + hash2(x * 2 + k, z) * .34, ca = Math.cos(a), sa = Math.sin(a), bx = x + ca * r, bz = z + sa * r, w = .085; tri(pl, [bx - sa * w, .15, bz + ca * w], [bx + sa * w, .15, bz - ca * w], [bx + ca * hh * .45, .15 + hh, bz + sa * hh * .45], k % 2 ? g1 : g2); } }      // blades of grass at the foot of the trunk, where a mower does not reach
@@ -867,6 +870,24 @@ function stallAt(o, x, z) { const f = lotFrame(o), dx = x - f.cx, dz = z - f.cz,
   return [f.cx + f.ux * su - f.uz * sv, f.cz + f.uz * su + f.ux * sv, -f.ang + Math.PI / 2 + (sd > 0 ? Math.PI : 0)]; }
 
 // ---------- props ----------
+// The solid shape of a prop, with the sizes that drawProp draws. rr is the radius from SOLID, for a prop that has no shape of its own.
+function propSolid(sol, o, rr) {
+  const { x, z } = o, r = o.r || 0, cs = Math.cos(r), sn = Math.sin(r), L = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs];
+  switch (o.t) {
+    case 'bench': { S.box(sol, x, z, 1.7, .5, r, .55); const [bx, bz] = L(0, -.22); S.box(sol, bx, bz, 1.7, .1, r, 1.1, false); break; }      // the seat, and the back rest
+    case 'table': { S.box(sol, x, z, 2.2, 1, r, .84); for (const s of [-.85, .85]) { const [bx, bz] = L(0, s); S.box(sol, bx, bz, 2.2, .34, r, .5); } break; }
+    case 'statue': S.box(sol, x, z, 2, 2, r, .24); S.box(sol, x, z, 1.5, 1.5, r, 4, false); break;      // a kid can stand on the low step, and the figure keeps the block for itself
+    case 'fountain': S.round(sol, x, z, 2.55, .3); S.round(sol, x, z, 2.4, .62); S.post(sol, x, z, 1, 3); break;
+    case 'merry': S.round(sol, x, z, 1.6, .57); S.post(sol, x, z, .14, 1.3); break;
+    case 'bleachers': for (let i = 0; i < 4; i++) { const [sx, sz] = L(0, -i * .75); S.box(sol, sx, sz, 6, .76, r, .49 + i * .5); } break;      // four rows, each a step up
+    case 'trash': S.box(sol, x, z, 1.42, .78, r, 1.24, false); break;
+    case 'bin': S.post(sol, x, z, .37, 1.02); break;
+    case 'hydrant': S.post(sol, x, z, .2, .86); break;
+    case 'bubbler': S.post(sol, x, z, .3, 1); break;
+    case 'mail': S.post(sol, x, z, .2, 1.4); break;
+    default: if (rr > 0) S.post(sol, x, z, rr); else if (rr < 0) for (let d = -3; d <= 3; d += 1.5) S.post(sol, x + d * sn, z + d * cs, 1.35);
+  }
+}
 function drawProp(a, o, lod, boards) {
   const { x, z } = o, r = o.r || 0, cs = Math.cos(r), sn = Math.sin(r), L = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs];
   switch (o.t) {

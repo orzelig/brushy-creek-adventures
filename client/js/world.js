@@ -10,6 +10,7 @@ import { addSchool, setupSchool, drawSchoolProp } from './school.js';
 import { KIND, setupPlaces, landmark, drawPlaceProp, boardMesh } from './places.js';
 import { createMeadow } from './meadow.js';
 import { createMonarchs } from './monarchs.js';
+import { createSkyBirds } from './skybirds.js';
 import { leafBall, needleCone, toned, createNearFoliage } from './foliage.js';
 
 export const CH = 256;                                   // chunk size in metres
@@ -567,7 +568,7 @@ function initShared(scene) {
     scene.add(fire); }
   W.foliage = createNearFoliage(scene, [leafBall(), needleCone()], [G.leafMat, G.coneMat]);
   const clear = (x, z) => W.keepClear.some(([cx, cz, r]) => (x - cx) ** 2 + (z - cz) ** 2 < r * r);
-  W.monarchs = createMonarchs(scene);
+  W.monarchs = createMonarchs(scene); W.skyBirds = createSkyBirds(scene);
   updateMeadow = createMeadow(scene, (x, z) => cell(x, z) || (clear(x, z) ? 9 : 0), W.M, SW, W.monarchs);
 }
 const _col = new THREE.Color(), _tree = { x: 0, z: 0 };       // the tree being planted, so all of its parts change detail together
@@ -576,7 +577,7 @@ function put(m, x, y, z, ry, sx, sy, sz, color) { m.userData.tree?.push(_tree.x,
 const chunks = new Map(); let signTex = new Map();
 export function updateWorld(px, pz, t, force = false) {
   W.waterMat.uniforms.uT.value = W.leafT.value = t; updateSplash(t); updateMeadow(px, pz, t, W.quality.tufts);
-  W.monarchs.draw(px, pz, t);
+  W.monarchs.draw(px, pz, t); W.skyBirds.update(px, pz, t);
   W.foliage.update(px, pz, W.quality.tufts > 3000 ? 95 : W.quality.tufts ? 75 : 45);
   if ((W._lt || 0) < t - 1) { W._lt = t; updateLabels(px, pz); }
   const R = W.quality.radius, cx = Math.floor(px / CH), cz = Math.floor(pz / CH); let todo = null, bd = 1e9;

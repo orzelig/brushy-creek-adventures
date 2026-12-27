@@ -42,7 +42,15 @@ export function setupSchool(M, env) {
   prop('bench', P(63, -3)); prop('bench', P(33, -3));
   { let a = 0, b = 0; for (let v = 5; v < 40 && !b; v += .5) { const road = cell(...P(45, -v)) === 3; if (road && !a) a = v; else if (!road && a) b = v; }       // find the drop-off lane in front of the door
     if (a && !b || b - a > 6) b = a + 5.5;
-    if (b) { flat.m = 0; for (let u = 43.2; u <= 47; u += 1.2) ribbon(flat, [...P(u, -a + .6), ...P(u, -b + .2)], .6, .262, C(0xffffff), false); spots.push({ k: 'crossing', x: P(45.2, -a + 2)[0], z: P(45.2, -a + 2)[1], r: 3.2 }); } }
+    if (b) { flat.m = 0;
+      // The bars lie across the real lane: the nearest piece of road in the map gives the place, the direction and the width.
+      const [mx, mz] = P(45.2, -(a + b) / 2); let best = 9, hit = null;
+      for (const r of M.roads) { if (!r.w || /footway|path|pedestrian|cycleway|track|steps/.test(r.k)) continue; const q = r.p;
+        for (let i = 0; i + 3 < q.length; i += 2) { const ex = q[i + 2] - q[i], ez = q[i + 3] - q[i + 1], l2 = ex * ex + ez * ez; if (l2 < .01) continue; const t = Math.max(0, Math.min(1, ((mx - q[i]) * ex + (mz - q[i + 1]) * ez) / l2)), x = q[i] + ex * t, z = q[i + 1] + ez * t, d = Math.hypot(x - mx, z - mz); if (d < best) { best = d; const l = Math.sqrt(l2); hit = { x, z, dx: ex / l, dz: ez / l, w: r.w }; } } }
+      if (hit) { const { x, z, dx, dz, w } = hit, nb = Math.max(3, Math.floor((w - .5) / .95)), [gx, gz] = P(45.2, 0); const sg = (gx - x) * -dz + (gz - z) * dx < 0 ? -1 : 1;
+        for (let k = 0; k < nb; k++) { const o = (k - (nb - 1) / 2) * .95, cx = x - dz * o, cz = z + dx * o, hx = dx * 1.5, hz = dz * 1.5, qx = -dz * .24, qz = dx * .24; fill(flat, [cx - hx - qx, cz - hz - qz, cx + hx - qx, cz + hz - qz, cx + hx + qx, cz + hz + qz, cx - hx + qx, cz - hz + qz, cx - hx - qx, cz - hz - qz], .262, C(0xffffff)); }
+        spots.push({ k: 'crossing', x: x - dz * sg * (w / 2 + 1.2), z: z + dx * sg * (w / 2 + 1.2), r: 3.2 }); }
+      else { for (let u = 43.2; u <= 47; u += 1.2) ribbon(flat, [...P(u, -a + .6), ...P(u, -b + .2)], .6, .262, C(0xffffff), false); spots.push({ k: 'crossing', x: P(45.2, -a + 2)[0], z: P(45.2, -a + 2)[1], r: 3.2 }); } } }
   // the courtyard between the two wings: shade trees, benches and lunch tables
   oak(...P(53, 62)); oak(...P(51, 92)); prop('bench', P(46, 52)); prop('bench', P(60, 52)); prop('table', P(47, 76), { r: ROT }); prop('table', P(59, 78), { r: ROT });
   // the blacktop with its painted games

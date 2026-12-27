@@ -240,11 +240,11 @@ export async function initWorld(scene, progress = () => {}) {
     for (const r of chains) { r.joins = []; const n = r.sp.length; for (const e of [0, n - 2]) if (cnt.get(nk(r.sp[e], r.sp[e + 1])) > 1) r.joins.push(r.sp[e], r.sp[e + 1]); } }
   // A narrow warm edge separates unpaved paths from the bright lawn.
   for (const r of chains) if (r.k !== 'footway' && r.k !== 'pedestrian') ribbon(flat, r.sp, r.w + .7, .186, C(0xd9ad62));
-  for (const r of chains) { flat.m = r.k !== 'footway' && r.k !== 'pedestrian' ? 9 : 6; ribbon(flat, r.sp, r.w, flat.m === 6 ? .18 : .192, flat.m === 6 ? K.concrete : K.trail); for (let i = 0; i < r.joins.length; i += 2) disc(flat, r.joins[i], flat.m === 6 ? .18 : .192, r.joins[i + 1], r.w * .95, flat.m === 6 ? K.concrete : K.trail, 12); }      // a dirt trail lies over a paved path where they cross, so each layer has its own height
+  for (const r of chains) { flat.m = r.k !== 'footway' && r.k !== 'pedestrian' ? 9 : 6; ribbon(flat, r.sp, r.w, flat.m === 6 ? .18 : .192, flat.m === 6 ? K.concrete : K.trail); for (let i = 0; i < r.joins.length; i += 2) disc(flat, r.joins[i], flat.m === 6 ? .18 : .192, r.joins[i + 1], r.w * .75, flat.m === 6 ? K.concrete : K.trail, 12); }      // a dirt trail lies over a paved path where they cross, so each layer has its own height
   for (const r of M.roads) { if (!r.w || isPath(r.k)) continue; flat.m = 6;
     if (r.k !== 'service') ribbon(flat, r.p, r.w + 3.2, .17, K.curb); }
   flat.m = 0;
-  for (const r of M.roads) { if (!r.w || isPath(r.k)) continue; const y = { service: .2, residential: .21, tertiary: .22, secondary: .23, primary: .24 }[r.k] || .215;
+  for (const r of M.roads) { if (!r.w || isPath(r.k)) continue; const y = { service: .162, residential: .21, tertiary: .22, secondary: .23, primary: .24 }[r.k] || .215;
     if (r.k !== 'service') ribbon(flat, r.p, r.w + .9, y - .012, C(0xbdb7a8));      // a curb stone shows at each edge of the road
     flat.m = 5; ribbon(flat, r.p, r.w, y, r.k === 'service' ? K.service : K.road); flat.m = 0;
     if (/primary$|secondary$|tertiary$/.test(r.k)) { dashes(flat, r.p, .27, K.yellow, r.o ? 3 : 1e6, r.o ? 6 : 0, .13); if (r.w > 11 && !r.o) { dashes(flat, r.p, .27, K.white, 3, 6, .1, r.w / 4); dashes(flat, r.p, .27, K.white, 3, 6, .1, -r.w / 4); } } }

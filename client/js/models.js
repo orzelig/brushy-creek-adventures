@@ -283,7 +283,7 @@ export const VEH = {
   cart: { name: 'golf cart', label: 'Drive golf cart', seat: .42, anim: 9, speed: 14, turn: 2.6 },
   trolley: { name: 'shopping cart', label: 'Push cart', seat: 0, anim: 0, speed: 8, turn: 4.5 },
   kayak: { name: 'kayak', label: 'Paddle kayak', seat: .02, anim: 10, speed: 6, turn: 2.6, water: true },
-  car: { name: 'car', label: 'Drive car', seat: -.2, anim: 9, speed: 19, turn: 2.1, big: true, off: .4 },
+  car: { name: 'car', label: 'Drive car', seat: -.12, anim: 9, speed: 19, turn: 2.1, big: true, off: .4 },
   cab: { name: 'Cybercab', label: 'Ride the Cybercab', seat: .04, anim: 3, speed: 0, turn: 0, big: true, auto: true, off: .4 },
   bus: { name: 'school bus', label: 'Drive the school bus', seat: .06, anim: 9, speed: 13, turn: 1.25, big: true, long: true },
   firetruck: { name: 'fire truck', label: 'Drive the fire truck', seat: .06, anim: 9, speed: 15, turn: 1.35, big: true, long: true },
@@ -296,7 +296,7 @@ let glassM = null; const basics = new Map(), basic = c => { let m = basics.get(c
 // the back half of a cabin shape, used as the Cybercab's painted fastback over its glass
 let cabShell = null; const rearOf = q => geo('rear' + q.uuid, () => { const P = q.attributes.position, N = q.attributes.normal, p = [], n = []; for (let i = 0; i < P.count; i += 3) if (Math.min(P.getZ(i), P.getZ(i + 1), P.getZ(i + 2)) < .1) for (let k = i; k < i + 3; k++) { p.push(P.getX(k), P.getY(k), Math.min(.1, P.getZ(k))); n.push(N.getX(k), N.getY(k), N.getZ(k)); } const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); return r; });
 function tesla(g, kind, n) {
-  teslaBody(g, kind, n); const sh = softShade(g, 1); sh.scale.set(1.5, 1, kind === 'cab' ? 2.5 : 2.95); sh.material = carShade || (carShade = sh.material.clone()); carShade.opacity = .34;      // one soft flat shadow, and no striped sun shadow
+  teslaBody(g, kind, n); const sh = softShade(g, 1); sh.scale.set(1.25, 1, kind === 'cab' ? 2.3 : 2.7); sh.material = carShade || (carShade = sh.material.clone()); carShade.opacity = .34;      // one soft flat shadow, and no striped sun shadow
 }
 // A door on a hinge. swing(k) moves it: 0 is closed, 1 is open.
 function hinge(g, set, sd, x, y, z, move) { const d = new THREE.Group(); d.position.set(x, y, z); d.userData.k = 0; d.userData.swing = k => { d.userData.k = k; move(d, k); }; g.add(d); (g.userData[set] || (g.userData[set] = {}))[sd] = d; return d; }
@@ -313,32 +313,55 @@ function teslaBody(g, kind, n) {
     fitMotor(g, 'truck', 5.4); return;
   }
   const cab = v === 5, tall = v === 1 || v === 3, len = cab ? 3.9 : v === 2 || v === 3 ? 4.8 : 4.5, c = paint(cab ? 0xd4b566 : TCOL[(n * 7 + 3) % TCOL.length]);
-  add(shaped(1.92, .66, len, .3, .12, .06, .06, .16), c, 0, .7, 0, g); if (cab) { const roof = shaped(1.66, .66, 3.0, .26, .95, 1.5, .16); add(roof, glassM, 0, 1.22, -.3, g); const shell = add(rearOf(roof), cabShell || (cabShell = new THREE.MeshLambertMaterial({ color: 0xd4b566, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), 0, 1.22, -.3, g); shell.scale.set(1.03, 1.04, 1.01); }      // a low two-seat cabin whose roof runs down to the tail in one sweep, with no back window
-  else add(shaped(1.66, tall ? .78 : .66, 2.9, .26, .8, tall ? .35 : .7, .16), glassM, 0, tall ? 1.3 : 1.25, -.25, g);
-  for (const s of [-1, 1]) { if (cab) for (const z of [-len * .31, len * .31]) add(cylg(.29, .29, .03, 20), c, s * 1.005, .36, z, g).rotation.z = Math.PI / 2; else add(sph(.09, 8, 6), c, s * 1.0, 1.02, len * .14, g).scale.set(1.3, .8, 1); for (const z of [-len * .31, len * .31]) add(geo('arch', () => new THREE.TorusGeometry(.42, .05, 6, 14, Math.PI)), lam(0x1c1c20), s * .96, .36, z, g).rotation.y = Math.PI / 2; }
-  if (cab) { g.userData.glow = add(bx(1.87, .09, len - .1), new THREE.MeshBasicMaterial({ color: 0x7fd8ff }), 0, .36, 0, g); add(bx(1.74, .035, .05), basic(0xffffff), 0, .9, len / 2 - .03, g); }
-  else {
-    add(rbox(1.36, .06, tall ? 1.62 : 1.3, .025), c, 0, tall ? 1.67 : 1.56, tall ? -.5 : -.31, g);
-    for (const s of [-1, 1]) add(sph(.13, 12, 8), basic(0xfff3c4), s * .64, .82, len / 2 - .1, g).scale.set(1.25, .8, .5);
-    add(rbox(1.96, .16, len + .06, .07), lam(0x2a2d33), 0, .45, 0, g);
-  }
+  if (!cab) return sedan(g, v, len, tall, c);
+  add(shaped(1.92, .66, len, .3, .12, .06, .06, .16), c, 0, .7, 0, g); { const roof = shaped(1.66, .66, 3.0, .26, .95, 1.5, .16); add(roof, glassM, 0, 1.22, -.3, g); const shell = add(rearOf(roof), cabShell || (cabShell = new THREE.MeshLambertMaterial({ color: 0xd4b566, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), 0, 1.22, -.3, g); shell.scale.set(1.03, 1.04, 1.01); }      // a low two-seat cabin whose roof runs down to the tail in one sweep, with no back window
+  for (const s of [-1, 1]) { for (const z of [-len * .31, len * .31]) add(cylg(.29, .29, .03, 20), c, s * 1.005, .36, z, g).rotation.z = Math.PI / 2; for (const z of [-len * .31, len * .31]) add(geo('arch', () => new THREE.TorusGeometry(.42, .05, 6, 14, Math.PI)), lam(0x1c1c20), s * .96, .36, z, g).rotation.y = Math.PI / 2; }
+  g.userData.glow = add(bx(1.87, .09, len - .1), new THREE.MeshBasicMaterial({ color: 0x7fd8ff }), 0, .36, 0, g); add(bx(1.74, .035, .05), basic(0xffffff), 0, .9, len / 2 - .03, g);
   add(rbox(1.7, .13, .08, .03), basic(0xff3b30), 0, .88, -len / 2 + .02, g);
+  for (const sd of [-1, 1]) {                           // two butterfly doors: hinged at the top front, they swing up and out by themselves
+    add(bx(.012, .5, 1.2), inside(), sd * .962, .74, .05, g);
+    const d = hinge(g, 'doors', sd, sd * .9, 1.32, .72, (d, k) => { d.rotation.z = sd * 1.3 * k; d.rotation.y = -sd * .42 * k; });
+    add(rbox(.05, .62, 1.3, .02), c, sd * .09, -.6, -.68, d); add(bx(.025, .26, 1.05), glassM, sd * .02, -.14, -.7, d).rotation.z = sd * .3; }
+  fitMotor(g, kind, len);
+}
+// A flat pane between corner points, and a bar from one point to another.
+let paneM = null;
+const pane = pts => { const q = new THREE.BufferGeometry(), a = []; for (let i = 1; i + 1 < pts.length; i++) a.push(...pts[0], ...pts[i], ...pts[i + 1]); q.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); q.computeVertexNormals(); return q; };
+function bar(parent, m, a, b, t) { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), o = add(bx(t, t, 1), m, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, parent); o.scale.z = d.length() + t * .6; o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.normalize()); return o; }
+// A car as one closed shape: a rounded lower body, then pillars, glass and roof that meet at the same corners.
+// The cabin is hollow, so the kid in the seat shows through the glass. tall: a higher roof and a hatch (Model Y, Model X).
+function sedan(g, v, len, tall, c) {
+  paneM = paneM || new THREE.MeshBasicMaterial({ color: 0xbfe6f7, transparent: true, opacity: .26, side: THREE.DoubleSide, depthWrite: false });
+  const hz = len / 2, P = tall ? { ry: 1.8, r1: .18, r2: -1.35, dz: -hz + .26, dy: 1.22 } : { ry: 1.68, r1: .15, r2: -.85, dz: -hz + .42, dy: 1.03 }, dark = lam(0x23262c), cz = .92, cy = .98;
+  // the lower body: a tub. The middle has a low floor for the seats, and a full-height slab closes each side
+  const prof = dip => { const sh = new THREE.Shape(); [[hz - .1, .4], [hz - .06, .62], [hz - .14, .76], [hz - .7, .9], [cz, cy], ...(dip ? [[cz - .12, .6], [P.dz + .25, .6]] : []), [P.dz, P.dy], [-hz + .1, P.dy - .07], [-hz + .06, .62], [-hz + .1, .4]].forEach(([a, b], i) => i ? sh.lineTo(a, b) : sh.moveTo(a, b)); return sh; };
+  add(geo('sedanMid' + len + tall, () => { const q = new THREE.ExtrudeGeometry(prof(true), { depth: 1.5, bevelEnabled: false }); q.translate(0, 0, -.75); q.rotateY(-Math.PI / 2); return q; }), c, 0, 0, 0, g);
+  for (const sd of [-1, 1]) add(geo('sedanSide' + len + tall, () => { const q = new THREE.ExtrudeGeometry(prof(false), { depth: .1, bevelEnabled: true, bevelThickness: .055, bevelSize: .06, bevelSegments: 2 }); q.translate(0, 0, -.05); q.rotateY(-Math.PI / 2); return q; }), c, sd * .855, 0, 0, g);
+  add(bx(1.5, .5, .1), lam(0x3a3f48), 0, .86, -.5, g); add(bx(1.5, .04, 1.0), lam(0x3a3f48), 0, .62, .1, g);          // seat backs and seat cushions
+  const belt = z => cy + (P.dy - cy) * (cz - z) / (cz - P.dz), zb = -.46, hx = .86, tx = .7;
+  add(rbox(tx * 2 + .08, .07, P.r1 - P.r2 + .08, .03), c, 0, P.ry, (P.r1 + P.r2) / 2, g);                    // the roof
+  add(pane([[-hx, cy, cz], [hx, cy, cz], [tx, P.ry, P.r1], [-tx, P.ry, P.r1]]), paneM, 0, 0, 0, g);         // windscreen
+  add(pane([[-tx, P.ry, P.r2], [tx, P.ry, P.r2], [hx, P.dy, P.dz], [-hx, P.dy, P.dz]]), paneM, 0, 0, 0, g); // rear glass
   for (const sd of [-1, 1]) {
-    if (cab) {                                          // two butterfly doors: hinged at the top front, they swing up and out by themselves
-      add(bx(.012, .5, 1.2), inside(), sd * .962, .74, .05, g);
-      const d = hinge(g, 'doors', sd, sd * .9, 1.32, .72, (d, k) => { d.rotation.z = sd * 1.3 * k; d.rotation.y = -sd * .42 * k; });
-      add(rbox(.05, .62, 1.3, .02), c, sd * .09, -.6, -.68, d); add(bx(.025, .26, 1.05), glassM, sd * .02, -.14, -.7, d).rotation.z = sd * .3; continue; }
-    add(bx(.012, .5, 1.02), inside(), sd * .962, .74, .3, g);          // front doors on hinges, with the dark inside of the car behind them
-    const d = hinge(g, 'doors', sd, sd * .97, 0, .84, (d, k) => { d.rotation.y = -sd * 1.15 * k; });
-    add(rbox(.05, .58, 1.1, .02), c, sd * .024, .73, -.55, d); add(bx(.02, .035, .16), lam(0x2a2d33), sd * .055, .9, -.92, d);
-    add(bx(.022, .34, .96), glassM, sd * -.05, 1.19, -.58, d).rotation.z = sd * .33;
+    const W1 = [sd * hx, cy, cz], R1 = [sd * tx, P.ry, P.r1], R2 = [sd * tx, P.ry, P.r2], D1 = [sd * hx, P.dy, P.dz], Bb = [sd * hx, belt(zb), zb], Bt = [sd * tx, P.ry, zb];
+    bar(g, c, W1, R1, .08); bar(g, c, R2, D1, .08); bar(g, dark, Bb, Bt, .07);                              // front pillar, rear pillar, middle pillar
+    add(pane([Bb, D1, R2, Bt]), paneM, 0, 0, 0, g);                                                         // rear side glass
+    add(rbox(.42, .08, .1, .03), basic(0xfff3c4), sd * .64, .74, hz - .1, g).rotation.y = -sd * .25;        // slim head lamps, and a tail lamp at each corner
+    add(rbox(.44, .13, .1, .03), basic(0xff3b30), sd * .68, .86, -hz + .06, g);
+    add(sph(.08, 8, 6), c, sd * .98, 1.03, .92, g).scale.set(1.4, .8, 1);
+    for (const z of [-len * .31, len * .31]) add(geo('arch', () => new THREE.TorusGeometry(.42, .05, 6, 14, Math.PI)), lam(0x1c1c20), sd * .96, .36, z, g).rotation.y = Math.PI / 2;
+    add(bx(.012, .5, 1.22), inside(), sd * .962, .72, .2, g);                                               // the dark inside of the car behind the front door
+    const hzd = .84, d = hinge(g, 'doors', sd, sd * .97, 0, hzd, (d, k) => { d.rotation.y = -sd * 1.15 * k; }), t = (cz - hzd) / (cz - P.r1), rel = p => [p[0] - sd * .97, p[1], p[2] - hzd];
+    add(rbox(.05, .56, 1.3, .02), c, sd * .024, .71, -.65, d); add(bx(.02, .035, .16), lam(0x2a2d33), sd * .055, .88, -1.12, d);
+    add(pane([[sd * hx, belt(hzd), hzd], Bb, Bt, R1, [W1[0] + (R1[0] - W1[0]) * t, cy + (P.ry - cy) * t, hzd]].map(rel)), paneM, 0, 0, 0, d);      // the door takes its window with it
     if (v === 3) {                                      // Model X: the rear doors are falcon wings. They are hinged at the roof, lift up, and fold in the middle
       add(bx(.012, .5, .7), inside(), sd * .962, .74, -.66, g);
-      const up = hinge(g, 'falcon', sd, sd * .45, 1.7, -.66, (a, k) => { a.rotation.z = sd * 1.1 * k; a.children[1].rotation.z = sd * (.16 - .8 * k); });
+      const up = hinge(g, 'falcon', sd, sd * .45, P.ry + .04, -.66, (a, k) => { a.rotation.z = sd * 1.1 * k; a.children[1].rotation.z = sd * (.16 - .8 * k); });
       add(rbox(.36, .05, .74, .02), c, sd * .17, 0, 0, up); const low = new THREE.Group(); low.position.set(sd * .34, -.01, 0); low.rotation.z = sd * .16; up.add(low);
-      add(bx(.03, .58, .72), glassM, 0, -.3, 0, low); add(rbox(.05, .62, .74, .02), c, sd * .03, -.9, 0, low); }
+      add(bx(.03, .58, .72), paneM, 0, -.3, 0, low); add(rbox(.05, .62, .74, .02), c, sd * .03, -.9, 0, low); }
   }
-  fitMotor(g, kind, len);
+  add(bx(1.2, .1, .06), dark, 0, .5, hz - .04, g);                                                           // a low air intake, and no grille
+  fitMotor(g, 'car', len);
 }
 // The school bus and the fire truck: big, slow and roomy. The front is +z, like every vehicle here.
 function bigTruck(type) {

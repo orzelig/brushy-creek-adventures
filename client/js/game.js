@@ -438,12 +438,20 @@ function itemAction(me) {
 }
 // ---------- getting into and out of a car: walk to the door, the door opens, sit, the door closes ----------
 const BOARD = 1.15, sm01 = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
+const doorOf = e => VEH[e.type].door || CARDOOR, CARDOOR = { x: 1.85, z: -.55 }, hasDoors = e => !!(e.model && e.model.userData.doors && (e.type === 'car' || e.type === 'cab' || VEH[e.type].door));
 const carPt = (e, lx, lz) => { const s = Math.sin(e.h), c = Math.cos(e.h); return { x: e.x + c * lx + s * lz, z: e.z - s * lx + c * lz }; };
 function startBoard(e, out) {
-  const me = G.me, a = carPt(e, -1.85, -.55), b = carPt(e, 1.85, -.55), clear = p => walkable(cell(p.x, p.z));
-  const side = out && !clear(a) && clear(b) ? 1 : -1, D = side < 0 ? a : b, S = carPt(e, -(VEH[e.type].off || 0), 0);
-  me.board = { e, out, side, t: G.t, x0: me.x, z0: me.z, h0: me.h, dx: D.x, dz: D.z, sx: S.x, sz: S.z, gy: cell(D.x, D.z) === 3 ? .2 : .02, sy: (cell(e.x, e.z) === 3 ? .2 : .03) + VEH[e.type].seat };
+  const me = G.me, dr = doorOf(e), a = carPt(e, -dr.x, dr.z), b = carPt(e, dr.x, dr.z), clear = p => walkable(cell(p.x, p.z));
+  const side = dr.side || (out && !clear(a) && clear(b) ? 1 : -1), D = side < 0 ? a : b, S = carPt(e, -(VEH[e.type].off || 0), 0), I = dr.side ? carPt(e, 0, dr.z) : null;      // I: a bus or a fire truck is entered across, and the seat is along the aisle
+  me.board = { e, out, side, I, t: G.t, x0: me.x, z0: me.z, h0: me.h, dx: D.x, dz: D.z, sx: S.x, sz: S.z, gy: cell(D.x, D.z) === 3 ? .2 : .02, sy: (cell(e.x, e.z) === 3 ? .2 : .03) + VEH[e.type].seat };
   me.speed = 0; me.sit = null; me.emote = null; G.sfx('pop');
+}
+const _via = { x: 0, z: 0 };
+function via(b, ax, az, go) {      // from the door point to the seat: straight for a car, across and then along the aisle for a bus
+  if (!b.I) { _via.x = ax + (b.sx - ax) * go; _via.z = az + (b.sz - az) * go; }
+  else if (go < .55) { const g = go / .55; _via.x = ax + (b.I.x - ax) * g; _via.z = az + (b.I.z - az) * g; }
+  else { const g = (go - .55) / .45; _via.x = b.I.x + (b.sx - b.I.x) * g; _via.z = b.I.z + (b.sz - b.I.z) * g; }
+  return _via;
 }
 function boardStep(me, dt, inp) {
   const b = me.board, e = b.e, k = (G.t - b.t) / BOARD, door = e.model && e.model.userData.doors && e.model.userData.doors[b.side];
@@ -451,24 +459,24 @@ function boardStep(me, dt, inp) {
   let open, go, walk = 0;      // go: 0 beside the door, 1 in the seat
   if (!b.out) { const w = sm01(k / .3), ax = b.x0 + (b.dx - b.x0) * w, az = b.z0 + (b.dz - b.z0) * w, far = hyp(b.dx - b.x0, b.dz - b.z0);
     open = sm01((k - .06) / .26) * (1 - sm01((k - .78) / .22)); go = sm01((k - .36) / .36); walk = w < 1 ? Math.min(4, far / (.3 * BOARD)) : 0;
-    me.x = ax + (b.sx - ax) * go; me.z = az + (b.sz - az) * go; me.h = turn(turn(b.h0, far > .25 ? Math.atan2(b.dx - b.x0, b.dz - b.z0) : b.h0, sm01(k / .1)), e.h, sm01((k - .3) / .4)); }
-  else { open = sm01(k / .26) * (1 - sm01((k - .78) / .22)); go = 1 - sm01((k - .28) / .4); me.x = b.dx + (b.sx - b.dx) * go; me.z = b.dz + (b.sz - b.dz) * go; me.h = e.h; }
-  let y = b.gy + (b.sy - b.gy) * go; me.anim = go > .78 ? VEH[e.type].anim : 0; me.speed = walk;
+    { const q = via(b, ax, az, go); me.x = q.x; me.z = q.z; } me.h = turn(turn(b.h0, far > .25 ? Math.atan2(b.dx - b.x0, b.dz - b.z0) : b.h0, sm01(k / .1)), e.h, sm01((k - .3) / .4)); }
+  else { open = sm01(k / .26) * (1 - sm01((k - .78) / .22)); go = 1 - sm01((k - .28) / .4); { const q = via(b, b.dx, b.dz, go); me.x = q.x; me.z = q.z; } me.h = e.h; }
+  let y = b.gy + (b.sy - b.gy) * go + (b.I ? .78 * sm01(go * 3.2) * (1 - sm01((go - .8) / .2)) : 0); me.anim = go > .78 ? VEH[e.type].anim : 0; me.speed = walk;
   if (door) door.userData.swing(open);
   if (k >= 1 || skip) { if (door) door.userData.swing(0); me.board = null; me.speed = 0;
     if (!b.out) { mountNow(e); me.x = b.sx; me.z = b.sz; me.y = b.sy - VEH[e.type].seat; me.anim = VEH[e.type].anim; y = b.sy; }
     else { me.x = b.dx; me.z = b.dz; me.h = e.h; me.y = y = b.gy; me.anim = 0; settle(e); } }
   else me.y = y;
   me.model.position.set(me.x, y, me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed, true); groundShade(me.model, me.x, me.z, y, me.anim, 0, me.anim !== 0); share(dt);
-  if (me.board) { const u = me.model.userData, mid = Math.sin(Math.PI * clamp(go, 0, 1)), r = e.type === 'cab' ? 0 : open * (1 - go), arm = u.arms[b.side < 0 ? 1 : 0];      // bend under the roof, and one hand on the door
-    u.inner.rotation.x += .6 * mid; u.inner.position.y -= .24 * mid; u.head.rotation.x += .3 * mid;
+  if (me.board) { const u = me.model.userData, mid = Math.sin(Math.PI * clamp(go, 0, 1)), big = !!b.I, r = e.type === 'cab' || big ? 0 : open * (1 - go), arm = u.arms[b.side < 0 ? 1 : 0];      // bend under the roof, and one hand on the door
+    if (!big) { u.inner.rotation.x += .6 * mid; u.inner.position.y -= .24 * mid; u.head.rotation.x += .3 * mid; }
     arm.rotation.z = (b.side < 0 ? 1 : -1) * (.22 + 1.05 * r); arm.rotation.x -= .45 * r; }
 }
 // Friends: a car door opens while a friend on foot is at the door, and closes when the friend sits or goes away.
 function otherDoors(dt) {
-  for (const e of nearEnts) { const ds = (e.type === 'car' || e.type === 'cab') && e.model && e.model.visible && e.model.userData.doors; if (!ds || G.me.board && G.me.board.e === e) continue;
-    const S = carPt(e, -(VEH.car.off || 0), 0);
-    for (const sd of [-1, 1]) { const H = carPt(e, sd * 1.5, -.3); let want = 0;
+  for (const e of nearEnts) { const ds = hasDoors(e) && e.model.visible && e.model.userData.doors; if (!ds || G.me.board && G.me.board.e === e) continue;
+    const dr = doorOf(e), S = dr.side ? carPt(e, 0, dr.z) : carPt(e, -(VEH.car.off || 0), 0);
+    for (const sd of [-1, 1]) { if (!ds[sd]) continue; const H = carPt(e, sd * (dr.x - .35), dr.z + .25); let want = 0;
       for (const o of G.others.values()) if (o.has && !o.v && !o.ride) { const dS = hyp(o.x - S.x, o.z - S.z), dH = hyp(o.x - H.x, o.z - H.z); if (dS > .3 && dS < 1.75 && dH < 1.1) want = 1; }
       const d = ds[sd], cur = d.userData.k; if (!want && !cur) continue; d.userData.swing(cur + clamp(want - cur, -dt * 4.5, dt * 4.5)); } }
   const wings = m => { const f = m && m.userData.falcon, T = f && m.userData.falconT; if (!T) return; const k = (G.t - T) / 1.5, o = k >= 1 ? 0 : sm01(k / .3) * (1 - sm01((k - .7) / .3)); for (const sd of [-1, 1]) f[sd].userData.swing(o); if (k >= 1) m.userData.falconT = 0; };
@@ -492,7 +500,7 @@ function hopStep(me, dt, inp) {
 }
 function mount(e) {
   const me = G.me; if (me.board || me.hop) return;
-  if ((e.type === 'car' || e.type === 'cab') && e.model && e.model.userData.doors && hyp(me.x - e.x, me.z - e.z) < 7) return startBoard(e, false);
+  if (hasDoors(e) && hyp(me.x - e.x, me.z - e.z) < (VEH[e.type].door ? 11 : 7) && (!VEH[e.type].door || walkable(cell(carPt(e, VEH[e.type].door.side * VEH[e.type].door.x, VEH[e.type].door.z).x, carPt(e, VEH[e.type].door.side * VEH[e.type].door.x, VEH[e.type].door.z).z)))) return startBoard(e, false);
   if (e.model && hyp(me.x - e.x, me.z - e.z) < 9) {      // hop onto the seat of the parked ride, and only then take it
     const a = { x: me.x, z: me.z, y: me.y, h: me.h }, off = VEH[e.type].off || 0; let slide = null;
     if (e.type === 'kayak') { const w = nearest(e.x, e.z, c => c === 2, 14); if (!w) return G.toast('This kayak is too far from the water.'); slide = { e, x0: e.x, z0: e.z, x1: w[0], z1: w[1] }; }
@@ -540,8 +548,9 @@ function dismount(silent) {
 }
 function dismountNow(silent) {
   const me = G.me, e = me.veh; if (!e) return true; if (me.board) return false;
-  if (silent !== true && (e.type === 'car' || e.type === 'cab')) {                // the car stays where it is, and the driver gets out through the door
-    const off = VEH[e.type].off; e.h = me.h; e.x = me.x + Math.cos(me.h) * off; e.z = me.z - Math.sin(me.h) * off; e.holder = 0; me.veh = null; detachVeh(me); entAcc = 1;
+  const bd = VEH[e.type].door, bq = bd && carPt({ x: me.x, z: me.z, h: me.h }, bd.side * bd.x, bd.z);
+  if (silent !== true && (e.type === 'car' || e.type === 'cab' || bd && walkable(cell(bq.x, bq.z)))) {                // the car stays where it is, and the driver gets out through the door
+    const off = VEH[e.type].off || 0; e.h = me.h; e.x = me.x + Math.cos(me.h) * off; e.z = me.z - Math.sin(me.h) * off; e.holder = 0; me.veh = null; detachVeh(me); entAcc = 1;
     if (e.model) { e.model.visible = true; e.model.position.set(e.x, cell(e.x, e.z) === 3 ? .2 : .03, e.z); e.model.rotation.set(0, e.h, 0); }
     G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); startBoard(e, true); return true; }
   let land = null;

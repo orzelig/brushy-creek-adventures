@@ -288,8 +288,8 @@ export const VEH = {
   kayak: { name: 'kayak', label: 'Paddle kayak', seat: .02, anim: 10, speed: 6, turn: 2.6, water: true },
   car: { name: 'car', label: 'Drive car', seat: -.12, anim: 9, speed: 19, turn: 2.1, big: true, off: .4 },
   cab: { name: 'Cybercab', label: 'Ride the Cybercab', seat: -.2, anim: 3, speed: 0, turn: 0, big: true, auto: true, off: .4 },
-  bus: { name: 'school bus', label: 'Drive the school bus', seat: .06, anim: 9, speed: 13, turn: 1.25, big: true, long: true },
-  firetruck: { name: 'fire truck', label: 'Drive the fire truck', seat: .06, anim: 9, speed: 15, turn: 1.35, big: true, long: true },
+  bus: { name: 'school bus', label: 'Drive the school bus', door: { x: 2.05, z: 3.35, side: 1 }, seat: .06, anim: 9, speed: 13, turn: 1.25, big: true, long: true },
+  firetruck: { name: 'fire truck', label: 'Drive the fire truck', door: { x: 2.05, z: 2.9, side: -1 }, seat: .06, anim: 9, speed: 15, turn: 1.35, big: true, long: true },
 };
 const VCOL = [0xe2392f, 0x3f8fe0, 0xffc93c, 0x4fb043, 0xff7ab8, 0x8a6fe0, 0xff8a3c, 0x3fd0c0];
 // Electric cars, shaped after the ones you see all over Austin: smooth noses with no grille, glass roofs, a light bar at the back.
@@ -383,13 +383,21 @@ function bigTruck(type) {
     add(bx(2.5, 2.3, 8.4), y, 0, 1.75, 0, g); add(bx(2.3, 1.2, 1.7), y, 0, 1.2, 5, g); add(bx(2.56, .16, 8.44), dark, 0, 1.25, 0, g); add(bx(2.56, .75, 7.6), win, 0, 2.25, 0, g); add(bx(2.3, .14, 8), lam(0xfff0b0), 0, 2.95, 0, g);
     add(bx(2.2, .8, .1), win, 0, 2.25, 4.21, g); add(bx(2.2, .7, .1), win, 0, 2.25, -4.21, g); add(bx(2.4, .25, .2), dark, 0, .75, 5.86, g);
     for (const s of [-1, 1]) { add(bx(.45, .28, .08), lampW, s * .8, 1.25, 5.86, g); add(bx(.4, .28, .08), lampR, s * .9, 1.3, -4.22, g); add(bx(.3, .2, .08), basic(0xffb020), s * .9, 2.75, 4.22, g); }
-    add(cylg(.36, .36, .06, 8), lam(0xd8342c), -1.31, 1.95, 2.4, g).rotation.z = Math.PI / 2; }
+    add(cylg(.36, .36, .06, 8), lam(0xd8342c), -1.31, 1.95, 2.4, g).rotation.z = Math.PI / 2;
+    // The folding door, on the side away from the driver: two leaves that fold flat against each other. Behind it are the dark steps.
+    add(bx(.05, 1.95, 1.04), dark, 1.262, 1.62, 3.35, g); add(bx(.3, .12, 1), lam(0x8a8f98), 1.2, .56, 3.35, g);
+    const leaf = (z0, dir) => { const pv = new THREE.Group(); pv.position.set(1.3, 1.62, z0); add(bx(.05, 1.9, .5), y, 0, 0, dir * .25, pv); add(bx(.06, 1.05, .36), win, 0, .28, dir * .25, pv); g.add(pv); return pv; };
+    const l1 = leaf(2.84, 1), l2 = leaf(3.86, -1); hinge(g, 'doors', 1, 0, 0, 0, (d, k) => { l1.rotation.y = 1.45 * k; l2.rotation.y = -1.45 * k; }); }
   else { const red = lam(0xd8342c), white = lam(0xffffff), metal = lam(0xb9bec6);
     add(bx(2.5, 2, 7.6), red, 0, 1.6, 0, g); add(bx(2.5, 1.5, 2.2), red, 0, 2.3, 2.9, g); add(bx(2.56, .8, 1.7), lam(0x8fd0f5), 0, 2.5, 2.9, g); add(bx(2.2, .8, .1), lam(0x8fd0f5), 0, 2.5, 4.02, g);
     add(bx(2.56, .22, 7.64), white, 0, 1.25, 0, g); add(bx(2.4, .3, .25), metal, 0, .75, 3.9, g); add(bx(2.3, 1.1, 3.4), metal, 0, 2.05, -1.9, g).scale.set(1.02, .25, 1);
     for (const s of [-1, 1]) { add(bx(.08, .08, 6.2), metal, s * .38, 2.85, -.9, g); add(bx(.45, .28, .08), lampW, s * .8, 1.2, 4.02, g); add(bx(.4, .28, .08), lampR, s * .9, 1.3, -3.82, g); add(cylg(.2, .2, .5, 10), lam(0xe9c46a), s * 1.28, 1.5, -2.6, g).rotation.x = Math.PI / 2; }
     for (let i = 0; i < 9; i++) add(bx(.8, .06, .06), metal, 0, 2.85, -3.8 + i * .72, g);
     add(bx(1.74, .16, .42), dark, 0, 3.1, 2.9, g);
+    { // The cab door on the driver's side opens on a hinge at the front; a step is below it.
+      const d = hinge(g, 'doors', -1, -1.275, 1.62, 3.45, (d, k) => { d.rotation.y = 1.2 * k; });
+      add(bx(.06, 1.9, 1.06), red, 0, .3, -.53, d); add(bx(.07, .72, .86), lam(0x8fd0f5), 0, .88, -.53, d); add(bx(.05, .06, .24), metal, -.03, .2, -.9, d);
+      add(bx(.05, 1.86, 1.02), dark, -1.262, 1.92, 2.92, g); add(bx(.32, .1, 1), metal, -1.36, .62, 2.92, g); }
     for (const s of [-1, 1]) add(bx(.72, .22, .34), s < 0 ? lampR : basic(0x38adff), s * .45, 3.26, 2.9, g);
   }
   fitMotor(g, type, type === 'bus' ? 8.4 : 7.6);

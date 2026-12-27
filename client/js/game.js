@@ -890,7 +890,7 @@ function thud(v) { const me = G.me; if (G.t < (me.thudT || 0)) return; me.thudT 
 const ONE = [0], LONG = [-1.35, 0, 1.35], XL = [-3.2, -1.6, 0, 1.6, 3.2, 4.8];
 function bump() {
   const me = G.me, type = me.veh ? me.veh.type : '', big = !!type && VEH[type].big, lg = big && VEH[type].long, offs = lg ? XL : big ? LONG : ONE, r = lg ? 1.25 : big ? 1 : type === 'cart' ? .85 : type ? .42 : .33;
-  gather(me.x, me.z, 7); if (!_cs.length) return; const fx = Math.sin(me.h), fz = Math.cos(me.h); let hard = 0;
+  gather(me.x, me.z, 7); if (!_cs.length) { if (!type && !G.in) { W.wall(me.x, me.z, .62, _wall); if (_wall.hit && canGo(_wall.x, _wall.z)) { me.x = _wall.x; me.z = _wall.z; } } return; } const fx = Math.sin(me.h), fz = Math.cos(me.h); let hard = 0;
   for (let pass = 0; pass < 2; pass++) for (const k of offs) { const cx = me.x + fx * k, cz = me.z + fz * k;
     for (let i = 0; i < _cs.length; i += 3) { const dx = cx - _cs[i], dz = cz - _cs[i + 1], rr = r + _cs[i + 2], d2 = dx * dx + dz * dz; if (d2 >= rr * rr) continue;
       if (!type && me.y > .9 && _cs[i + 2] < .3) continue;                     // you can jump over small things
@@ -898,7 +898,9 @@ function bump() {
       if (canGo(me.x + nx * push, me.z + nz * push)) { me.x += nx * push; me.z += nz * push; }
       if (into > .25 && !pass) { hard = Math.max(hard, me.speed * into); me.speed *= 1 - Math.min(1, into) * (type ? .55 : .3); } } }
   if (hard > 4) thud(hard);
+  if (!type && !G.in) { W.wall(me.x, me.z, .62, _wall); if (_wall.hit && canGo(_wall.x, _wall.z)) { me.x = _wall.x; me.z = _wall.z; } }      // the full body stays out of walls and window sills
 }
+const _wall = {};
 function share(dt) { const me = G.me; sendAcc += dt; if (G.net && G.online && sendAcc > .1) { sendAcc = 0; const r = v => Math.round(v * 100) / 100; G.net.send({ t: 's', s: [r(me.x), r(me.z), r(me.y), r(me.h), me.anim, me.veh ? me.veh.id : 0, me.item, r(me.speed), me.ride ? me.ride.id : 0, me.ride ? me.ride.seat : me.auto ? destinationCode(me.auto.name) : 0] }); } }
 function updateMe(dt) {
   const me = G.me, inp = G.input; let mag = Math.min(1, hyp(inp.x, inp.y));

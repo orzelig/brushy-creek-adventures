@@ -41,7 +41,7 @@ export function kindOf(b) {
 
 // Runs once when the world loads: picks the front of every landmark and sets out its props and its "things to do".
 export function setupPlaces(M, env) {
-  const { cell, addProp, inBounds, clear, seeds, spots, sitSpots, doors, covers, entries } = env;
+  const { cell, addProp, inBounds, paved, clear, seeds, spots, sitSpots, doors, covers, entries } = env;
   const free = (x, z) => { const c = cell(x, z); return c !== 1 && c !== 2; };
   // buildings inside school grounds belong to that school; the biggest one is the main building
   for (const g of M.grounds || []) { const bb = bbox(g.p); let main = null;
@@ -66,7 +66,11 @@ export function setupPlaces(M, env) {
     const ax = p[best * 2], az = p[best * 2 + 1], dx = p[best * 2 + 2] - ax, dz = p[best * 2 + 3] - az, L = hyp(dx, dz), tx = dx / L, tz = dz / L, nx = tz * b.sgn, nz = -tx * b.sgn;
     const E = b.ent = { x: ax + dx / 2, z: az + dz / 2, nx, nz, tx, tz, L, rot: -Math.atan2(dz, dx), face: Math.atan2(nx, nz) };
     const out = (d, s) => [E.x + nx * d + tx * s, E.z + nz * d + tz * s];
-    const prop = (t, d, s, extra) => { const [x, z] = out(d, s); if (!free(x, z)) return null; const o = { t, x, z, r: E.face, ...extra }; addProp(o); return o; };
+    // A sign or a flagpole does not stand on a road or in a parking lot: look for grass near the planned place.
+    const prop = (t, d, s, extra) => { let [x, z] = out(d, s); if (!free(x, z)) return null;
+      if (t === 'monument' || t === 'flagpole') { const half = t === 'monument' ? 2.4 : .6, clear = (u, v) => { const [cx, cz] = out(u, v); return [-half, 0, half].every(e => cell(cx + E.tx * e, cz + E.tz * e) === 0 && !paved(cx + E.tx * e, cz + E.tz * e)); }; let ok = false;
+        for (const [u, v] of [[0, 0], [0, 4], [0, -4], [-4, 0], [4, 0], [0, 8], [0, -8], [-7, 0], [-4, 6], [-4, -6], [8, 0]]) if (d + u > 2.5 && clear(d + u, s + v)) { [x, z] = out(d + u, s + v); ok = true; break; } if (!ok) return null; }
+      const o = { t, x, z, r: E.face, ...extra }; addProp(o); return o; };
     const spot = (k, d, s, extra) => { const [x, z] = out(d, s); spots.push({ k, x, z, n: b.n || '', kind, ...extra }); };
     if (b.n) { const [x, z] = out(9, 0); doors.set(b.n, free(x, z) ? [x, z] : out(4, 0)); }
     // buildings you can walk into (the rooms are in indoor.js)

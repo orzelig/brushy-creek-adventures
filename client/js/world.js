@@ -631,9 +631,6 @@ function* buildChunk(cx, cz, lod) {
       for (const [a, b, r] of [[-4, 9, .4], [3.5, 11, 2.6], [-9.5, 12, 5], [6.5, 4.5, 1.2], [-2.5, 15, 3.6]]) { const [x, z] = P(a, b); if (cell(x, z) === 2) fishShade(pl, x, z, r, 1.1); } }
     const c = W.camp; if (lod && c && ckey(c.x, c.z) === key) { camp(pl, c.x, c.z, R); sol.push(c.x - 3.5, c.z - 2.5, 1.6, c.x + 1.4, c.z + 2.2, 1.1, c.x - .9, c.z - 3.6, .4, c.x - .9, c.z - .9, .5, c.x + 3.4, c.z - 1.6, .8, c.x + 4.6, c.z + 1.7, .7); } }
   yield;
-  if (acc.count) { const m = acc.mesh(solidMat); m.castShadow = m.receiveShadow = true; group.add(m); }
-  if (pl.count) group.add(pl.mesh(plainMat));
-  yield;
   // ----- trees -----
   const pts = [], used = new Set();
   // a trunk needs a little room: not on a paved lot, and not at the edge of a road, a path or a wall
@@ -653,6 +650,18 @@ function* buildChunk(cx, cz, lod) {
   for (const b of blist) if (!b.big && !b.look) for (let k = 0; k < 2; k++) { const a = R() * 6.28, r = Math.sqrt(b.area) * .55 + 4 + R() * 6; take(b.cx + Math.cos(a) * r, b.cz + Math.sin(a) * r, 1); } }
   const oaks = W.oakIdx.get(key); if (oaks) for (let i = 0; i < oaks.length; i += 2) take(oaks[i], oaks[i + 1], 3);
   const mt = W.M.trees; for (let i = 0; i < mt.length; i += 2) take(mt[i], mt[i + 1], 1);
+  // ----- groups in open grass: a few finished things together, so that a large lawn is composed and not empty -----
+  if (lod) { const G0 = 34, far = (x, z, d) => { for (let i = 0; i < pts.length; i += 4) if (Math.abs(pts[i] - x) < d && Math.abs(pts[i + 1] - z) < d) return false; return true; }, rockC = [0xa7ada4, 0x979d96, 0xb5b9ae];
+    for (let gx = 0; gx < CH; gx += G0) for (let gz = 0; gz < CH; gz += G0) { const hx = Math.floor((x0 + gx) / G0), hz = Math.floor((z0 + gz) / G0), h = hash2(hx * 1.3 + 5, hz * 1.7 - 9); if (h > .5) continue;
+      const x = x0 + gx + 6 + hash2(hx, hz + 40) * (G0 - 12), z = z0 + gz + 6 + hash2(hx + 40, hz) * (G0 - 12); let open = true; for (const [dx, dz] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5], [3.5, 3.5], [-3.5, -3.5]]) if (cell(x + dx, z + dz) !== 0) open = false;
+      if (!open || paved(x, z) || W.wall(x, z, 11, _tw).hit || !far(x, z, 6) || W.keepClear.some(([cx, cz, r]) => (x - cx) ** 2 + (z - cz) ** 2 < (r + 4) * (r + 4))) continue;
+      const a = h * 40, ca = Math.cos(a), sa = Math.sin(a), at = (u, v) => [x + u * ca - v * sa, z + u * sa + v * ca], shade = (px, pz, r) => disc(pl, px - .25, .154, pz - .22, r, C(0x4f8c3d), 12), kind = Math.floor(h * 6) % 3;
+      const rock = (u, v, q) => { const [px, pz] = at(u, v); shade(px, pz, q * 1.25); blob(acc, px, q * .28, pz, q * 1.25, q * .62, q, C(rockC[Math.floor(hash2(px, pz) * 3)]), 7); if (q > .7) sol.push(px, pz, q * .9); };
+      const bush = (u, v, q) => { const [px, pz] = at(u, v), g = C(GREENS[Math.floor(hash2(px * 2, pz) * GREENS.length)]); shade(px, pz, q * 1.1); blob(pl, px, q * .5, pz, q, q * .72, q * .9, g, 8); blob(pl, px + q * .5, q * .8, pz + q * .3, q * .6, q * .5, q * .6, C(g).multiplyScalar(1.12), 7); sol.push(px, pz, q * .8); };
+      if (kind === 0) { rock(0, 0, 1.1); rock(1.5, .5, .6); rock(-.9, 1.2, .38); bush(-1.9, -.6, .8); }
+      else if (kind === 1) { const [bx, bz] = at(0, 0); berryBush(pl, bx, bz, 1.15, R); sol.push(bx, bz, 1.1); rock(2.1, .7, .55); bush(-2.2, .9, .7); rock(-1.2, -1.6, .3); }
+      else { const [lx, lz] = at(0, 0), [tx, tz] = at(2.3, 1.1), bark = C(0x8a6238); shade(lx, lz, 1.5); box(acc, lx, .3, lz, 2.9, .56, .6, -a, bark); for (const e of [-1.45, 1.45]) { const [ex, ez] = at(e, 0); box(acc, ex, .3, ez, .06, .5, .52, -a, C(0xd9b382)); }      // a fallen log with pale cut ends, and a stump
+        cyl(acc, tx, 0, tz, .42, .36, .5, bark, 8); disc(acc, tx, .51, tz, .36, C(0xd9b382), 8); sol.push(lx, lz, 1.1, tx, tz, .5); bush(-2, 1.2, .65); rock(1.2, -1.5, .34); } } }
   const nT = pts.length / 4; let foliage = null;
   yield;
   if (nT) {
@@ -675,6 +684,9 @@ function* buildChunk(cx, cz, lod) {
   if (signs.length && lod) group.add(signMesh(signs));
   yield;
   if (boards.length) group.add(boardMesh(boards));
+  // The meshes are made here, after the trees and the groups have added their rocks, logs and low plants.
+  if (acc.count) { const m = acc.mesh(solidMat); m.castShadow = m.receiveShadow = true; group.add(m); }
+  if (pl.count) group.add(pl.mesh(plainMat));
   return { cx, cz, lod, group, sol, foliage, crowns };
 }
 function signMesh(signs) {

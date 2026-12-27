@@ -91,7 +91,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let updateEvening;
 
 // ---------- graphics quality ----------
-const QUALITY = { low: { pr: 1, shadow: 0, radius: 1, tufts: 0, label: 'Fast' }, medium: { pr: 1.5, shadow: 1024, radius: 2, tufts: 2500, label: 'Balanced' }, high: { pr: 2, shadow: 2048, radius: 2, tufts: 6000, label: 'Pretty' } };
+const QUALITY = { low: { pr: 1, shadow: 0, radius: 1, tufts: 0, label: 'Fast' }, medium: { pr: 1.5, shadow: 0, radius: 2, tufts: 2500, label: 'Balanced' }, high: { pr: 2, shadow: 0, radius: 2, tufts: 6000, label: 'Pretty' } };
 let qName = store('bca_quality') || (touch ? 'medium' : 'high'), qManual = !!store('bca_quality');
 function applyQuality(name) {
   const q = QUALITY[name] || QUALITY.medium; qName = name;

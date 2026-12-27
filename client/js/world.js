@@ -287,6 +287,9 @@ export async function initWorld(scene, progress = () => {}) {
     if (b.eave) b.h = clamp(b.eave, 2.6, 30);
     rasterPoly(p, 1);
     if (!inBounds(cx, cz)) return;
+    { // One flat shadow on the lawn beside each building, away from the sun. Paths and roads lie over it.
+      const L = Math.min(b.h, 7) * .62, ox = -.72 * L, oz = -.69 * L, sc = C(0x4f8c3d), q = []; for (let i = 0; i <= n; i++) q.push(p[i * 2] + ox, p[i * 2 + 1] + oz); fill(flat, q, .152, sc);
+      for (let i = 0; i < n; i++) { const a = [p[i * 2], .152, p[i * 2 + 1]], c = [p[i * 2 + 2], .152, p[i * 2 + 3]], a2 = [a[0] + ox, .152, a[2] + oz], c2 = [c[0] + ox, .152, c[2] + oz]; tri(flat, a, c, c2, sc); tri(flat, a, c2, c, sc); tri(flat, a, c2, a2, sc); tri(flat, a, a2, c2, sc); } }
     let front = -1;
     if (!b.big) { let bd = 46, rx = 0, rz = 0, rw = 7; const kx = Math.floor(cx / 32), kz = Math.floor(cz / 32);
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const a = rh.get((kx + dx) + ',' + (kz + dz)); if (a) for (let i = 0; i < a.length; i += 3) { const d = hyp(a[i] - cx, a[i + 1] - cz); if (d < bd) { bd = d; rx = a[i]; rz = a[i + 1]; rw = a[i + 2]; } } }
@@ -581,7 +584,7 @@ function* buildChunk(cx, cz, lod) {
   const signs = [];
   const sol = [];                     // round things you bump into: x, z, radius
   for (const pr of W.props.get(key) || []) { if (pr.live) continue;       // the bus and the fire truck can be driven: game.js makes them
-    if (pr.t === 'sign') signs.push(pr); drawProp(acc, pr, lod, boards); const rr = SOLID[pr.t]; if (rr > 0) sol.push(pr.x, pr.z, rr); else if (rr < 0) { const cs = Math.cos(pr.r || 0), sn = Math.sin(pr.r || 0); for (let d = -3; d <= 3; d += 1.5) sol.push(pr.x + d * sn, pr.z + d * cs, 1.35); } if (late()) yield; }
+    if (pr.t === 'sign') signs.push(pr); drawProp(acc, pr, lod, boards); const rr = SOLID[pr.t]; if (rr > 0 && rr < 3 && cell(pr.x, pr.z) === 0) disc(pl, pr.x - .22, .154, pr.z - .2, rr * 1.05 + .28, C(0x4f8c3d), 12); if (rr > 0) sol.push(pr.x, pr.z, rr); else if (rr < 0) { const cs = Math.cos(pr.r || 0), sn = Math.sin(pr.r || 0); for (let d = -3; d <= 3; d += 1.5) sol.push(pr.x + d * sn, pr.z + d * cs, 1.35); } if (late()) yield; }
   // ----- shore rocks and reeds -----
   const sh = W.shoreIdx.get(key);
   if (sh) for (let i = 0; i < sh.length; i += 2) { const r = R(), sx = sh[i], sz = sh[i + 1];

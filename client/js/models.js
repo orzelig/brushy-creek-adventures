@@ -69,15 +69,20 @@ export function makeKid(look = {}, grown = false) {
   const skin = lam(SKIN[look.skin % SKIN.length || 0]), hair = lam(HAIR[look.hair % HAIR.length || 0]), shirt = lam(SHIRT[look.shirt % SHIRT.length || 0]), pants = lam(PANTS[look.pants % PANTS.length || 0]);
   const u = root.userData = { inner: g, legs: [], arms: [], look, skin };
   for (const s of [-1, 1]) {
-    const pv = new THREE.Group(); pv.position.set(s * .13, .52, 0); add(cap(.078, .27), pants, 0, -.22, 0, pv); add(sph(.13, 12, 8), lam(0xffffff), 0, -.45, .05, pv).scale.set(1, .6, 1.5); g.add(pv); u.legs.push(pv);
+    const pv = new THREE.Group(); pv.position.set(s * .13, .52, 0); add(cap(.08, .1), pants, 0, -.11, 0, pv); add(sph(.13, 12, 8), lam(0xffffff), 0, -.45, .05, pv).scale.set(1, .6, 1.5);
+    const shin = new THREE.Group(); shin.position.y = -.24; add(cap(.074, .1), pants, 0, -.1, 0, shin); pv.add(shin); g.add(pv); u.legs.push(pv);      // the knee: the shin and the shoe bend below it (see bend)
     const av = new THREE.Group(); av.position.set(s * .256, 1.02, 0);
     add(sph(.116, 10, 8), shirt, 0, -.04, 0, av).scale.y = 1.2;
-    add(cap(.064, .23), skin, 0, -.22, 0, av); av.rotation.z = s * .22; av.userData.side = s; g.add(av); u.arms.push(av);
+    add(cap(.064, .08), skin, 0, -.14, 0, av); const fore = new THREE.Group(); fore.position.y = -.24; add(cap(.06, .1), skin, 0, -.09, 0, fore); add(sph(.072, 8, 6), skin, 0, -.2, 0, fore); av.add(fore); av.rotation.z = s * .22; av.userData.side = s; g.add(av); u.arms.push(av);
   }
   add(cap(.23, .26), shirt, 0, .84, 0, g);
   const head = new THREE.Group(); head.position.y = 1.55; head.scale.setScalar(1.22); g.add(head); u.head = head;      // a large head and thin limbs read well from far away
   add(sph(.33, 24, 18), skin, 0, 0, 0, head);
   add(geo('hair', () => new THREE.SphereGeometry(.35, 24, 18, 0, 6.2832, 0, 1.85)), hair, 0, .04, -.03, head).rotation.x = -.3;
+  { const style = ((look.hair || 0) + (look.skin || 0)) % 3;          // a tuft, a bun, or two puffs give each kid a clear outline
+    if (style === 0) { if (!((look.hat || 0) % HATS.length)) for (const [x, z, t] of [[0, .12, 0], [-.13, .06, .5], [.13, .06, -.5]]) add(geo('tuft', () => new THREE.ConeGeometry(.1, .26, 6)), hair, x, .37, z, head).rotation.set(.5, 0, t); }
+    else if (style === 1) add(sph(.17, 12, 8), hair, 0, .2, -.3, head);
+    else for (const s of [-1, 1]) add(sph(.16, 12, 8), hair, s * .33, -.1, -.1, head).scale.set(.8, 1.15, .9); }
   for (const s of [-1, 1]) { add(sph(.045, 10, 8), lam(0x2a2019), s * .12, 0, .3, head).scale.z = .5; add(sph(.055, 10, 8), lam(0xf7a391), s * .2, -.09, .25, head).scale.set(1, .6, .4); }
   for (const e of [-1, 1]) add(sph(.016, 6, 5), basic(0xffffff), e * .12 + .014, .02, .322, head);
   add(geo('fringe', () => new THREE.SphereGeometry(.345, 20, 8, 0, 6.2832, 0, .95)), hair, 0, .035, .02, head).rotation.x = .22;
@@ -105,9 +110,16 @@ export function poseKid(k, anim, t, speed = 0, onFoot = true) {
   if (u.gesture) poseGesture(u, anim, t, amt);
 }
 
+// Bend one knee: the shin turns at the knee and the shoe follows its end.
+function bend(leg, a) {
+  const shoe = leg.children[1], shin = leg.children[2]; if (!shin) return;
+  shin.rotation.x = a; shoe.rotation.x = a; shoe.position.set(0, -.24 - .21 * Math.cos(a) + .05 * Math.sin(a), -.21 * Math.sin(a) + .05 * Math.cos(a));
+}
+const free = arm => arm.children.length > 2 && arm.children.slice(3).every(c => !c.visible);      // nothing in this hand
 function poseBody(u, anim, t, amt, run) {
   const g = u.inner, [l0, l1] = u.legs, [a0, a1] = u.arms;
   g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); l0.rotation.set(0, 0, 0); l1.rotation.set(0, 0, 0); a0.rotation.set(0, 0, -.22); a1.rotation.set(0, 0, .22); u.head.rotation.set(0, 0, 0);
+  bend(l0, 0); bend(l1, 0); for (const a of u.arms) if (a.children[2]) a.children[2].rotation.x = 0;
   const ph = t * 9;
   switch (anim) {
     // swimming: flat on the water with head, back and backpack showing, arms pulling one after the other, legs kicking
@@ -139,6 +151,9 @@ function poseBody(u, anim, t, amt, run) {
       // The head rocks against the step and the arms swing wide. A sprint also leans the body forward.
       u.head.rotation.z = -stride * .07; u.head.rotation.x = -.14 * run; g.rotation.x = .24 * run; g.rotation.z = stride * .07 * run;
       a0.rotation.z = -.22 - amt * .2; a1.rotation.z = .22 + amt * .2;
+      // The leg that comes forward lifts its foot at the knee. Empty arms bend at the elbow, more in a sprint.
+      const lift = Math.cos(ph + u.extraStride) * amt; bend(l0, Math.max(0, -lift) * (1 + .5 * run)); bend(l1, Math.max(0, lift) * (1 + .5 * run));
+      for (const [arm, sw] of [[a0, -stride], [a1, stride]]) if (free(arm)) arm.children[2].rotation.x = -amt * (.35 + .9 * run) - Math.max(0, -sw) * .5;
     }
   }
   poseStringToy(u, anim, t);

@@ -200,22 +200,22 @@ export async function initWorld(scene, progress = () => {}) {
   for (const o of M.parks) fill(flat, o.p, .05, /Golf/.test(o.n || '') || o.k === 'golf_course' ? K.golf : K.park);
   for (const o of M.grass) fill(flat, o.p, .08, K.grass);
   for (const o of M.woods) fill(flat, o.p, .10, K.wood);
-  for (const o of M.golf) { const c = { green: K.green, fairway: K.fairway, bunker: K.sand, tee: K.green }[o.k]; if (c) fill(flat, o.p, o.k === 'fairway' ? .11 : .13, c); if (o.k === 'green') { const [x, z] = centroid(o.p); addProp({ t: 'flag', x, z }); } }
+  for (const o of M.golf) { const c = { green: K.green, fairway: K.fairway, bunker: K.sand, tee: K.green }[o.k]; if (c) fill(flat, o.p, o.k === 'fairway' ? .106 : .126, c); if (o.k === 'green') { const [x, z] = centroid(o.p); addProp({ t: 'flag', x, z }); } }
   for (const o of M.sand) fill(flat, o.p, .11, K.sand);
   flat.m = 5; for (const o of M.parking) fill(flat, o.p, .12, K.lot); flat.m = 0;
   W.lots = M.parking.map(o => ({ p: o.p, b: bbox(o.p) }));      // no tree may stand on a paved lot
   for (const o of M.pitches) { fill(flat, o.p, .14, C(SPORT[o.s] || 0x7cc95a)); ribbon(flat, o.p, .35, .16, K.white, false); }
-  for (const o of M.playgrounds) { fill(flat, o.p, .14, K.chip); ribbon(flat, o.p, .5, .16, C(0xa9743f), false); }
-  for (const o of M.pools) { ribbon(flat, o.p, 2.4, .13, K.concrete, false); }
+  for (const o of M.playgrounds) { fill(flat, o.p, .146, K.chip); ribbon(flat, o.p, .5, .164, C(0xa9743f), false); }
+  for (const o of M.pools) { ribbon(flat, o.p, 2.4, .136, K.concrete, false); }
   for (const s of M.streams) { ribbon(flat, s.p, SW[s.k] + 4.6, .10, K.edge); ribbon(flat, s.p, SW[s.k] + 3, .115, K.bank); ribbon(flat, s.p, SW[s.k] + 1.2, .13, K.bank2); }
   for (const w of M.water) { ribbon(flat, w.p, 7, .10, K.edge, false); ribbon(flat, w.p, 5, .115, K.bank, false); ribbon(flat, w.p, 2, .13, K.bank2, false); }
   await tick();
   // A narrow warm edge separates unpaved paths from the bright lawn.
   for (const r of M.roads) if (r.w && isPath(r.k) && r.k !== 'footway' && r.k !== 'pedestrian') {
-    ribbon(flat, r.p, r.w + .7, .184, C(0xd9ad62));
+    ribbon(flat, r.p, r.w + .7, .186, C(0xd9ad62));
   }
   for (const r of M.roads) { if (!r.w) continue;
-    flat.m = 6; if (isPath(r.k)) { if (r.k !== 'footway' && r.k !== 'pedestrian') flat.m = 9; ribbon(flat, r.p, r.w, .19, flat.m === 6 ? K.concrete : K.trail); continue; }
+    flat.m = 6; if (isPath(r.k)) { if (r.k !== 'footway' && r.k !== 'pedestrian') flat.m = 9; ribbon(flat, r.p, r.w, flat.m === 6 ? .18 : .192, flat.m === 6 ? K.concrete : K.trail); continue; }      // a dirt trail lies over a paved path where they cross, so each layer has its own height
     if (r.k !== 'service') ribbon(flat, r.p, r.w + 3.2, .17, K.curb); }
   flat.m = 0;
   for (const r of M.roads) { if (!r.w || isPath(r.k)) continue; const y = { service: .2, residential: .21, tertiary: .22, secondary: .23, primary: .24 }[r.k] || .215;
@@ -293,7 +293,7 @@ export async function initWorld(scene, progress = () => {}) {
       if (bd < 46) { const tx = (rx - cx) / bd, tz = (rz - cz) / bd; let bs = .3;
         for (let i = 0; i < n; i++) { const dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1], L = hyp(dx, dz); if (L < 4.5) continue; const s = (dz / L * b.sgn) * tx + (-dx / L * b.sgn) * tz + L * .01; if (s > bs) { bs = s; front = i; } }
         if (front >= 0) { const i = front, gx = p[i * 2] + (p[i * 2 + 2] - p[i * 2]) * .25, gz = p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * .25, dl = hyp(rx - gx, rz - gz) || 1, ex = rx - (rx - gx) / dl * (rw / 2 - .3), ez = rz - (rz - gz) / dl * (rw / 2 - .3);
-          flat.m = 6; ribbon(flat, [gx, gz, ex, ez], 3.4, .185, K.concrete, false); flat.m = 0; rasterLine([gx, gz, ex, ez], 3, 3); b.drv = [gx, gz, ex, ez];
+          flat.m = 6; ribbon(flat, [gx, gz, ex, ez], 3.4, .175, K.concrete, false); flat.m = 0; rasterLine([gx, gz, ex, ez], 3, 3); b.drv = [gx, gz, ex, ez];
           if (R() < .8) b.mail = [rx - (rx - gx) / dl * (rw / 2 + 1.2) + (rz - gz) / dl * 2.4, rz - (rz - gz) / dl * (rw / 2 + 1.2) - (rx - gx) / dl * 2.4]; } } }
     if (front < 0) { let longest = 0; for (let i = 0; i < n; i++) { const L = hyp(p[i * 2 + 2] - p[i * 2], p[i * 2 + 3] - p[i * 2 + 1]); if (L > longest) { longest = L; front = i; } } b.nodrive = true; }
     b.front = front;

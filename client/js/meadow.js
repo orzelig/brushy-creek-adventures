@@ -144,12 +144,14 @@ export function meadowSamples(px, pz, limit, accepts, put) {
       const x = (gx + hash2(gx + 91, gz)) * SPACING;
       const z = (gz + hash2(gx, gz + 57)) * SPACING;
       const distance = Math.hypot(x - px, z - pz);
-      if (distance > radius || h > .72 || !accepts(x, z)) continue;
+      // Fewer plants, in clear groups: tall grass and flowers grow in patches, and the lawn between them stays calm.
+      const patch = hash2(Math.floor(gx / 7) + 11, Math.floor(gz / 7) - 7) < .3;
+      if (distance > radius || h > (patch ? .72 : .05) || !accepts(x, z)) continue;
       if (grassCount < limit) {
         put(-1, x, z, .72 + h * .94, h * 40, GRASS[(h * 97 | 0) % 4]);
         grassCount++;
       }
-      if (distance > flowerRadius || h > .59) continue;
+      if (distance > flowerRadius || h > .59 || !patch) continue;
       const species = meadowSpecies(x, z);
       if (species < 0) continue;
       for (let k = 0; k < 3; k++) {

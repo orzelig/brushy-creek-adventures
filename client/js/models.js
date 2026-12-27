@@ -72,6 +72,8 @@ export function makeKid(look = {}, grown = false) {
   add(sph(.33, 24, 18), skin, 0, 0, 0, head);
   add(geo('hair', () => new THREE.SphereGeometry(.35, 24, 18, 0, 6.2832, 0, 1.85)), hair, 0, .04, -.03, head).rotation.x = -.3;
   for (const s of [-1, 1]) { add(sph(.045, 10, 8), lam(0x2a2019), s * .12, 0, .3, head).scale.z = .5; add(sph(.055, 10, 8), lam(0xf7a391), s * .2, -.09, .25, head).scale.set(1, .6, .4); }
+  for (const e of [-1, 1]) add(sph(.016, 6, 5), basic(0xffffff), e * .12 + .014, .02, .322, head);
+  add(geo('fringe', () => new THREE.SphereGeometry(.345, 20, 8, 0, 6.2832, 0, .95)), hair, 0, .035, .02, head).rotation.x = .22;
   add(geo('smile', () => new THREE.TorusGeometry(.07, .014, 6, 12, Math.PI)), lam(0x8a3a2a), 0, -.1, .305, head).rotation.z = Math.PI;
   { const mk = new THREE.Group(); mk.visible = false; head.add(mk); u.mask = mk;         // diving mask and snorkel: shown in the water once you have the gear
     add(sph(.1, 12, 8), lam(0x1f4f8f), 0, .01, .29, mk).scale.set(2.5, 1.05, .7); add(sph(.085, 12, 8), lam(0xa8e6ff), 0, .01, .33, mk).scale.set(2.5, .85, .5); add(cylg(.03, .03, .5, 8), lam(0xffd23f), .35, .22, .06, mk); add(sph(.045, 8, 6), lam(0xff7a2f), .35, .47, .06, mk); }
@@ -244,7 +246,7 @@ let glassM = null; const basics = new Map(), basic = c => { let m = basics.get(c
 // the back half of a cabin shape, used as the Cybercab's painted fastback over its glass
 let cabShell = null; const rearOf = q => geo('rear' + q.uuid, () => { const P = q.attributes.position, N = q.attributes.normal, p = [], n = []; for (let i = 0; i < P.count; i += 3) if (Math.min(P.getZ(i), P.getZ(i + 1), P.getZ(i + 2)) < .1) for (let k = i; k < i + 3; k++) { p.push(P.getX(k), P.getY(k), Math.min(.1, P.getZ(k))); n.push(N.getX(k), N.getY(k), N.getZ(k)); } const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); return r; });
 function tesla(g, kind, n) {
-  const v = kind === 'cab' ? 5 : n % 5; glassM = glassM || new THREE.MeshLambertMaterial({ color: 0x1b2836, transparent: true, opacity: .5 });
+  const v = kind === 'cab' ? 5 : n % 5; glassM = glassM || toon({ color: 0x9fd8f2, transparent: true, opacity: .62 });
   if (v === 4) {                                        // the angular steel truck
     const sh = new THREE.Shape(); [[-2.7, .5], [2.7, .5], [2.7, 1.02], [.5, 1.9], [-2.7, 1.25]].forEach(([a, b], i) => i ? sh.lineTo(a, b) : sh.moveTo(a, b));
     const body = geo('ctruck', () => { const q = new THREE.ExtrudeGeometry(sh, { depth: 2, bevelEnabled: false }); q.translate(0, 0, -1); q.rotateY(-Math.PI / 2); return q; }); add(body, lam(0xb4b9bf), 0, 0, 0, g);
@@ -259,7 +261,8 @@ function tesla(g, kind, n) {
   if (cab) { g.userData.glow = add(bx(1.87, .09, len - .1), new THREE.MeshBasicMaterial({ color: 0x7fd8ff }), 0, .36, 0, g); add(bx(1.74, .035, .05), basic(0xffffff), 0, .9, len / 2 - .03, g); }
   else {
     add(rbox(1.36, .06, tall ? 1.62 : 1.3, .025), c, 0, tall ? 1.67 : 1.56, tall ? -.5 : -.31, g);
-    for (const s of [-1, 1]) add(bx(.46, .07, .06), basic(0xfff8e0), s * .62, .84, len / 2 - .03, g);
+    for (const s of [-1, 1]) add(sph(.13, 12, 8), basic(0xfff3c4), s * .64, .82, len / 2 - .1, g).scale.set(1.25, .8, .5);
+    add(rbox(1.96, .16, len + .06, .07), lam(0x2a2d33), 0, .45, 0, g);
   }
   add(bx(1.6, .07, .06), basic(0xff3b30), 0, .88, -len / 2 + .02, g);
   fitMotor(g, kind, len);

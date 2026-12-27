@@ -218,7 +218,7 @@ export async function initWorld(scene, progress = () => {}) {
   for (const o of M.woods) fill(flat, o.p, .10, K.wood);
   for (const o of M.golf) { const c = { green: K.green, fairway: K.fairway, bunker: K.sand, tee: K.green }[o.k]; if (c) fill(flat, o.p, o.k === 'fairway' ? .106 : .126, c); if (o.k === 'green') { const [x, z] = centroid(o.p); addProp({ t: 'flag', x, z }); } if (o.k === 'tee') { const [x, z] = centroid(o.p), n = o.p.length / 2 - 1, col = C([0xe5483b, 0x3f7fd6, 0xf4f1e8][n % 3]); for (const e of [-1.3, 1.3]) { blob(flat, x + e, .2, z, .16, .14, .16, col, 6); } } }
   for (const o of M.sand) fill(flat, o.p, .11, K.sand);
-  flat.m = 5; for (const o of M.parking) { fill(flat, o.p, .12, K.lot); ribbon(flat, o.p, 1.5, .119, K.lot, false); }      // the wide outline closes the thin grass line between two lots that touch flat.m = 0;
+  flat.m = 5; for (const o of M.parking) { fill(flat, o.p, .12, K.lot); ribbon(flat, o.p, 1.5, .119, K.lot, false); stalls(flat, o); }      // the wide outline closes the thin grass line between two lots that touch flat.m = 0;
   W.lots = [...M.parking, ...M.playgrounds, ...M.pitches, ...M.pools].map(o => ({ p: o.p, b: bbox(o.p) }));      // no tree may stand on a paved lot, a playground, a sports field or a pool
   for (const o of M.pitches) { const ball = /baseball|softball/.test(o.s) && diamond(flat, o.p); if (!ball) fill(flat, o.p, .14, C(SPORT[o.s] || 0x7cc95a)); ribbon(flat, o.p, .35, .16, K.white, false); }
   for (const o of M.playgrounds) { fill(flat, o.p, .146, K.chip); ribbon(flat, o.p, .5, .164, C(0xa9743f), false); }
@@ -402,7 +402,7 @@ export async function initWorld(scene, progress = () => {}) {
     W.spots.push({ k: 'shelter', x, z, r: 4 });
   }
   M.parking.forEach((lot, li) => { const p = lot.p, n = p.length / 2 - 1, [a, b, c, d] = bbox(p), [x, z] = centroid(p.slice(0, n * 2)); if (!inBounds(x, z)) return; let bl = 0, ang = 0; for (let i = 0; i < n; i++) { const dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1], L = hyp(dx, dz); if (L > bl) { bl = L; ang = Math.atan2(dz, dx); } }
-    const cnt = Math.min(6, Math.abs(area(p)) / 110), Q = rng(li * 31 + 7); for (let i = 0; i < cnt; i++) { const px = a + Q() * (c - a), pz = b + Q() * (d - b); if (pip(p, px, pz)) W.seeds.cars.push([px, pz, -ang + Math.PI / 2 + (Q() < .5 ? Math.PI : 0)]); }
+    const cnt = Math.min(6, Math.abs(area(p)) / 110), Q = rng(li * 31 + 7); for (let i = 0; i < cnt; i++) { const px = a + Q() * (c - a), pz = b + Q() * (d - b), turn = Q() < .5; if (!pip(p, px, pz)) continue; if (Math.abs(area(p)) < 320) { W.seeds.cars.push([px, pz, -ang + Math.PI / 2 + (turn ? Math.PI : 0)]); continue; } const st = stallAt(lot, px, pz); if (pip(p, st[0], st[1]) && cell(st[0], st[1]) === 0 && !W.seeds.cars.some(q => hyp(q[0] - st[0], q[1] - st[1]) < 2)) W.seeds.cars.push(st); }
     (li % 4 === 0 ? W.seeds.carts : W.seeds.wheels).push([a + (c - a) * .15, b + (d - b) * .15]); });
   for (const lb of M.labels) if (/Community Center|Golf|Sports Park/.test(lb.n)) W.seeds.carts.push([lb.x + 14, lb.z + 10], [lb.x + 17, lb.z + 10]);
   // kayaks rest on the shore of the bigger lakes and along the creek
@@ -837,6 +837,22 @@ function diamond(flat, p) {
   disc(flat, hx + ux * .5, .166, hz + uz * .5, .34, white, 5);
   return true;
 }
+
+// Painted parking spaces. The rows go along the longest side of the lot: two rows of spaces nose to nose, then a lane to drive in.
+// stallAt(lot, x, z) gives the middle of the space nearest to a point, so that parked cars stand in the spaces.
+const SW_ = 2.7, SD = 5.4, ROW = 17.5;
+function lotFrame(o) { if (o.fr) return o.fr; const p = o.p, n = p.length / 2 - 1, [cx, cz] = centroid(p.slice(0, n * 2)); let bl = 0, ang = 0; for (let i = 0; i < n; i++) { const dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1], L = hyp(dx, dz); if (L > bl) { bl = L; ang = Math.atan2(dz, dx); } }
+  let r = 0; for (let i = 0; i < n; i++) r = Math.max(r, hyp(p[i * 2] - cx, p[i * 2 + 1] - cz)); return o.fr = { cx, cz, ux: Math.cos(ang), uz: Math.sin(ang), r, ang }; }
+function stalls(flat, o) {
+  if (Math.abs(area(o.p)) < 320) return; const f = lotFrame(o), white = C(0xe9e9e2), P = (u, v) => [f.cx + f.ux * u - f.uz * v, f.cz + f.uz * u + f.ux * v], ok = (u, v) => { const [x, z] = P(u, v); return pip(o.p, x, z); };
+  const line = (u0, v0, u1, v1) => { const [ax, az] = P(u0, v0), [bx, bz] = P(u1, v1), l = hyp(bx - ax, bz - az) || 1, qx = -(bz - az) / l * .07, qz = (bx - ax) / l * .07; fill(flat, [ax - qx, az - qz, bx - qx, bz - qz, bx + qx, bz + qz, ax + qx, az + qz, ax - qx, az - qz], .131, white); };
+  const nu = Math.ceil(f.r / SW_), nv = Math.ceil(f.r / ROW);
+  for (let j = -nv; j <= nv; j++) { const v = j * ROW; for (let i = -nu; i <= nu; i++) { const u = i * SW_;
+    for (const sd of [-1, 1]) if (ok(u, v + sd * .4) && ok(u, v + sd * (SD + 1.5)) && ok(u - SW_ * .6, v + sd * SD * .5) && ok(u + SW_ * .6, v + sd * SD * .5)) line(u, v, u, v + sd * SD);
+    if (ok(u, v) && ok(u + SW_, v) && (ok(u + SW_ / 2, v + 3) || ok(u + SW_ / 2, v - 3))) line(u, v, u + SW_, v); } }
+}
+function stallAt(o, x, z) { const f = lotFrame(o), dx = x - f.cx, dz = z - f.cz, u = dx * f.ux + dz * f.uz, v = -dx * f.uz + dz * f.ux, j = Math.round(v / ROW), sd = v >= j * ROW ? 1 : -1, su = (Math.floor(u / SW_) + .5) * SW_, sv = j * ROW + sd * 2.75;
+  return [f.cx + f.ux * su - f.uz * sv, f.cz + f.uz * su + f.ux * sv, -f.ang + Math.PI / 2 + (sd > 0 ? Math.PI : 0)]; }
 
 // ---------- props ----------
 function drawProp(a, o, lod, boards) {

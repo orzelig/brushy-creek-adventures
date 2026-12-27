@@ -324,7 +324,7 @@ export async function initWorld(scene, progress = () => {}) {
   flat.m = 6; setupStreets(M, env); setupSchool(M, { ...env, zones: W.zones, paved: p => rasterPoly(p, 3, 0) }); flat.m = 0;
   await tick();
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000, 48, 48), toon({ color: 0x5fa04a })); ground.material.onBeforeCompile = lawn; ground.rotation.x = -Math.PI / 2; ground.position.set(2000, 0, 0); ground.receiveShadow = true; scene.add(ground); W.ground = ground;
-  const fm = flat.mesh(flatMat); fm.receiveShadow = true; scene.add(fm);
+  const fm = flat.tiles(flatMat, 384); for (const m of fm.children) m.receiveShadow = true; scene.add(fm); W.flatTiles = fm.children;
   await tick();
 
   // --- props that come straight from the map
@@ -573,6 +573,7 @@ export function updateWorld(px, pz, t, force = false) {
   W.foliage.update(px, pz, W.quality.tufts > 3000 ? 95 : W.quality.tufts ? 75 : 45);
   if ((W._lt || 0) < t - 1) { W._lt = t; updateLabels(px, pz); }
   const R = W.quality.radius, cx = Math.floor(px / CH), cz = Math.floor(pz / CH); let todo = null, bd = 1e9;
+  { const far = (R + .5) * CH + 60; for (const m of W.flatTiles) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - px, b.center.z - pz) < far + b.radius; } }      // ground squares that are fully in the fog are not drawn
   for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) { const k = (cx + dx) + ',' + (cz + dz), ring = Math.max(Math.abs(dx), Math.abs(dz)), lod = ring <= 1 ? 1 : 0, c = chunks.get(k); if (!c || c.lod < lod) { const d = dx * dx + dz * dz; if (d < bd) { bd = d; todo = [cx + dx, cz + dz, lod, k]; } } }
   for (const [k, c] of chunks) if (Math.abs(c.cx - cx) > R + 1 || Math.abs(c.cz - cz) > R + 1) { dropChunk(c); chunks.delete(k); }
   // The next piece of the world is built a few milliseconds at a time, so driving never stutters. (force = build everything now.)

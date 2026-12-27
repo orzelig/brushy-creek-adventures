@@ -24,6 +24,15 @@ export class Acc {
     return g;
   }
   mesh(mat) { return new THREE.Mesh(this.geometry(), mat); }
+  // The same triangles as mesh(), but in one mesh for each square of `size` metres. A map-wide layer in one mesh is drawn whole in each frame;
+  // in squares, the squares behind the camera and far away are not drawn.
+  tiles(mat, size) {
+    const by = new Map(), { pos, nor, col, mt, idx } = this, group = new THREE.Group();
+    for (let i = 0; i < idx.length; i += 3) { const a = idx[i] * 3, k = Math.floor((pos[a] + pos[idx[i + 1] * 3] + pos[idx[i + 2] * 3]) / 3 / size) + ',' + Math.floor((pos[a + 2] + pos[idx[i + 1] * 3 + 2] + pos[idx[i + 2] * 3 + 2]) / 3 / size); let t = by.get(k); if (!t) by.set(k, t = { acc: new Acc(), map: new Map() });
+      for (let j = 0; j < 3; j++) { const v = idx[i + j]; let n = t.map.get(v); if (n === undefined) { n = t.acc.count; t.map.set(v, n); const A = t.acc; A.pos.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); A.nor.push(nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2]); A.col.push(col[v * 3], col[v * 3 + 1], col[v * 3 + 2]); A.mt.push(mt[v]); } t.acc.idx.push(n); } }
+    for (const t of by.values()) { const m = t.acc.mesh(mat); m.geometry.computeBoundingSphere(); group.add(m); }
+    return group;
+  }
 }
 
 // ----- flat shapes lying on the ground -----

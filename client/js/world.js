@@ -395,6 +395,7 @@ export async function initWorld(scene, progress = () => {}) {
   for (let i = 0; i < M.fitness.length; i += 2) if (inBounds(M.fitness[i], M.fitness[i + 1]) && cell(M.fitness[i], M.fitness[i + 1]) !== 1) addProp({ t: 'fitness', x: M.fitness[i], z: M.fitness[i + 1], r: (i * 1.7) % 3.1 });
   // real places: stores, schools, fire stations… (see places.js)
   setupPlaces(M, { cell, addProp, inBounds, clear: p => rasterPoly(p, 0, 1), seeds: W.seeds, spots: W.spots, sitSpots: W.sitSpots, doors: W.doors, covers: W.covers, entries: W.entries = [] });
+  for (const b of M.buildings) if (b.canopy) W.keepClear.push([b.cx, b.cz, Math.sqrt(b.area || 200) * .95 + 2]);      // no grass or flowers below the roof of a fuel station
   // things to do at playground and sports equipment
   for (const list of W.props.values()) for (const pr of list) { const cs = Math.cos(pr.r || 0), sn = Math.sin(pr.r || 0);
     const TH = { bin: 2, mail: 1.7, stop: 1.8, lamp: 1.5, sign: 1.8, ramp: 5, spring: 1.8, flagpole: 2, monument: 3, shelter: 4, fitness: 2.4, merry: 2.6, climb: 2.6, bubbler: 1.6, fountain: 3.4, statue: 2.8, bleachers: 3.6 };

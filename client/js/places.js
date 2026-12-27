@@ -100,7 +100,14 @@ export function landmark(acc, b, lod, boards) {
     walls(acc, p, n, h - .8, h, band, b.sgn); walls(acc, p, n, h - .8, h, band, -b.sgn);
     const g = new THREE.ExtrudeGeometry(shape(), { depth: .1, bevelEnabled: false }); g.translate(0, 0, h - .1); appendExtrude(acc, g, white);
     const g2 = new THREE.ExtrudeGeometry(shape(), { depth: .05, bevelEnabled: false }); g2.translate(0, 0, h - .8); appendExtrude(acc, g2, C(0xe8eef2));
-    if (E) { const k = Math.max(1, Math.min(4, Math.floor(E.L / 7))), back = Math.min(4, b.minD * .3) + 1.4; for (let j = 0; j < k; j++) { const s = (j - (k - 1) / 2) * 6.5, x = E.x - E.nx * back + E.tx * s, z = E.z - E.nz * back + E.tz * s; box(acc, x, .12, z, 1.2, .24, 3.2, E.rot, C(0xd8d4c8)); box(acc, x, 1.0, z, .8, 1.5, .55, E.rot, band); box(acc, x, 1.3, z, .84, .5, .4, E.rot, C(0x25252b)); box(acc, x, 1.85, z, .9, .22, .6, E.rot, white); }
+    { const g3 = new THREE.ExtrudeGeometry(shape(), { depth: .05, bevelEnabled: false }); g3.scale(1, 1, 1); g3.translate(0, 0, .16); appendExtrude(acc, g3, C(0xcfcbc0)); }      // a concrete pad below the roof
+    if (E) { const k = Math.max(1, Math.min(4, Math.floor(E.L / 7))), back = Math.min(4, b.minD * .3) + 1.4, dark = C(0x25252b), steel = C(0xb9bec6);
+      for (let j = 0; j < k; j++) { const s = (j - (k - 1) / 2) * 6.5, x = E.x - E.nx * back + E.tx * s, z = E.z - E.nz * back + E.tz * s, at = (u, v) => [x + E.tx * u + E.nx * v, z + E.tz * u + E.nz * v];
+        box(acc, x, .3, z, 1.3, .2, 3.4, E.rot, C(0xe9e5d8)); for (const e of [-1.45, 1.45]) { const [qx, qz] = at(0, e); cyl(acc, qx, .2, qz, .09, .09, .9, C(0xf2c230), 6); }      // the island, with a yellow guard post at each end
+        // the pump: a white body with a band in the station colour, a dark screen, and a hose with its nozzle on each side
+        box(acc, x, 1.15, z, .82, 1.5, .5, E.rot, white); box(acc, x, 1.95, z, .9, .3, .58, E.rot, band); box(acc, x, .55, z, .86, .3, .54, E.rot, band); box(acc, x, 2.14, z, .98, .08, .66, E.rot, white);
+        for (const sd of [-1, 1]) { const [sx, sz] = at(0, sd * .26), [hx, hz] = at(.3, sd * .3), [nx2, nz2] = at(.3, sd * .36); box(acc, sx, 1.45, sz, .5, .34, .04, E.rot, dark); box(acc, sx, 1.02, sz, .5, .22, .04, E.rot, steel);
+          box(acc, hx, 1.2, hz, .05, .9, .05, E.rot, dark); box(acc, nx2, .82, nz2, .09, .22, .12, E.rot, band); } }
       sign(.12, h - .4, E.L * .7, .62); }
     return;
   }

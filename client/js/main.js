@@ -547,6 +547,7 @@ tap($('act'), doAction); tap($('jump'), () => { G.input.jump = true; });
 const fpsBox = /[?&]fps\b/.test(location.search) ? document.body.appendChild(Object.assign(document.createElement('div'), { textContent: '… fps', style: 'position:fixed;left:50%;top:env(safe-area-inset-top,0);transform:translateX(-50%);z-index:99;padding:4px 10px;border-radius:0 0 10px 10px;background:#000a;color:#fff;font:700 16px system-ui;pointer-events:none' })) : null;
 // A pale veil that clears after a walk through a door.
 const veil = document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;inset:0;z-index:5;background:#f4f1e6;opacity:0;pointer-events:none' })); let wasIn = false, diveK = 0;
+G.veil = () => { veil.style.transition = 'none'; veil.style.opacity = 1; requestAnimationFrame(() => { veil.style.transition = 'opacity .45s'; veil.style.opacity = 0; }); };
 const clock = new THREE.Clock(); let frame = 0, lastPlace = '', fpsT = 0, fpsN = 0, slow = 0, worst = 0; const seen = new Set(), mctx = $('map').getContext('2d');
 function loop() {
   const dt = Math.min(.1, clock.getDelta()), me = G.me; frame++;

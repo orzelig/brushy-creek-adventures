@@ -173,13 +173,13 @@ function cart(g, color, key) {
     block(a, cream, 0, .835, -.27, 1.07, .19, .65, .085);
     block(a, cream, 0, 1.18, -.73, 1.07, .7, .13, .06);
     for (const s of sides) {
-      for (const t of sides) tube(a, ink, .026, s * .62, .71, t * .8, s * .62, 2.34, t * .8);
+      for (const t of sides) tube(a, ink, .026, s * .62, .71, t * .8, s * .62, 2.59, t * .8);
       blob(a, s * .45, .66, 1.08, .122, .091, .07, gold);
       block(a, red, s * .47, .67, -1.081, .27, .12, .06, .025);
-      block(a, gold, s * .48, 2.391, 0, .115, .017, 2.12);
+      block(a, gold, s * .48, 2.641, 0, .115, .017, 2.12);
     }
-    block(a, white, 0, 2.32, 0, 1.5, .124, 2.16, .061);
-    block(a, color, 0, 2.235, 0, 1.44, .063, 2.1);
+    block(a, white, 0, 2.57, 0, 1.5, .124, 2.16, .061);
+    block(a, color, 0, 2.485, 0, 1.44, .063, 2.1);
     tube(a, ink, .045, 0, .7, .46, 0, 1.27, .26);
     bake(a, new THREE.TorusGeometry(.21, .036, 7, 18).rotateX(-1).translate(0, 1.27, .26), ink);
   });

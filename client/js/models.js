@@ -113,6 +113,7 @@ export function poseKid(k, anim, t, speed = 0, onFoot = true) {
 }
 
 // Bend one knee: the shin turns at the knee and the shoe follows its end.
+export function bendLeg(leg, a) { bend(leg, a); }
 function bend(leg, a) {
   const shoe = leg.children[1], shin = leg.children[2]; if (!shin) return;
   shin.rotation.x = a; shoe.rotation.x = a; shoe.position.set(0, -.24 - .21 * Math.cos(a) + .05 * Math.sin(a), -.21 * Math.sin(a) + .05 * Math.cos(a));
@@ -284,7 +285,7 @@ export const VEH = {
   trolley: { name: 'shopping cart', label: 'Push cart', seat: 0, anim: 0, speed: 8, turn: 4.5 },
   kayak: { name: 'kayak', label: 'Paddle kayak', seat: .02, anim: 10, speed: 6, turn: 2.6, water: true },
   car: { name: 'car', label: 'Drive car', seat: -.12, anim: 9, speed: 19, turn: 2.1, big: true, off: .4 },
-  cab: { name: 'Cybercab', label: 'Ride the Cybercab', seat: .04, anim: 3, speed: 0, turn: 0, big: true, auto: true, off: .4 },
+  cab: { name: 'Cybercab', label: 'Ride the Cybercab', seat: -.2, anim: 3, speed: 0, turn: 0, big: true, auto: true, off: .4 },
   bus: { name: 'school bus', label: 'Drive the school bus', seat: .06, anim: 9, speed: 13, turn: 1.25, big: true, long: true },
   firetruck: { name: 'fire truck', label: 'Drive the fire truck', seat: .06, anim: 9, speed: 15, turn: 1.35, big: true, long: true },
 };

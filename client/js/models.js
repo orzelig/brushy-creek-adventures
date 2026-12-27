@@ -27,6 +27,7 @@ const rbox = (x, y, z, r) => geo(`r${x},${y},${z},${r}`, () => new RoundedBoxGeo
 const shaped = (x, y, z, r, f, b, n, d = 0) => geo(`h${x},${y},${z},${r},${f},${b},${n},${d}`, () => { const q = new RoundedBoxGeometry(x, y, z, 4, r), P = q.attributes.position; for (let i = 0; i < P.count; i++) { const t = Math.max(0, P.getY(i) / y + .5), pz = P.getZ(i), e = Math.max(0, Math.abs(pz) / (z / 2) - .45) / .55; P.setXYZ(i, P.getX(i) * (1 - n * t), P.getY(i) - d * e * e * t * (pz > 0 ? 1 : .5), pz > 0 ? pz - f * t * (pz / (z / 2)) : pz - b * t * (pz / (z / 2))); } q.computeVertexNormals(); return q; });
 // A soft round shadow on the ground below a person or a pet, in place of a sharp sun shadow.
 let shadeM = null;
+let carShade = null; const paints = new Map(), paint = c => { let m = paints.get(c); if (!m) paints.set(c, m = toon({ color: c })); return m; };      // car paint in two flat tones
 function softShade(root, r) {
   root.traverse(o => { o.castShadow = false; });
   const o = new THREE.Mesh(geo('shade', () => new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2)), shadeM || (shadeM = new THREE.MeshBasicMaterial({ color: 0x17361f, transparent: true, opacity: .24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
@@ -295,7 +296,10 @@ let glassM = null; const basics = new Map(), basic = c => { let m = basics.get(c
 // the back half of a cabin shape, used as the Cybercab's painted fastback over its glass
 let cabShell = null; const rearOf = q => geo('rear' + q.uuid, () => { const P = q.attributes.position, N = q.attributes.normal, p = [], n = []; for (let i = 0; i < P.count; i += 3) if (Math.min(P.getZ(i), P.getZ(i + 1), P.getZ(i + 2)) < .1) for (let k = i; k < i + 3; k++) { p.push(P.getX(k), P.getY(k), Math.min(.1, P.getZ(k))); n.push(N.getX(k), N.getY(k), N.getZ(k)); } const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); return r; });
 function tesla(g, kind, n) {
-  const v = kind === 'cab' ? 5 : n % 5; glassM = glassM || toon({ color: 0x9fd8f2, transparent: true, opacity: .62 });
+  teslaBody(g, kind, n); const sh = softShade(g, 1); sh.scale.set(1.5, 1, kind === 'cab' ? 2.5 : 2.95); sh.material = carShade || (carShade = sh.material.clone()); carShade.opacity = .34;      // one soft flat shadow, and no striped sun shadow
+}
+function teslaBody(g, kind, n) {
+  const v = kind === 'cab' ? 5 : n % 5; glassM = glassM || new THREE.MeshBasicMaterial({ color: 0x7cc4ea, transparent: true, opacity: .38, depthWrite: false });
   if (v === 4) {                                        // the angular steel truck
     const sh = new THREE.Shape(); [[-2.7, .5], [2.7, .5], [2.7, 1.02], [.5, 1.9], [-2.7, 1.25]].forEach(([a, b], i) => i ? sh.lineTo(a, b) : sh.moveTo(a, b));
     const body = geo('ctruck', () => { const q = new THREE.ExtrudeGeometry(sh, { depth: 2, bevelEnabled: false }); q.translate(0, 0, -1); q.rotateY(-Math.PI / 2); return q; }); add(body, lam(0xb4b9bf), 0, 0, 0, g);
@@ -303,7 +307,7 @@ function tesla(g, kind, n) {
     add(bx(1.9, .05, .05), basic(0xffffff), 0, 1.0, 2.71, g); add(bx(1.9, .06, .05), basic(0xff3b30), 0, 1.2, -2.71, g);
     fitMotor(g, 'truck', 5.4); return;
   }
-  const cab = v === 5, tall = v === 1 || v === 3, len = cab ? 3.9 : v === 2 || v === 3 ? 4.8 : 4.5, c = lam(cab ? 0xd4b566 : TCOL[(n * 7 + 3) % TCOL.length]);
+  const cab = v === 5, tall = v === 1 || v === 3, len = cab ? 3.9 : v === 2 || v === 3 ? 4.8 : 4.5, c = paint(cab ? 0xd4b566 : TCOL[(n * 7 + 3) % TCOL.length]);
   add(shaped(1.92, .66, len, .3, .12, .06, .06, .16), c, 0, .7, 0, g); if (cab) { const roof = shaped(1.66, .66, 3.0, .26, .95, 1.5, .16); add(roof, glassM, 0, 1.22, -.3, g); const shell = add(rearOf(roof), cabShell || (cabShell = new THREE.MeshLambertMaterial({ color: 0xd4b566, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), 0, 1.22, -.3, g); shell.scale.set(1.03, 1.04, 1.01); }      // a low two-seat cabin whose roof runs down to the tail in one sweep, with no back window
   else add(shaped(1.66, tall ? .78 : .66, 2.9, .26, .8, tall ? .35 : .7, .16), glassM, 0, tall ? 1.3 : 1.25, -.25, g);
   for (const s of [-1, 1]) { if (cab) for (const z of [-len * .31, len * .31]) add(cylg(.29, .29, .03, 20), c, s * 1.005, .36, z, g).rotation.z = Math.PI / 2; else add(sph(.09, 8, 6), c, s * 1.0, 1.02, len * .14, g).scale.set(1.3, .8, 1); for (const z of [-len * .31, len * .31]) add(geo('arch', () => new THREE.TorusGeometry(.42, .05, 6, 14, Math.PI)), lam(0x1c1c20), s * .96, .36, z, g).rotation.y = Math.PI / 2; }
@@ -313,7 +317,7 @@ function tesla(g, kind, n) {
     for (const s of [-1, 1]) add(sph(.13, 12, 8), basic(0xfff3c4), s * .64, .82, len / 2 - .1, g).scale.set(1.25, .8, .5);
     add(rbox(1.96, .16, len + .06, .07), lam(0x2a2d33), 0, .45, 0, g);
   }
-  add(bx(1.6, .07, .06), basic(0xff3b30), 0, .88, -len / 2 + .02, g);
+  add(rbox(1.7, .13, .08, .03), basic(0xff3b30), 0, .88, -len / 2 + .02, g);
   if (!cab) {                                           // front doors on hinges, with the dark inside of the car behind them
     g.userData.doors = {};
     for (const sd of [-1, 1]) { add(bx(.012, .5, 1.02), lam(0x23262c), sd * .962, .74, .3, g);

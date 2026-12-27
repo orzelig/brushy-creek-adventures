@@ -203,6 +203,7 @@ export async function initWorld(scene, progress = () => {}) {
   for (const o of M.golf) { const c = { green: K.green, fairway: K.fairway, bunker: K.sand, tee: K.green }[o.k]; if (c) fill(flat, o.p, o.k === 'fairway' ? .11 : .13, c); if (o.k === 'green') { const [x, z] = centroid(o.p); addProp({ t: 'flag', x, z }); } }
   for (const o of M.sand) fill(flat, o.p, .11, K.sand);
   flat.m = 5; for (const o of M.parking) fill(flat, o.p, .12, K.lot); flat.m = 0;
+  W.lots = M.parking.map(o => ({ p: o.p, b: bbox(o.p) }));      // no tree may stand on a paved lot
   for (const o of M.pitches) { fill(flat, o.p, .14, C(SPORT[o.s] || 0x7cc95a)); ribbon(flat, o.p, .35, .16, K.white, false); }
   for (const o of M.playgrounds) { fill(flat, o.p, .14, K.chip); ribbon(flat, o.p, .5, .16, C(0xa9743f), false); }
   for (const o of M.pools) { ribbon(flat, o.p, 2.4, .13, K.concrete, false); }
@@ -604,7 +605,10 @@ function* buildChunk(cx, cz, lod) {
   yield;
   // ----- trees -----
   const pts = [], used = new Set();
-  const take = (x, z, kind, h = 0) => { if (x < x0 || x >= x0 + CH || z < z0 || z >= z0 + CH || cell(x, z) !== 0 || W.keepClear.some(([cx, cz, r]) => (x - cx) ** 2 + (z - cz) ** 2 < r * r)) return; const k = Math.floor(x / 4) + ',' + Math.floor(z / 4); if (used.has(k)) return; used.add(k); pts.push(x, z, kind, h); };
+  // a trunk needs a little room: not on a paved lot, and not at the edge of a road, a path or a wall
+  const paved = (x, z) => { for (const [dx, dz] of [[1.7, 0], [-1.7, 0], [0, 1.7], [0, -1.7]]) { const c = cell(x + dx, z + dz); if (c === 3 || c === 1) return true; }
+    for (const l of W.lots) if (x > l.b[0] - 2 && x < l.b[2] + 2 && z > l.b[1] - 2 && z < l.b[3] + 2) for (const [dx, dz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]) if (pip(l.p, x + dx, z + dz)) return true; return false; };
+  const take = (x, z, kind, h = 0) => { if (x < x0 || x >= x0 + CH || z < z0 || z >= z0 + CH || cell(x, z) !== 0 || paved(x, z) || W.keepClear.some(([cx, cz, r]) => (x - cx) ** 2 + (z - cz) ** 2 < r * r)) return; const k = Math.floor(x / 4) + ',' + Math.floor(z / 4); if (used.has(k)) return; used.add(k); pts.push(x, z, kind, h); };
   // Real trees stand where the lidar survey found them, with their real height. Without the survey, trees are scattered.
   const real = W.realTrees.get(key);
   if (real) { for (let i = 0; i < real.length && pts.length < 4400; i += 3) { const x = real[i] + .5, z = real[i + 1] + .5, h = real[i + 2]; take(x, z, h < 3.3 ? 4 : hash2(x, z) < .14 ? 2 : 5, h); if (i % 300 === 0 && late()) yield; } }

@@ -448,18 +448,29 @@ function startBoard(e, out) {
 function boardStep(me, dt, inp) {
   const b = me.board, e = b.e, k = (G.t - b.t) / BOARD, door = e.model && e.model.userData.doors && e.model.userData.doors[b.side];
   if (hyp(inp.x, inp.y) < .3) b.rel = true; const skip = k > .12 && (b.rel && hyp(inp.x, inp.y) > .6 || inp.jump), turn = (from, to, t) => from + angDiff(to, from) * t;
-  const hOut = Math.atan2(b.side * Math.cos(e.h), -b.side * Math.sin(e.h)); let open, go, walk = 0;      // go: 0 beside the door, 1 in the seat
+  let open, go, walk = 0;      // go: 0 beside the door, 1 in the seat
   if (!b.out) { const w = sm01(k / .3), ax = b.x0 + (b.dx - b.x0) * w, az = b.z0 + (b.dz - b.z0) * w, far = hyp(b.dx - b.x0, b.dz - b.z0);
     open = sm01((k - .06) / .26) * (1 - sm01((k - .78) / .22)); go = sm01((k - .36) / .36); walk = w < 1 ? Math.min(4, far / (.3 * BOARD)) : 0;
     me.x = ax + (b.sx - ax) * go; me.z = az + (b.sz - az) * go; me.h = turn(turn(b.h0, far > .25 ? Math.atan2(b.dx - b.x0, b.dz - b.z0) : b.h0, sm01(k / .1)), e.h, sm01((k - .3) / .4)); }
-  else { open = sm01(k / .26) * (1 - sm01((k - .78) / .22)); go = 1 - sm01((k - .28) / .4); me.x = b.dx + (b.sx - b.dx) * go; me.z = b.dz + (b.sz - b.dz) * go; me.h = turn(hOut, e.h, go); }
-  let y = b.gy + (b.sy - b.gy) * go; me.anim = go > .45 ? VEH[e.type].anim : 0; me.speed = walk;
+  else { open = sm01(k / .26) * (1 - sm01((k - .78) / .22)); go = 1 - sm01((k - .28) / .4); me.x = b.dx + (b.sx - b.dx) * go; me.z = b.dz + (b.sz - b.dz) * go; me.h = e.h; }
+  let y = b.gy + (b.sy - b.gy) * go; me.anim = go > .78 ? VEH[e.type].anim : 0; me.speed = walk;
   if (door) door.rotation.y = -b.side * 1.15 * open;
   if (k >= 1 || skip) { if (door) door.rotation.y = 0; me.board = null; me.speed = 0;
     if (!b.out) { mountNow(e); me.x = b.sx; me.z = b.sz; me.y = b.sy - VEH[e.type].seat; me.anim = VEH[e.type].anim; y = b.sy; }
-    else { me.x = b.dx; me.z = b.dz; me.h = hOut; me.y = y = b.gy; me.anim = 0; settle(e); } }
+    else { me.x = b.dx; me.z = b.dz; me.h = e.h; me.y = y = b.gy; me.anim = 0; settle(e); } }
   else me.y = y;
   me.model.position.set(me.x, y, me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed, true); groundShade(me.model, me.x, me.z, y, me.anim, 0, me.anim !== 0); share(dt);
+  if (me.board) { const u = me.model.userData, mid = Math.sin(Math.PI * clamp(go, 0, 1)), r = open * (1 - go), arm = u.arms[b.side < 0 ? 1 : 0];      // bend under the roof, and one hand on the door
+    u.inner.rotation.x += .6 * mid; u.inner.position.y -= .24 * mid; u.head.rotation.x += .3 * mid;
+    arm.rotation.z = (b.side < 0 ? 1 : -1) * (.22 + 1.05 * r); arm.rotation.x -= .45 * r; }
+}
+// Friends: a car door opens while a friend on foot is at the door, and closes when the friend sits or goes away.
+function otherDoors(dt) {
+  for (const e of nearEnts) { const ds = e.type === 'car' && e.model && e.model.visible && e.model.userData.doors; if (!ds || G.me.board && G.me.board.e === e) continue;
+    const S = carPt(e, -(VEH.car.off || 0), 0);
+    for (const sd of [-1, 1]) { const H = carPt(e, sd * 1.5, -.3); let want = 0;
+      for (const o of G.others.values()) if (o.has && !o.v && !o.ride) { const dS = hyp(o.x - S.x, o.z - S.z), dH = hyp(o.x - H.x, o.z - H.z); if (dS > .3 && dS < 1.75 && dH < 1.1) want = 1; }
+      const d = ds[sd], cur = Math.abs(d.rotation.y) / 1.15; if (!want && !cur) continue; d.rotation.y = -sd * 1.15 * (cur + clamp(want - cur, -dt * 4.5, dt * 4.5)); } }
 }
 function mount(e) {
   const me = G.me; if (me.board) return;
@@ -995,7 +1006,7 @@ export function showParked(e, summon, occupied) {
 }
 
 function updateEnts(dt) {
-  const me = G.me; entAcc += dt;
+  const me = G.me; entAcc += dt; otherDoors(dt);
   if (entAcc > .35) {
     entAcc = 0;
     nearEnts = [];

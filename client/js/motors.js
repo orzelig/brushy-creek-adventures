@@ -92,11 +92,8 @@ function coach(a, bus) {
 function trim(a, len, cab, truck) {
   const back = -len / 2, x = truck ? 1.02 : .94;
   box(a, 0, truck ? .79 : .58, back, .55, .19, .07, 0, white);
-  box(a, 0, truck ? .8 : .59, back - .04, .32, .06, .04, 0, ink);
   for (const s of [-1, 1]) {
-    box(a, s * x, truck ? .61 : .49, 0, .06, .1, len * .39, 0, ink);
-    box(a, s * x, truck ? .65 : .53, 0, .07, .04, len * .37, 0, silver);
-    box(a, s * .62, truck ? .72 : .52, back + .04, .3, .08, .09, 0, red);
+    box(a, s * x, truck ? .61 : .49, 0, .06, .12, len * .39, 0, ink);
   }
 }
 

@@ -578,7 +578,7 @@ function loop() {
     camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist + (G.in ? 0 : Math.max(0, 2.6 - camDist) * 1.15);      // still pushed near: the camera goes up over the head, not into it
     const dv = me.depth > .6;                                 // diving: the camera comes under the water with you
     diveK += ((dv ? 1 : 0) - diveK) * Math.min(1, dt * 5);          // the camera sinks and rises with the diver; it does not jump
-    camera.position.set(px, THREE.MathUtils.lerp(Math.max(.6, py), clamp(py, me.y + .2, -.5), diveK), pz);
+    camera.position.set(px, diveK < .5 ? THREE.MathUtils.lerp(Math.max(.6, py), .6, diveK * 2) : THREE.MathUtils.lerp(-.3, clamp(py, me.y + .2, -.5), diveK * 2 - 1), pz);      // down to the surface, then through it in one step: the camera is never in the thin layer between the water and the lake bed
     // On short portrait phones, keep the explorer's feet above the controls.
     const target = innerWidth < 560 && innerWidth < innerHeight && !me.veh && !me.ride
       ? clamp((innerHeight - 440) / 175, .55, 1.7) : 1.7;

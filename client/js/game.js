@@ -1006,6 +1006,7 @@ function updateMe(dt) {
   }
   me.anim = me.leap ? 40 : me.climb ? 41 : me.sit ? (me.sit.k === 'swing' ? 4 : 3) : me.veh ? spec.anim : swimming ? (me.emote ? me.emote.anim : me.depth > .4 ? 18 : 2) : me.digging ? 8 : me.fish ? 11 : me.emote ? me.emote.anim : 0;
   me.model.position.set(me.x, me.y + (spec ? spec.seat : 0), me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed, !spec);
+  if (swimming && !me.leap && !me.climb) { const want = ((me.dive ? 2.75 : 0) - me.depth) / 2.75; me.tip = (me.tip || 0) + (want - (me.tip || 0)) * Math.min(1, dt * 6); me.model.userData.inner.rotation.x += me.tip * .95; } else me.tip = 0;      // a dive goes head first, and the way up to the surface is head first too
   { const up = me.y - ground, foot = !spec && !swimming && !me.sit && me.anim === 0; if (foot && me.wasUp > .2 && up < .03) me.land = 1; me.wasUp = foot ? up : 0; me.land = Math.max(0, (me.land || 0) - dt * 4); if (foot) airPose(me.model, up, me.vy, me.land); }      // a jump has its own pose, and the knees give at the landing
   groundShade(me.model, me.x, me.z, me.y, me.anim, me.speed, !!spec);
   updateMotor(me, G.t, dt);

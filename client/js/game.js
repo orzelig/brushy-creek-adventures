@@ -17,7 +17,7 @@ import { makeKid, poseKid, airPose, bendLeg, VEH, TESLA, makeVehicle, makeBall, 
 import { hyp, clamp, angDiff, rng, at, aOrAn } from './util.js';
 import { showFind } from './finds.js';
 import { poseGarden, startBloom, POUR, SWEEP } from './garden.js';
-import { nearEntry, enterRoom, goOut, roomFree, indoorAction, updateIndoor } from './indoor.js';
+import { nearEntry, enterRoom, doorAt, doorOpen, goOut, roomFree, indoorAction, updateIndoor } from './indoor.js';
 import { paintChalk, walkOnChalk } from './chalk.js';
 import { drive, isDriver, rideLabel } from './driving.js';
 import { loadProgress } from './progress.js';
@@ -384,7 +384,7 @@ export function currentAction() {
   { const board = G.boardAction?.(); if (board) return board; }                   // a play board (boards.js)
   { const book = G.bookAction?.(); if (book) return book; }                       // the nature box with the bird book (birdbook.js)
   { const mirror = G.mirrorAction?.(); if (mirror) return mirror; }               // the Mirror Lake easel (mirror.js)
-  if (G.in) { const a = indoorAction(); if (a) return a; } else { const en = nearEntry(); if (en) return { label: 'Go inside', icon: '🚪', hot: true, fn: () => enterRoom(en) }; }
+  if (G.in) { const a = indoorAction(); if (a) return a; } else { const en = nearEntry(); if (en) return { label: 'Go inside', icon: '🚪', hot: true, fn: () => { if (doorAt(en) && !me.enter) me.enter = { e: en, t: 0, x0: me.x, z0: me.z }; else if (!me.enter) enterRoom(en); } }; }
   { const rd = G.online && nearRide(); if (rd) return { label: 'Ride with ' + rd.name, passenger: true, cue: 'ride', icon: rideIcons[G.ents.get(rd.v)?.type], hot: true, fn: () => board(rd) }; }
   // A big parked bus is wide: by its side, the little library or garden next to it comes first.
   const e = nearEnt(), beside = e && VEH[e.type].big && !me.item && nearAct();
@@ -922,6 +922,14 @@ function updateMe(dt) {
   if (me.board) { boardStep(me, dt, inp); inp.jump = false; return; }
   if (me.hop) { hopStep(me, dt, inp); inp.jump = false; return; }
   if (me.slide || me.ride) me.runTime = 0;
+  if (me.enter) {                                             // go into a building: walk to the door, the door slides open, walk in
+    const q = me.enter, d = doorAt(q.e); q.t += dt; const a = clamp(q.t / .5, 0, 1), b = clamp((q.t - .55) / .45, 0, 1), fx = d.x + d.nx * 1.3, fz = d.z + d.nz * 1.3, tx = d.x - d.nx * .5, tz = d.z - d.nz * .5;
+    if (G.in) { me.enter = null; doorOpen(null); return; }
+    const px = me.x, pz = me.z; me.x = q.x0 + (fx - q.x0) * a + (tx - fx) * b; me.z = q.z0 + (fz - q.z0) * a + (tz - fz) * b; const mv = hyp(me.x - px, me.z - pz);
+    if (mv > .001) me.h += angDiff(Math.atan2(me.x - px, me.z - pz), me.h) * Math.min(1, dt * 12); me.speed = mv / Math.max(dt, .001); me.anim = 0; me.vy = 0; inp.jump = false;
+    doorOpen(q.e, clamp((q.t - .2) / .4, 0, 1)); if (q.t > .8 && !q.go) { q.go = true; enterRoom(q.e); } if (q.t > 2) { me.enter = null; doorOpen(null); }
+    me.model.position.set(me.x, me.y, me.z); me.model.rotation.y = me.h; poseKid(me.model, 0, G.t, Math.min(me.speed, 3.2)); groundShade(me.model, me.x, me.z, me.y, 0, me.speed, false); share(dt); return;
+  }
   if (me.slide) {                                             // climb the ladder, then whoosh down
     if (me.emote?.toy) me.emote = null;
     // a zipline (s.top, s.long) climbs higher and rides longer, hanging below the cable
@@ -981,7 +989,7 @@ function updateMe(dt) {
   if (me.runTime && hyp(me.x - x0, me.z - z0) < 3 * dt) me.runTime = 0;
   if (me.veh) { me.veh.x = me.x; me.veh.z = me.z; me.veh.h = me.h; }
   const moved = waterPath(me); if (!swimming && !me.veh && !me.leap && me.wet && wcell(me.x, me.z) === 2) swimming = true;      // the jump ended in the water during this frame
-  const c = wcell(me.x, me.z), ground = me.sit ? (me.sit.k === 'swing' ? .75 : .3) : me.veh ? (spec.water ? .08 : c === 3 ? .2 : c === 5 ? .67 : .03) : swimming ? .05 - me.depth - dunk(me) : c === 3 ? .2 : c === 5 ? .67 : LAWN;
+  const c = wcell(me.x, me.z), ground = me.sit ? (me.sit.k === 'swing' ? .75 : .3) : me.veh ? (spec.water ? .08 : c === 3 ? .2 : c === 5 ? .67 : .03) : swimming ? .05 - me.depth - dunk(me) : G.in ? .02 : c === 3 ? .2 : c === 5 ? .67 : LAWN;
   if (inp.jump && me.veh && !spec.auto && me.y <= ground + .05) { const q = thingFor(me.veh.type === 'firetruck' ? 'horn' : me.veh.type); if (spec.long) G.sfx('horn', .5); if (q) { doThing(q, true); if (me.veh.type === 'board' || me.veh.type === 'scooter') me.vy = 4.6; } }
   if (inp.jump && swimming) toggleDive();                    // in the water the Jump button dives and comes back up
   if (inp.jump && !me.veh && !swimming && !me.sit && !me.leap && !me.climb && me.y <= ground + .02) { me.vy = 6.8; G.sfx('jump'); } inp.jump = false;

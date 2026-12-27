@@ -181,6 +181,17 @@ export function standAtDoor(e, faceIn = false) {
   G.cam.pitch = .32; G.forceWorld = true; W.tuftAt = [1e9, 1e9];
 }
 export const enterRoom = e => blink(() => goIn(e));
+// The door of a building, seen from outside: where it is, and which way it faces. null when the place in front of the door is not free.
+export function doorAt(e) { const dx = e.ox - e.x, dz = e.oz - e.z, l = Math.hypot(dx, dz); if (l < .5) return null; const nx = dx / l, nz = dz / l; return { x: e.x - nx * 2, z: e.z - nz * 2, nx, nz }; }
+// Two glass leaves that slide apart in front of a dark doorway. k: 0 closed, 1 open. With e null the door is put away.
+let doorG = null;
+export function doorOpen(e, k) {
+  if (!e) { if (doorG) doorG.visible = false; return; } const d = doorAt(e); if (!d) return;
+  if (!doorG) { doorG = new THREE.Group(); const hole = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.5), new THREE.MeshBasicMaterial({ color: 0x20242c })); hole.position.y = 1.25; doorG.add(hole);
+    for (const s of [-1, 1]) { const leaf = new THREE.Group(), glass = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 2.3), new THREE.MeshBasicMaterial({ color: 0xa9dcea })), frame = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 2.5), new THREE.MeshBasicMaterial({ color: 0xf3f1ea })); glass.position.z = .01; leaf.add(frame, glass); leaf.position.set(s * .575, 1.25, .03); leaf.userData.s = s; doorG.add(leaf); }
+    scene.add(doorG); }
+  doorG.visible = true; doorG.position.set(d.x + d.nx * .12, .2, d.z + d.nz * .12); doorG.rotation.y = Math.atan2(d.nx, d.nz); const q = k * k * (3 - 2 * k); for (const leaf of doorG.children) if (leaf.userData.s) leaf.position.x = leaf.userData.s * (.575 + 1.1 * q);
+}
 export const leaveRoom = () => blink(goOut);
 // can you stand here? (inside the walls and not in a shelf, table or counter)
 export function roomFree(x, z) {

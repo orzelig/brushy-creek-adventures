@@ -26,6 +26,7 @@ export function initEvening({ scene, sky, sun, sunDir, ambient, world }) {
       ambient.color.set(active ? 0xf9deff : day.sky);
       ambient.groundColor.set(active ? 0xf4d5ff : day.ground);
       ambient.intensity = active ? 1.68 : day.intensity;
+      for (const m of world.unlit || []) m.color.set(active ? 0xf2cfc4 : 0xffffff);      // trees and plants are drawn without light, so they get the evening tone here
       // Interiors hide the ground too. Only diving owns its own fog.
       if (outdoors || !world.ground.visible) scene.fog.color.set(active ? 0xd5a4d9 : day.fog);
     }

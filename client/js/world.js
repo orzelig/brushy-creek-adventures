@@ -567,6 +567,7 @@ function initShared(scene) {
       m.onBeforeRender = () => { const t = W.leafT.value, p = m.userData.p; m.scale.set(1 + .12 * Math.sin(t * 9 + p), 1 + .22 * Math.sin(t * 7 + p * 2) + .1 * Math.sin(t * 17 + p), 1); m.rotation.z = .1 * Math.sin(t * 5 + p); }; fire.add(m); }
     scene.add(fire); }
   W.foliage = createNearFoliage(scene, [leafBall(), needleCone()], [G.leafMat, G.coneMat]);
+  W.unlit = [plainMat, G.trunkMat, G.leafMat, G.coneMat];      // drawn without light: the evening gives them its warm tone (see evening.js)
   const clear = (x, z) => W.keepClear.some(([cx, cz, r]) => (x - cx) ** 2 + (z - cz) ** 2 < r * r);
   W.monarchs = createMonarchs(scene); W.skyBirds = createSkyBirds(scene);
   updateMeadow = createMeadow(scene, (x, z) => cell(x, z) || (clear(x, z) ? 9 : 0), W.M, SW, W.monarchs);

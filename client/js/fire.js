@@ -11,15 +11,15 @@ import { makeVehicle } from './models.js';
 const TOP = .68, RED = 0xd8342c, BRASS = 0xd9b24a, STEEL = 0xb9bec6, DARK = 0x33373f, BLACK = 0x25252b, WHITE = 0xf7f5ef, WOOD = 0xc99a5b, YEL = 0xf2c230, SILVER = 0xdfe6ea, GREEN = 0x4fb043, IRON = 0x5b6470, PI = Math.PI;
 const UP = new THREE.Vector3(0, 1, 0), FRONT = new THREE.Vector3(0, 0, 1), D = new THREE.Vector3();
 // stretch a thin part from point a to point b (a rope, a hose)
-const link = (m, a, b, r) => { D.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = D.length() || 1e-4; set(m, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]); m.scale.set(r, len, r); m.quaternion.setFromUnitVectors(UP, D.normalize()); };
+export const link = (m, a, b, r) => { D.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = D.length() || 1e-4; set(m, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]); m.scale.set(r, len, r); m.quaternion.setFromUnitVectors(UP, D.normalize()); };
 // turn a part so that its own `axis` points along d
 const aim = (o, d, axis = UP) => o.quaternion.setFromUnitVectors(axis, D.set(d[0], d[1], d[2]).normalize());
 // a direction given from the kid (x: to the kid's left, y: up, z: to the front) as a direction of the room
 const rel = (c, x, y, z) => { const o = c.spot(0, 0, 0), q = c.spot(x, y, z); return [q[0] - o[0], q[1] - o[1], q[2] - o[2]]; };
 // bend the knees so that the body comes down by d and the feet stay on the floor
-const squat = (c, d) => { if (d <= 0) return; const a = Math.acos(1 - Math.min(.4, d) / .45); c.down(d); for (const i of [0, 1]) c.leg(i, -a, 2 * a); };
+export const squat = (c, d) => { if (d <= 0) return; const a = Math.acos(1 - Math.min(.4, d) / .45); c.down(d); for (const i of [0, 1]) c.leg(i, -a, 2 * a); };
 // small steps on the spot (for a kid that moves a short way to the side or to the back)
-const shuffle = (c, w) => { if (w <= 0) return; const s = .32 * Math.sin(c.t * 13) * w; c.leg(0, s); c.leg(1, -s); };
+export const shuffle = (c, w) => { if (w <= 0) return; const s = .32 * Math.sin(c.t * 13) * w; c.leg(0, s); c.leg(1, -s); };
 
 export function fire(K) {
   const P = K.P, resets = [], box = (c, x, y, z, s, p) => K.part('box', c, x, y, z, s, p), cyl = (c, x, y, z, s, p) => K.part('cyl', c, x, y, z, s, p), ball = (c, x, y, z, s, p) => K.part('ball', c, x, y, z, s, p);

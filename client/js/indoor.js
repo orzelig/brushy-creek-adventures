@@ -20,6 +20,7 @@ import { reach, toKid, handAt } from './acts.js';
 import { cafe } from './cafe.js';
 import { fire } from './fire.js';
 import { shop } from './shop.js';
+import { classroom } from './classroom.js';
 
 const UNIT = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(.5, .5, 1, 16), SHAPES = { box: UNIT, cyl: new THREE.CylinderGeometry(.5, .5, 1, 20), ball: new THREE.SphereGeometry(.5, 16, 12), cone: new THREE.ConeGeometry(.5, 1, 20), ring: new THREE.TorusGeometry(.5, .08, 8, 20), dome: new THREE.SphereGeometry(.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), wedge: new THREE.CylinderGeometry(.5, .5, 1, 6, 1, false, 0, Math.PI / 4) }, mats = new Map(), BG = new THREE.Color(0x20242c);
 const mat = lam;          // the same flat two-tone paint as the world outside
@@ -48,6 +49,7 @@ function kit(w, d) {
     rest() { for (const [o, p, q, s, v] of K.lives) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(s); o.visible = v; } },
     // K.act('in_pizza:0', { at: [x, z], look: [x, z], dur: seconds, run(c, P) })   the activity for thing 0 of in_pizza in things.js
     act(key, def) { K.acts[key] = def; def.key = key; },
+    hoop(x, z, face) { hoop(K, x, z, face); },
     shell(floor, wall) { shell(K, floor, wall); },
     paint: lam, own: c => lam(c).clone(),          // the shared paint of a colour, and a paint of its own for a thing that changes colour
     lives: [], acts: {}, P: {}, tools: { playAct: (k, v, done) => playAct(k, v, done), me: () => G.me, toast: s => G.toast(s), sfx: (n, v) => G.sfx(n, v), thing: (k, i) => thing(k, i), tune: n => tune(n) },
@@ -86,29 +88,7 @@ const tune = notes => notes.forEach((n, i) => setTimeout(() => G.sfx(n), i * 190
 // 1. a grocery store: see shop.js
 // 2. a fire station: see fire.js
 // ---------- 3. a school ----------
-function school(K) {
-  shell(K, 0xd9d2c0, 0xf2ecd8);
-  // classroom (back left)
-  K.box(-9, 1, .08, 5.4, 1.5, .08, WHITE); K.box(-9, .95, .1, 5.6, .06, .14, STEEL); K.sign('Classroom', -9, 3, .3, .6); K.spot('in_board', -9, 1.7, 2);
-  K.sign('Draw · Solve · Write', -9, 1.8, .24, .62);
-  K.table(-13, 3.2, 1.6, .9, 0x8a6b45);
-  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) { const x = -12 + c * 3, z = 5.6 + r * 2.6; K.table(x, z, 1.1, .7, 0xf0c987); K.chair(x, z + .95, Math.PI, [0x3f8fe0, 0xe2392f, 0x4fb043][c]); }
-  K.block(-3, 4.5, .25, 1.25, 9, 0x9fb8cf);
-  // music corner (back middle)
-  for (let i = 0; i < 6; i++) K.box(-.9 + i * .36, .7, 1.2, .3, .06, 1.1 - i * .1, PROD[i]); K.block(0, 1.2, 2.4, .7, 1.3, 0x6b4a2b); K.sign('Music', 0, 2.6, .4, .6);
-  K.station(0, 2.6, 1.6, () => 'Play the xylophone', () => { tune(['do', 're', 'mi', 'sol', 'la', 'sol', 'mi', 'do']); thing('in_music', 0); });
-  K.block(3.4, 4, .25, 1.25, 8, 0x9fb8cf);
-  // library (back right)
-  for (const x of [6, 9.2, 12.4]) { K.block(x, .5, 2.8, 2, .8, 0x8a6b45); for (let lv = 0; lv < 3; lv++) for (let i = 0; i < 7; i++) K.box(x - 1.14 + i * .38, .28 + lv * .6, .93, .3, .46, .12, PROD[(i * 5 + lv * 3 + x | 0) % 8]); }
-  K.cyl(9.5, 0, 5.2, 2.1, .03, 0x7fb2e0); for (const [x, z, c] of [[8.2, 5.6, 0xff7ab8], [10.8, 5.6, 0xffc93c], [9.5, 6.9, 0x8a6fe0]]) { K.cyl(x, 0, z, .42, .3, c); K.seat(x, z, Math.atan2(9.5 - x, 4 - z)); }
-  K.sign('Library', 9.2, 3, .5, .6); K.spot('in_library', 9.4, 2.6, 2);
-  // gym (front right)
-  K.box(9.6, 0, 16.5, 10.2, .02, 9.6, 0xd9a55a); K.box(9.6, .02, 16.5, .12, .01, 9.6, WHITE); hoop(K, 14.85, 16.5, -1); K.box(6, 0, 20, 2.6, .12, 1.6, 0x3f8fe0); K.sign('Gym', 9.6, 3, 12, .6); K.spot('in_gym', 11.6, 16.5, 3.3);
-  // cafeteria (front left)
-  K.block(-14.1, 16.5, 1, .95, 6, STEEL); for (let i = 0; i < 5; i++) K.box(-14.1, .95, 14.2 + i * 1.15, .6, .08, .8, PROD[i + 1]); K.sign('Lunch', -14.1, 2.5, 16.5, .6); K.spots.push({ k: 'lunch', x: -12.6, z: 16.5, r: 2 });
-  for (const z of [14.2, 18.8]) { K.table(-7.6, z, 4.6, 1); for (let i = 0; i < 3; i++) { K.chair(-9.1 + i * 1.5, z - 1.05, 0, 0x4fb043); K.chair(-9.1 + i * 1.5, z + 1.05, Math.PI, 0x4fb043); } }
-  K.hello = () => 'Try duckling math at the whiteboard in the back left corner!';
-}
+// 3. a school: see classroom.js
 // ---------- 4. a community center ----------
 function center(K) {
   shell(K, 0xd8d3c6, 0xeee6d2);
@@ -120,7 +100,7 @@ function center(K) {
   K.hello = () => 'Shoot hoops, play ping-pong, make a craft or sing on the stage!';
 }
 // 5. a restaurant: see cafe.js
-const ROOMS = { shop: [30, 24, shop], fire: [24, 18, fire], school: [30, 22, school], center: [28, 22, center], cafe: [20, 16, cafe] };
+const ROOMS = { shop: [30, 24, shop], fire: [24, 18, fire], school: [30, 22, classroom], center: [28, 22, center], cafe: [20, 16, cafe] };
 // A soft flat shade on the floor around each solid thing, so that shelves, tables and counters stand on the floor.
 function shades(K) {
   const A = new Acc(), c = new THREE.Color(0), o = .16; for (const [x0, z0, x1, z1] of K.solids) { if (x1 - x0 > K.w - 1 || z1 - z0 > K.d - 1) continue; const i = A.v(x0 - o, .045, z0 - o, 0, 1, 0, c); A.v(x0 - o, .045, z1 + o * 1.6, 0, 1, 0, c); A.v(x1 + o, .045, z1 + o * 1.6, 0, 1, 0, c); A.v(x1 + o, .045, z0 - o, 0, 1, 0, c); A.idx.push(i, i + 1, i + 2, i, i + 2, i + 3); }
@@ -218,7 +198,7 @@ export function actMe(dt) {
   if (a.t >= d.dur) { const done = a.done; endAct(me, false); done?.(); return 0; }
   a.t = Math.min(d.dur, a.t + dt);
   // some activities have steps to the side or to the front (move gives the place in the room at each moment)
-  if (d.move) { const m = d.move(a.t), nx = R.ox + m[0], nz = R.oz + m[1], v = Math.hypot(nx - me.x, nz - me.z) / Math.max(dt, .001); me.x = nx; me.z = nz; me.y = m[2] ?? .02; if (m[3] !== undefined) me.h = m[3]; return d.still ? 0 : Math.min(v, 2.4); }          // move: [x, z, height, heading]
+  if (d.move) { const m = d.move(a.t, a, me), nx = R.ox + m[0], nz = R.oz + m[1], v = Math.hypot(nx - me.x, nz - me.z) / Math.max(dt, .001); me.x = nx; me.z = nz; me.y = m[2] ?? .02; if (m[3] !== undefined) me.h = m[3]; return d.still ? 0 : Math.min(v, 2.4); }          // move: [x, z, height, heading]
   return 0;
 }
 // A friend's activity runs by itself.

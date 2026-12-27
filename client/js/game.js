@@ -409,10 +409,10 @@ export function currentAction() {
       thingIx['@' + act.k] = i + 1;
       if (q.t[4] === 'sum') {
         me.speed = 0;
-        G.solveSum(() => doThing(q));
+        G.solveSum(() => actOr(q));
       } else if (q.t[4] === 'story') {
         me.speed = 0;
-        G.solveSum.stories(() => doThing(q));
+        G.solveSum.stories(() => actOr(q));
       } else actOr(q);
     } };
   }

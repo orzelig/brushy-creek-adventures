@@ -9,7 +9,7 @@ const TAU = 2 * Math.PI;
 const LEAF = C(0x398e50), STEM = C(0x549c4e);
 const BLUE = C(0x425dd7), BLUE_LIGHT = C(0x7186ee), CREAM = C(0xfff4db);
 const RED = C(0xf75c35), ORANGE = C(0xff8550), GOLD = C(0xffdb52);
-const GRASS = [0x4e9f3a, 0x5cae42, 0x74bf50, 0x468f3a];
+const GRASS = [0x5a9c46, 0x66a94e, 0x71b356, 0x4f8f40];
 
 // Plant shapes are deliberately simple, with enough relief for side views.
 // Each petal/leaf is a folded, shaded diamond, made of four triangles.
@@ -56,14 +56,14 @@ function firewheel() {
 }
 // A clump of broad, pointed blades that share the greens of the lawn.
 function grass() {
-  const a = new Acc(), base = C(0xb4cfa0), tips = C(0xf4fbe0);
+  // A group of tall pointed blades, each one flat tone, standing nearly straight up.
+  const a = new Acc(), tone = [C(0xffffff), C(0xe9f2dc), C(0xd3e6c2)];
   for (let i = 0; i < 9; i++) {
-    const angle = i * 2.4, dx = Math.cos(angle), dz = Math.sin(angle), out = .035 * i;
-    const h = .46 - i * .027, spread = .05 + i * .022, width = .042;
-    const x = dx * out, z = dz * out, k = a.count;
-    a.v(x - dz * width, 0, z + dx * width, 0, 1, 0, base);
-    a.v(x + dz * width, 0, z - dx * width, 0, 1, 0, base);
-    a.v(x + dx * spread, h, z + dz * spread, 0, 1, 0, tips);
+    const angle = i * 2.4, out = .05 + .04 * i, x = Math.cos(angle) * out, z = Math.sin(angle) * out;
+    const h = .78 - (i % 4) * .13, width = .06, lean = (i % 3 - 1) * .06, k = a.count, c = tone[i % 3], dx = Math.cos(angle * 1.7), dz = Math.sin(angle * 1.7);
+    a.v(x - dz * width, 0, z + dx * width, 0, 1, 0, c);
+    a.v(x + dz * width, 0, z - dx * width, 0, 1, 0, c);
+    a.v(x + lean, h, z + lean * .5, 0, 1, 0, c);
     a.idx.push(k, k + 1, k + 2);
   }
   return a.geometry();

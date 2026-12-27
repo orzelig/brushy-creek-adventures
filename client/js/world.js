@@ -68,17 +68,65 @@ function leafTier(acc, x, y, z, r, h, col, teeth, turn) {
   for (let k = 0; k <= n; k++) { const a = turn + k / n * 6.2832, q = k % 2 ? r : r * .74; acc.v(x + Math.cos(a) * q, y - (k % 2 ? .12 * r : 0), z + Math.sin(a) * q, ...UP, col); if (k) acc.idx.push(o, o + k + 1, o + k); }
 }
 const BUSH = [C(0x3f7a38), C(0x4b8a3e), C(0x5a9a46), C(0x6aa84f)], BERRY = C(0xd9455a);
+// One round cluster of leaves: three skirts with pointed hems, each in one flat green, light at the top.
+function skirt(acc, x, z, r0, y0, r1, y1, r2, y2, teeth, turn, col, R) {
+  const step = 6.2832 / teeth, P = (a, r, y) => [x + Math.cos(a) * r, y, z + Math.sin(a) * r];
+  for (let i = 0; i < teeth; i++) { const a = turn + i * step, b = a + step, m = a + step * (.3 + R() * .4), k = .7 + R() * .5;
+    if (r0 > 0) { tri(acc, P(a, r0, y0), P(b, r0, y0), P(a, r1, y1), col); tri(acc, P(b, r0, y0), P(b, r1, y1), P(a, r1, y1), col); } else tri(acc, P(a, 0, y0), P(b, r1, y1), P(a, r1, y1), col);
+    tri(acc, P(a, r1, y1), P(b, r1, y1), P(m, r1 + (r2 - r1) * k, y1 + (y2 - y1) * k), col); }
+}
+function leafDome(acc, x, y, z, r, t, R) {
+  skirt(acc, x, z, r * .78, y + r * .5, r * 1.0, y + r * .12, r * 1.1, y - r * .1, 11, R() * 6, BUSH[t], R);
+  skirt(acc, x, z, r * .42, y + r * .86, r * .84, y + r * .46, r * .96, y + r * .26, 9, R() * 6, BUSH[t + 1], R);
+  skirt(acc, x, z, 0, y + r * 1.02, r * .5, y + r * .8, r * .62, y + r * .64, 7, R() * 6, BUSH[t + 2], R);
+}
 function berryBush(acc, x, z, s, R) {
-  for (let i = 0; i < 6; i++) { const a = i * 1.05 + R(), d = i ? (.55 + R() * .5) * s : 0, cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d, r = (.75 + R() * .3) * s, y = (i ? .5 : .85) * s + R() * .2, t = Math.floor(R() * 2);
-    for (let k = 0; k < 3; k++) leafTier(acc, cx, y + k * .26 * s, cz, r * (1 - k * .27), .3 * s, BUSH[Math.min(3, t + k)], 9 - k * 2, R() * 6);
-    cyl(acc, cx, 0, cz, r * .62, r * .86, y, BUSH[0], 7, false);
-    for (let k = 0; k < 5; k++) { const b = R() * 6.28, q = r * (.25 + R() * .5); blob(acc, cx + Math.cos(b) * q, y + .3 * s * (1.25 - q / r) + .2 * s, cz + Math.sin(b) * q, .1, .1, .1, BERRY, 5); } }
+  for (let i = 0; i < 6; i++) { const a = i * 1.05 + R(), d = i ? (.6 + R() * .5) * s : 0, cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d, r = (.8 + R() * .3) * s, y = (i ? .25 : .6) * s + R() * .2, t = i % 2;
+    leafDome(acc, cx, y, cz, r, t, R);
+    for (let k = 0; k < 5; k++) { const b = R() * 6.28, q = .25 + R() * .7, h = Math.sqrt(Math.max(0, 1 - q * q * .8)); blob(acc, cx + Math.cos(b) * q * r, y + r * (h + .03), cz + Math.sin(b) * q * r, .09, .09, .09, BERRY, 5); } }
 }
 const REED = [C(0x4f8f3a), C(0x3f7f35), C(0x5c9c42)], STALK = C(0xb98a5a), HEAD = C(0x7a4a26);
 function cattails(acc, x, z, R) {
   for (let k = 0; k < 7; k++) { const a = R() * 6.28, d = R() * .7, bx = x + Math.cos(a) * d, bz = z + Math.sin(a) * d, h = .8 + R() * .9, w = .05 + R() * .03, l = (R() - .5) * .3, c = REED[k % 3];
     tri(acc, [bx - w, .1, bz], [bx + w, .1, bz], [bx + l, h, bz + l * .5], c); tri(acc, [bx, .1, bz - w], [bx, .1, bz + w], [bx + l, h, bz + l * .5], c); }
   for (let k = 0; k < 2; k++) { const bx = x + (R() - .5) * .9, bz = z + (R() - .5) * .9, h = 1.3 + R() * .6; cyl(acc, bx, .1, bz, .018, .018, h, STALK, 4, false); cyl(acc, bx, h + .02, bz, .06, .06, .34, HEAD, 6); cyl(acc, bx, h + .36, bz, .014, .005, .14, STALK, 4, false); }
+}
+// A lying log: bark round the side, pale rings at the two ends.
+const BARK = C(0x8a6238), WOOD = C(0xd9a65e), RING = C(0xc08c4a);
+function logX(acc, x, y, z, r, len, ang = 0) {
+  const ca = Math.cos(ang), sa = Math.sin(ang), n = 8, at = (u, k, q = r) => { const a = k / n * 6.2832, v = Math.cos(a) * q; return [x + ca * u - sa * v, y + Math.sin(a) * q, z + sa * u + ca * v]; };
+  for (let k = 0; k < n; k++) { tri(acc, at(-len / 2, k), at(len / 2, k), at(len / 2, k + 1), BARK); tri(acc, at(-len / 2, k), at(len / 2, k + 1), at(-len / 2, k + 1), BARK); }
+  for (const e of [-1, 1]) for (let k = 0; k < n; k++) { const u = e * len / 2, w = u + e * .004; tri(acc, at(u, 0, 0), at(u, k), at(u, k + 1), WOOD); tri(acc, at(w, 0, 0), at(w, k, r * .45), at(w, k + 1, r * .45), RING); }
+}
+// A camp at the lake: a tent, a blanket under a striped umbrella, a cooler, a log pile and a ring of stones for the fire.
+function camp(acc, x, z, R) {
+  const col = h => C(h), pt = (a, q) => [x + Math.cos(a) * q * (1 + .1 * Math.sin(a * 2 + 1) + .07 * Math.sin(a * 3)), z + Math.sin(a) * q * .82 * (1 + .1 * Math.sin(a * 2 + 1) + .07 * Math.sin(a * 3))];
+  for (const [q, y, c] of [[5.25, .135, col(0x4a8f3e)], [5, .145, col(0xa27a48)]]) for (let k = 0; k < 40; k++) { const p = pt(k / 40 * 6.2832, q), n = pt((k + 1) / 40 * 6.2832, q); tri(acc, [x, y, z], [n[0], y, n[1]], [p[0], y, p[1]], c); }
+  for (let k = 0; k < 26; k++) { const a = R() * 6.28, p = pt(a, R() * 4.4); disc(acc, p[0], .15, p[1], .04 + R() * .05, col(k % 2 ? 0xb48f5c : 0x8c6539), 6); }
+  // tent
+  { const tx = x - 3.4, tz = z - 2.6, w = 1.5, l = 1.6, h = 1.9, A = [tx - l, .12, tz - w], B = [tx + l, .12, tz - w], Cc = [tx + l, .12, tz + w], D = [tx - l, .12, tz + w], E = [tx - l, h, tz], F = [tx + l, h, tz];
+    tri(acc, A, B, F, col(0xdba54e)); tri(acc, A, F, E, col(0xdba54e)); tri(acc, D, Cc, F, col(0xf7da8e)); tri(acc, D, F, E, col(0xf7da8e));
+    tri(acc, B, Cc, F, col(0xf3c56a)); tri(acc, A, D, E, col(0xd9a652)); tri(acc, [tx + l + .01, .12, tz - .55], [tx + l + .01, .12, tz + .55], [tx + l + .01, h * .86, tz], col(0x8a6238));
+    for (const [px, pz] of [[tx - l - .25, tz - w - .2], [tx + l + .25, tz - w - .2], [tx - l - .25, tz + w + .2], [tx + l + .25, tz + w + .2]]) cyl(acc, px, .1, pz, .04, .04, .3, BARK, 5); }
+  // blanket and umbrella
+  { const bx = x + 1.2, bz = z + 2.3; for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) box(acc, bx + (i - 2) * .5, .16, bz + (j - 1.5) * .5, .5, .02, .5, 0, col((i + j) % 2 ? 0xd9565a : 0xeeece6));
+    const ux = bx + 1.9, uz = bz - .6; cyl(acc, ux, .1, uz, .035, .035, 2.2, col(0xb48a58), 6, false);
+    for (let k = 0; k < 8; k++) { const a = k / 8 * 6.2832, b = (k + 1) / 8 * 6.2832, p = [ux + Math.cos(a) * 1.55, 1.95, uz + Math.sin(a) * 1.55], q = [ux + Math.cos(b) * 1.55, 1.95, uz + Math.sin(b) * 1.55];
+      tri(acc, [ux, 2.4, uz], q, p, col(k % 2 ? 0xffffff : 0x8fd3dc)); tri(acc, p, q, [q[0], 1.84, q[2]], col(k % 2 ? 0xdde3e6 : 0x74b9c4)); tri(acc, p, [q[0], 1.84, q[2]], [p[0], 1.84, p[2]], col(k % 2 ? 0xdde3e6 : 0x74b9c4)); }
+    disc(acc, ux + .5, .152, uz + .35, 1.5, col(0x8c6a3e), 14); }
+  // cooler
+  { const cx = x - .6, cz = z - 1.2; box(acc, cx, .36, cz, .9, .44, .55, .3, col(0x86c5d2)); box(acc, cx, .66, cz, .96, .16, .6, .3, col(0xf4f4f0)); box(acc, cx, .78, cz, .5, .05, .1, .3, col(0x6aa84f)); }
+  // log pile
+  { const lx = x + 3.6, lz = z - 2.4; let n = 0; for (let row = 0; row < 3; row++) for (let i = 0; i < 4 - row; i++) logX(acc, lx + (R() - .5) * .08, .3 + row * .31, lz + (i - (3 - row) / 2) * .36, .18, 1.3, 0), n++; }
+  // fire ring
+  { const fx = x + 2.3, fz = z + 0; disc(acc, fx, .152, fz, .62, col(0x5c4a3a), 12);
+    for (let k = 0; k < 9; k++) { const a = k / 9 * 6.2832; blob(acc, fx + Math.cos(a) * .72, .2, fz + Math.sin(a) * .72, .2 + (k % 3) * .03, .16, .2, col(k % 2 ? 0xa9abad : 0x8e9193), 6); }
+    logX(acc, fx, .26, fz, .1, .9, .5); logX(acc, fx, .3, fz, .1, .9, 2.2);
+    cyl(acc, fx, .3, fz, .26, 0, .85, col(0xf2a23a), 6, false); cyl(acc, fx + .08, .3, fz + .05, .16, 0, .6, col(0xf6d23f), 5, false); cyl(acc, fx - .16, .3, fz - .08, .12, 0, .5, col(0xf6d23f), 5, false); }
+  // mushrooms, rocks and sticks
+  for (const [mx, mz, q] of [[-5.3, 1.2, 1], [-5.6, 1.7, .7], [-5, 1.9, .8], [4.9, 3.2, .9], [5.3, 3.5, .7]]) { cyl(acc, x + mx, .1, z + mz, .035 * q, .03 * q, .2 * q, col(0xf2eee4), 5, false); cyl(acc, x + mx, .1 + .18 * q, z + mz, .13 * q, .03 * q, .11 * q, col(0xd9565a), 7); }
+  for (const [rx, rz, q] of [[-1.8, 4.6, .4], [5.6, -.6, .3], [-5.6, -.8, .34]]) blob(acc, x + rx, .14, z + rz, q * 1.3, q * .55, q, col(0x9a9d9c), 6);
+  for (const [sx, sz, a] of [[-2.6, 2.2, .4], [.4, -3.9, 2]]) { box(acc, x + sx, .17, z + sz, .9, .05, .06, a, BARK); box(acc, x + sx + Math.cos(a) * .15, .17, z + sz - Math.sin(a) * .15, .3, .05, .05, a + .8, BARK); }
 }
 const PAD = C(0x5fae4a), PETAL = C(0xffffff), PETAL2 = C(0xdfe6ea), YOLK = C(0xf6cf3f), FISH = C(0x4b9cba);
 function lily(acc, x, z, R) {
@@ -92,6 +140,7 @@ function fishShade(acc, x, z, a, s) {
   const o = acc.count, pts = [[.75, 0], [.45, .15], [0, .19], [-.5, .09], [-.72, .2], [-.66, 0], [-.72, -.2], [-.5, -.09], [0, -.19], [.45, -.15]];
   acc.v(...p(0, 0), ...UP, FISH); for (const q of pts) acc.v(...p(...q), ...UP, FISH); for (let k = 1; k <= pts.length; k++) acc.idx.push(o, o + (k % pts.length) + 1, o + k);
 }
+const plainMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
 const solidMat = toon({ vertexColors: true, side: THREE.DoubleSide }); solidMat.onBeforeCompile = detail;
 let updateMeadow;
 const flatMat = toon({ vertexColors: true, side: THREE.DoubleSide }); flatMat.onBeforeCompile = lawn;
@@ -205,6 +254,7 @@ export async function initWorld(scene, progress = () => {}) {
     for (let d = 0; d < L; d += .5) { at(pr.p, d, o); box(solid, o.x, .62, o.z, .46, .1, w, -Math.atan2(o.dz, o.dx), (d * 2) % 2 ? K.plank : K.plank2); }
     for (let d = 0; d <= L; d += 2.5) { at(pr.p, d, o); for (const s of [-1, 1]) { const qx = o.x - o.dz * s * (w / 2 + .1), qz = o.z + o.dx * s * (w / 2 + .1); cyl(solid, qx, -.6, qz, .21, .21, 1.62, K.post, 10); disc(solid, qx, 1.025, qz, .16, C(0xb48a58), 10); } } }
   W.dock = { x: T[0], z: T[1], inx, inz };
+  W.camp = null; for (const [a, b] of [[14, -10], [-14, -10], [17, -13], [-17, -13], [12, -16]]) { const x = T[0] - inz * a + inx * b, z = T[1] + inx * a + inz * b; let ok = true; for (let u = -5; u <= 5 && ok; u += 2.5) for (let v = -5; v <= 5; v += 2.5) if (cell(x + u, z + v) !== 0) { ok = false; break; } if (ok) { W.camp = { x, z }; break; } }
   for (const r of M.roads) if (r.w) rasterLine(r.p, r.w, 3, !!r.b);
   await tick();
 
@@ -298,7 +348,7 @@ export async function initWorld(scene, progress = () => {}) {
   const pad = REAL.find(t => t.k === 'splash');
   W.splash = pad ? { x: pad.x, z: pad.z } : { x: T[0] - inx * 26 + inz * 14, z: T[1] - inz * 26 - inx * 14 };
   // no trees on the splash pad or on the real playground things
-  W.keepClear = [[W.splash.x, W.splash.z, 13], ...REAL.filter(t => t.k !== 'splash').map(t => t.k === 'zip' ? [(t.x + t.e[0]) / 2, (t.z + t.e[1]) / 2, 10] : [t.x, t.z, t.k === 'tower' ? 8 : 4])];
+  W.keepClear = [[W.splash.x, W.splash.z, 13], ...(W.camp ? [[W.camp.x, W.camp.z, 8]] : []), ...REAL.filter(t => t.k !== 'splash').map(t => t.k === 'zip' ? [(t.x + t.e[0]) / 2, (t.z + t.e[1]) / 2, 10] : [t.x, t.z, t.k === 'tower' ? 8 : 4])];
   for (const pool of M.pools) if (pool.n) { const [x, z] = centroid(pool.p); W.seeds.balls.push([x + 6, z + 6, 2]); }
 
   for (let i = 0; i < M.fitness.length; i += 2) if (inBounds(M.fitness[i], M.fitness[i + 1]) && cell(M.fitness[i], M.fitness[i + 1]) !== 1) addProp({ t: 'fitness', x: M.fitness[i], z: M.fitness[i + 1], r: (i * 1.7) % 3.1 });
@@ -443,12 +493,13 @@ function initShared(scene) {
       #endif`);
     // The tiers carry the light and dark tones, so both sides of a leaf get the same light.
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
-  const lm = () => { const m = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = leaf; return m; };
+  // Leaves are not lit: each layer has one flat tone, so no faces show.
+  const lm = () => { const m = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = leaf; return m; };
   // A soft patch of shade under each tree, so trees sit on the ground even with shadows off.
   const shade = new THREE.CircleGeometry(1, 10); shade.rotateX(-Math.PI / 2);
   const shadeMat = new THREE.MeshBasicMaterial({ color: 0x1c5a36, transparent: true, opacity: .3, depthWrite: false });
   if (typeof document !== 'undefined') { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.6, '#aaa'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); shadeMat.alphaMap = new THREE.CanvasTexture(cv); }
-  G = { shade, shadeMat, trunk, blob: toned(new THREE.IcosahedronGeometry(1, 1), .6, 1.1), blobFar: toned(new THREE.IcosahedronGeometry(1, 0), .6, 1.1), coneFar: toned(new THREE.ConeGeometry(1, 1, 6).translate(0, .5, 0), .66, 1.04), cone: toned(cone, .66, 1.04), trunkMat: toon({ color: 0x8a5d3b }), leafMat: lm(), coneMat: lm() };
+  G = { shade, shadeMat, trunk, blob: toned(new THREE.IcosahedronGeometry(1, 1), .6, 1.1), blobFar: toned(new THREE.IcosahedronGeometry(1, 0), .6, 1.1), coneFar: toned(new THREE.ConeGeometry(1, 1, 6).translate(0, .5, 0), .66, 1.04), cone: toned(cone, .66, 1.04), trunkMat: new THREE.MeshBasicMaterial({ color: 0x8a6238 }), leafMat: lm(), coneMat: lm() };
   W.foliage = createNearFoliage(scene, [leafBall(), needleCone()], [G.leafMat, G.coneMat]);
   const clear = (x, z) => W.keepClear.some(([cx, cz, r]) => (x - cx) ** 2 + (z - cz) ** 2 < r * r);
   W.monarchs = createMonarchs(scene);
@@ -483,7 +534,7 @@ const SOLID = { merry: 1.7, climb: 1.6, bubbler: .3, fountain: 2.2, statue: 1.1,
 // A generator: it pauses (yield) whenever its few milliseconds for this frame are used up.
 function* buildChunk(cx, cz, lod) {
   const late = () => performance.now() > W._dl;
-  const key = cx + ',' + cz, group = new THREE.Group(), acc = new Acc(), R = rng(cx * 73856093 ^ cz * 19349663), x0 = cx * CH, z0 = cz * CH;
+  const key = cx + ',' + cz, group = new THREE.Group(), acc = new Acc(), pl = new Acc(), R = rng(cx * 73856093 ^ cz * 19349663), x0 = cx * CH, z0 = cz * CH;
   const pk = a => a[Math.floor(R() * a.length)];
   // ----- buildings -----
   const blist = W.bchunks.get(key) || [];
@@ -498,20 +549,22 @@ function* buildChunk(cx, cz, lod) {
   const sh = W.shoreIdx.get(key);
   if (sh) for (let i = 0; i < sh.length; i += 2) { const r = R(), sx = sh[i], sz = sh[i + 1];
     if (r < .1) { const q = .3 + R() * .5; blob(acc, sx + (R() - .5) * 5, .12, sz + (R() - .5) * 5, q * 1.4, q * .5, q * 1.1, C(pk([0xa7ada4, 0x979d96, 0xb5b9ae])), 6); }
-    else if (r < .42 && lod) cattails(acc, sx + (R() - .5) * 2.4, sz + (R() - .5) * 2.4, R);
+    else if (r < .42 && lod) cattails(pl, sx + (R() - .5) * 2.4, sz + (R() - .5) * 2.4, R);
     if (!lod) continue;
-    if (R() < .3) { const x = sx + (R() - .5) * 13, z = sz + (R() - .5) * 13; if (cell(x, z) === 0 && cell(x + 1.6, z) === 0 && cell(x - 1.6, z) === 0 && cell(x, z + 1.6) === 0 && cell(x, z - 1.6) === 0) { berryBush(acc, x, z, 1 + R() * .5, R); sol.push(x, z, 1.1); } }
-    if (R() < .22) { const x = sx + (R() - .5) * 9, z = sz + (R() - .5) * 9; if (cell(x, z) === 2 && cell(x + 1, z) === 2 && cell(x - 1, z) === 2 && cell(x, z + 1) === 2 && cell(x, z - 1) === 2) lily(acc, x, z, R); }
-    if (R() < .3) { const x = sx + (R() - .5) * 24, z = sz + (R() - .5) * 24; if (cell(x, z) === 2 && cell(x + 2, z) === 2 && cell(x - 2, z) === 2 && cell(x, z + 2) === 2 && cell(x, z - 2) === 2) fishShade(acc, x, z, R() * 6.28, .8 + R() * .7); } }
+    if (R() < .3) { const x = sx + (R() - .5) * 13, z = sz + (R() - .5) * 13; if (cell(x, z) === 0 && cell(x + 1.6, z) === 0 && cell(x - 1.6, z) === 0 && cell(x, z + 1.6) === 0 && cell(x, z - 1.6) === 0) { berryBush(pl, x, z, 1 + R() * .5, R); sol.push(x, z, 1.1); } }
+    if (R() < .22) { const x = sx + (R() - .5) * 9, z = sz + (R() - .5) * 9; if (cell(x, z) === 2 && cell(x + 1, z) === 2 && cell(x - 1, z) === 2 && cell(x, z + 1) === 2 && cell(x, z - 1) === 2) lily(pl, x, z, R); }
+    if (R() < .3) { const x = sx + (R() - .5) * 24, z = sz + (R() - .5) * 24; if (cell(x, z) === 2 && cell(x + 2, z) === 2 && cell(x - 2, z) === 2 && cell(x, z + 2) === 2 && cell(x, z - 2) === 2) fishShade(pl, x, z, R() * 6.28, .8 + R() * .7); } }
   // The fishing dock always has berry bushes, cattails, water lilies and fish next to it.
   { const d = W.dock, P = (a, b) => [d.x - d.inz * a + d.inx * b, d.z + d.inx * a + d.inz * b];
     if (lod && ckey(d.x, d.z) === key) {
-      for (const [a, b, q] of [[-9, -4.5, 1.3], [-11.5, -5.5, 1.1], [-10, -7, 1.45], [7, -4.5, 1.2], [9.5, -5.5, 1.4]]) { const [x, z] = P(a, b); if (cell(x, z) === 0) { berryBush(acc, x, z, q, R); sol.push(x, z, 1.1); } }
-      for (const [a, b] of [[-6.5, .9], [-10, 1.2], [4.5, .9], [8, 1.3]]) cattails(acc, ...P(a, b), R);
-      for (const [a, b] of [[-5, 5.5], [-9, 7], [5.5, 6]]) { const [x, z] = P(a, b); if (cell(x, z) === 2) lily(acc, x, z, R); }
-      for (const [a, b, r] of [[-4, 9, .4], [3.5, 11, 2.6], [-9.5, 12, 5], [6.5, 4.5, 1.2], [-2.5, 15, 3.6]]) { const [x, z] = P(a, b); if (cell(x, z) === 2) fishShade(acc, x, z, r, 1.1); } } }
+      for (const [a, b, q] of [[-9, -4.5, 1.3], [-11.5, -5.5, 1.1], [-10, -7, 1.45], [7, -4.5, 1.2], [9.5, -5.5, 1.4]]) { const [x, z] = P(a, b); if (cell(x, z) === 0) { berryBush(pl, x, z, q, R); sol.push(x, z, 1.1); } }
+      for (const [a, b] of [[-6.5, .9], [-10, 1.2], [4.5, .9], [8, 1.3]]) cattails(pl, ...P(a, b), R);
+      for (const [a, b] of [[-5, 5.5], [-9, 7], [5.5, 6]]) { const [x, z] = P(a, b); if (cell(x, z) === 2) lily(pl, x, z, R); }
+      for (const [a, b, r] of [[-4, 9, .4], [3.5, 11, 2.6], [-9.5, 12, 5], [6.5, 4.5, 1.2], [-2.5, 15, 3.6]]) { const [x, z] = P(a, b); if (cell(x, z) === 2) fishShade(pl, x, z, r, 1.1); } }
+    const c = W.camp; if (lod && c && ckey(c.x, c.z) === key) { camp(pl, c.x, c.z, R); sol.push(c.x - 3.4, c.z - 2.6, 1.4, c.x + 3.6, c.z - 2.4, 1, c.x - .6, c.z - 1.2, .5, c.x + 2.3, c.z + 1.9, .8); } }
   yield;
   if (acc.count) { const m = acc.mesh(solidMat); m.castShadow = m.receiveShadow = true; group.add(m); }
+  if (pl.count) group.add(pl.mesh(plainMat));
   yield;
   // ----- trees -----
   const pts = [], used = new Set();
@@ -537,7 +590,7 @@ function* buildChunk(cx, cz, lod) {
         if (lod) { put(bl, x + Math.cos(a + 1.9) * Rr * .68, th + Rr * .8, z + Math.sin(a + 1.9) * Rr * .68, a, Rr * .56, Rr * .5, Rr * .56, _col.set(g).offsetHSL(.01, .03, .03).getHex()); put(bl, x + Math.cos(a - 1.8) * Rr * .62, th + Rr * .95, z + Math.sin(a - 1.8) * Rr * .62, a * 2, Rr * .52, Rr * .46, Rr * .52, _col.set(g).offsetHSL(-.01, 0, -.02).getHex()); } }
       else if (kind !== 4 && ty < .86) { const g = pk(DARKS); put(tr, x, 0, z, 0, .4 * s, 1.4, .4 * s); for (let k = 0; k < 3; k++) put(cn, x, 1 + k * 1.5 * s, z, R() * 6, (2.1 - k * .5) * s, 2.6 * s, (2.1 - k * .5) * s, g); }
       else { const g = pk(GREENS), Rr = 1.1 * s; put(bl, x, Rr * .6, z, 0, Rr * 1.2, Rr * .8, Rr * 1.2, g); put(bl, x + Rr * .8, Rr * .45, z + Rr * .3, 0, Rr * .8, Rr * .6, Rr * .8, g); } }
-    for (const m of [tr, bl, cn, sh]) { if (!m.count) { m.dispose(); continue; } m.castShadow = m !== sh; m.userData.shared = true; m.geometry.userData.shared = true; m.frustumCulled = false; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(x0 + CH / 2, 5, z0 + CH / 2), CH); m.frustumCulled = true; group.add(m); }
+    for (const m of [tr, bl, cn, sh]) { if (!m.count) { m.dispose(); continue; } m.castShadow = false; m.userData.shared = true; m.geometry.userData.shared = true; m.frustumCulled = false; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(x0 + CH / 2, 5, z0 + CH / 2), CH); m.frustumCulled = true; group.add(m); }
     foliage = [bl, cn].map(m => m.count ? m : null);
   }
   // ----- street-name blades (one small texture per chunk) -----

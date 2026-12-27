@@ -69,13 +69,13 @@ export function makeKid(look = {}, grown = false) {
   const skin = lam(SKIN[look.skin % SKIN.length || 0]), hair = lam(HAIR[look.hair % HAIR.length || 0]), shirt = lam(SHIRT[look.shirt % SHIRT.length || 0]), pants = lam(PANTS[look.pants % PANTS.length || 0]);
   const u = root.userData = { inner: g, legs: [], arms: [], look, skin };
   for (const s of [-1, 1]) {
-    const pv = new THREE.Group(); pv.position.set(s * .13, .52, 0); add(cap(.1, .26), pants, 0, -.22, 0, pv); add(sph(.13, 12, 8), lam(0xffffff), 0, -.45, .05, pv).scale.set(1, .6, 1.5); g.add(pv); u.legs.push(pv);
+    const pv = new THREE.Group(); pv.position.set(s * .13, .52, 0); add(cap(.078, .27), pants, 0, -.22, 0, pv); add(sph(.13, 12, 8), lam(0xffffff), 0, -.45, .05, pv).scale.set(1, .6, 1.5); g.add(pv); u.legs.push(pv);
     const av = new THREE.Group(); av.position.set(s * .256, 1.02, 0);
     add(sph(.116, 10, 8), shirt, 0, -.04, 0, av).scale.y = 1.2;
-    add(cap(.078, .23), skin, 0, -.22, 0, av); av.rotation.z = s * .22; av.userData.side = s; g.add(av); u.arms.push(av);
+    add(cap(.064, .23), skin, 0, -.22, 0, av); av.rotation.z = s * .22; av.userData.side = s; g.add(av); u.arms.push(av);
   }
   add(cap(.23, .26), shirt, 0, .84, 0, g);
-  const head = new THREE.Group(); head.position.y = 1.5; g.add(head); u.head = head;
+  const head = new THREE.Group(); head.position.y = 1.55; head.scale.setScalar(1.22); g.add(head); u.head = head;      // a large head and thin limbs read well from far away
   add(sph(.33, 24, 18), skin, 0, 0, 0, head);
   add(geo('hair', () => new THREE.SphereGeometry(.35, 24, 18, 0, 6.2832, 0, 1.85)), hair, 0, .04, -.03, head).rotation.x = -.3;
   for (const s of [-1, 1]) { add(sph(.045, 10, 8), lam(0x2a2019), s * .12, 0, .3, head).scale.z = .5; add(sph(.055, 10, 8), lam(0xf7a391), s * .2, -.09, .25, head).scale.set(1, .6, .4); }
@@ -135,7 +135,10 @@ function poseBody(u, anim, t, amt, run) {
       l1.rotation.x = -l0.rotation.x;
       a0.rotation.x = -stride * (.6 + .28 * run);
       a1.rotation.x = -a0.rotation.x;
-      g.position.y = amt ? Math.abs(stride) * (.05 + .025 * run) : Math.sin(t * 2) * .01;
+      g.position.y = amt ? Math.abs(stride) * (.07 + .05 * run) : Math.sin(t * 2) * .012;
+      // Lean into the walk, rock from side to side, and let the head trail a little, so the steps look lively.
+      g.rotation.x = amt * (.1 + .16 * run); g.rotation.z = stride * .06; u.head.rotation.x = -amt * (.06 + .08 * run); u.head.rotation.z = -stride * .05;
+      a0.rotation.z = -.22 - amt * .18; a1.rotation.z = .22 + amt * .18;
     }
   }
   poseStringToy(u, anim, t);

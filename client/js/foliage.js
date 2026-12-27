@@ -69,7 +69,7 @@ export function toned(g, low, high) {
 export function createNearFoliage(scene, shapes, materials, capacity = 3000) {
   const near = shapes.map((shape, i) => {
     const m = new THREE.InstancedMesh(shape, materials[i], capacity);
-    m.name = ['Near leaves', 'Near needles'][i]; m.count = 0; m.castShadow = true; m.frustumCulled = false;
+    m.name = ['Near leaves', 'Near needles'][i]; m.count = 0; m.castShadow = false; m.frustumCulled = false;
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
     scene.add(m); return m;
   });

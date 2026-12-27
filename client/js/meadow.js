@@ -9,7 +9,7 @@ const TAU = 2 * Math.PI;
 const LEAF = C(0x398e50), STEM = C(0x549c4e);
 const BLUE = C(0x425dd7), BLUE_LIGHT = C(0x7186ee), CREAM = C(0xfff4db);
 const RED = C(0xf75c35), ORANGE = C(0xff8550), GOLD = C(0xffdb52);
-const GRASS = [0x60aa42, 0x78bb50, 0x90ce5d, 0x549d47];
+const GRASS = [0x4e9f3a, 0x5cae42, 0x74bf50, 0x468f3a];
 
 // Plant shapes are deliberately simple, with enough relief for side views.
 // Each petal/leaf is a folded, shaded diamond, made of four triangles.
@@ -54,18 +54,17 @@ function firewheel() {
   disc(a, 0, .39, 0, .025, GOLD, 6);
   return a.geometry();
 }
+// A clump of broad, pointed blades that share the greens of the lawn.
 function grass() {
-  const a = new Acc(), base = C(0x7ca34d), tips = C(0xe1f2ac);
-  for (let i = 0; i < 4; i++) {
-    const angle = i * 2.4, dx = Math.cos(angle), dz = Math.sin(angle);
-    const h = .21 + i * .048, spread = .07 + i * .027, width = .036;
-    const baseIndex = a.count;
-    a.v(-dz * width, 0, dx * width, 0, 1, 0, base);
-    a.v(dz * width, 0, -dx * width, 0, 1, 0, base);
-    a.v(dx * spread * .4 - dz * width * .6, h * .58, dz * spread * .4 + dx * width * .6, 0, 1, 0, C(0xc1df94));
-    a.v(dx * spread * .4 + dz * width * .6, h * .58, dz * spread * .4 - dx * width * .6, 0, 1, 0, C(0xc1df94));
-    a.v(dx * spread, h, dz * spread, 0, 1, 0, tips);
-    a.idx.push(baseIndex, baseIndex + 1, baseIndex + 2, baseIndex + 1, baseIndex + 3, baseIndex + 2, baseIndex + 2, baseIndex + 3, baseIndex + 4);
+  const a = new Acc(), base = C(0xb4cfa0), tips = C(0xf4fbe0);
+  for (let i = 0; i < 9; i++) {
+    const angle = i * 2.4, dx = Math.cos(angle), dz = Math.sin(angle), out = .035 * i;
+    const h = .46 - i * .027, spread = .05 + i * .022, width = .042;
+    const x = dx * out, z = dz * out, k = a.count;
+    a.v(x - dz * width, 0, z + dx * width, 0, 1, 0, base);
+    a.v(x + dz * width, 0, z - dx * width, 0, 1, 0, base);
+    a.v(x + dx * spread, h, z + dz * spread, 0, 1, 0, tips);
+    a.idx.push(k, k + 1, k + 2);
   }
   return a.geometry();
 }

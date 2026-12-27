@@ -1,12 +1,13 @@
 // Park rides. Bake each rigid piece into one shared shape, leaving only
 // wheels, pedals and other moving parts separate.
 import * as THREE from 'three';
+import { toon } from './geo.js';
 import { updateKayakWake } from './kayakwake.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Acc, C, appendExtrude, blob, box } from './geo.js';
 
 const shapes = new Map();
-const paint = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+const paint = toon({ vertexColors: true, side: THREE.DoubleSide });
 const tire = C(0x1b2034), ink = C(0x18324a), metal = C(0xabcade), cream = C(0xfff3cb);
 const gold = C(0xffca29), teal = C(0x00a694), red = C(0xf33b43), white = C(0xffffff);
 const sides = [-1, 1], tau = 2 * Math.PI;

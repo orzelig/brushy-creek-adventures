@@ -1,6 +1,6 @@
 // Characters, vehicles and animals. Everything is built from simple rounded shapes – no downloaded art.
 import * as THREE from 'three';
-import { Acc, C, appendExtrude, blob, cyl } from './geo.js';
+import { Acc, C, appendExtrude, blob, cyl, toon } from './geo.js';
 import { FOOT } from './sprint.js';
 import { poseStringToy } from './stringtoys.js';
 import { makeSmallRide } from './smallrides.js';
@@ -14,7 +14,7 @@ export const PANTS = [0x3b5a9a, 0x8a5a3a, 0x444a52, 0xd8508a, 0x2f8f6a];
 export const HATS = ['None', 'Cap', 'Sun hat', 'Bow'];
 
 const mats = new Map();
-export const lam = color => { let m = mats.get(color); if (!m) mats.set(color, m = new THREE.MeshLambertMaterial({ color })); return m; };
+export const lam = color => { let m = mats.get(color); if (!m) mats.set(color, m = toon({ color })); return m; };
 const geos = new Map();
 const geo = (key, make) => { let g = geos.get(key); if (!g) geos.set(key, g = make()); return g; };
 const cap = (r, l) => geo(`c${r},${l}`, () => new THREE.CapsuleGeometry(r, l, 5, 10));
@@ -29,7 +29,7 @@ function add(g, m, x, y, z, parent) { const o = new THREE.Mesh(g, m); o.position
 
 // A little trail pack. Batch the straps, bedroll and compass patch into one
 // shared mesh so a crowd still costs one backpack draw per explorer.
-const packMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+const packMaterial = toon({ vertexColors: true });
 function trailPack() {
   const a = new Acc(), ink = C(0x163950), trim = C(0x244967), gold = C(0xffcd48);
   const part = (w, h, d, r, x, y, z, color) => {

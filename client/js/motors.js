@@ -1,9 +1,10 @@
 // Shared road-vehicle trim. The six car silhouettes and two large vehicles
 // each reuse one detail mesh, two rolling axles and a pair of brake lights.
 import * as THREE from 'three';
+import { toon } from './geo.js';
 import { Acc, C, appendExtrude, box, blob } from './geo.js';
 
-const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
+const paint = toon({ vertexColors: true });
 const enamel = new THREE.MeshBasicMaterial({ vertexColors: true });
 const ink = C(0x152940), silver = C(0xc2e0ed), gold = C(0xffbf23);
 const orange = C(0xff681d), sky = C(0x42dcff), white = C(0xfffcee), red = C(0xff342d);

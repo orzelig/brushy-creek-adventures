@@ -5,6 +5,10 @@ import { hyp } from './util.js';
 
 const _c = new THREE.Color();
 export const C = hex => new THREE.Color(hex);
+// The storybook look: two flat tones of light on every surface, like cut paper.
+export const RAMP = new THREE.DataTexture(new Uint8Array([138, 255]), 2, 1, THREE.RedFormat);
+RAMP.minFilter = RAMP.magFilter = THREE.NearestFilter; RAMP.needsUpdate = true;
+export const toon = options => new THREE.MeshToonMaterial({ gradientMap: RAMP, ...options });
 
 export class Acc {
   constructor() { this.pos = []; this.nor = []; this.col = []; this.idx = []; this.mt = []; this.m = 0; }   // m: surface kind for the detail shader (see world.js)

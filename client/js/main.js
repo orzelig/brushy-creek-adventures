@@ -43,13 +43,13 @@ const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStor
 // ---------- renderer, sky, light ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.domElement.id = 'game'; document.body.prepend(renderer.domElement);
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xcdeaff, 200, 600);
 const camera = new THREE.PerspectiveCamera(50, 1, 1, 3200);
 const sunDir = new THREE.Vector3(0.45, 0.78, 0.43).normalize();
-const sun = new THREE.DirectionalLight(0xfff3dc, 2.5);
+const sun = new THREE.DirectionalLight(0xffecc8, 2.5); sun.shadow.radius = 3;
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 500 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.4;
-const ambient = new THREE.HemisphereLight(0xe2f2ff, 0xc0dfa8, 1.35);
+const ambient = new THREE.HemisphereLight(0xd6e4ff, 0xb4d89a, 1.5);
 scene.add(sun, sun.target, ambient);
 const sky = new THREE.Mesh(new THREE.SphereGeometry(2900, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uT: { value: 0 } },
   vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -77,6 +77,15 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(2900, 32, 16), new THREE.Sha
 #include <colorspace_fragment>
     }` }));
 scene.add(sky);
+// Three rows of far hills give the flat map a horizon. They belong to the sky, so they hide with it indoors and under water.
+const hills = new THREE.Group(); sky.add(hills);
+for (const [radius, height, color, seed] of [[2700, 250, 0xc3e4ee, 1], [2300, 165, 0xa9d9cf, 2.2], [1900, 90, 0x8ccba2, 4]]) {
+  const n = 120, p = [], idx = [];
+  for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, y = height * (.55 + .25 * Math.sin(a * 3 + seed) + .14 * Math.sin(a * 7 + seed * 2.3) + .06 * Math.sin(a * 17 + seed));
+    p.push(Math.cos(a) * radius, -20, Math.sin(a) * radius, Math.cos(a) * radius, y, Math.sin(a) * radius); if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx);
+  hills.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, fog: false, side: THREE.DoubleSide })));
+}
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let updateEvening;
 
@@ -89,7 +98,7 @@ function applyQuality(name) {
   renderer.shadowMap.enabled = !!q.shadow; sun.castShadow = !!q.shadow; if (q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   W.quality.radius = q.radius; W.quality.tufts = q.tufts;
   const far = (q.radius + .5) * W.CH; scene.fog.near = far * .42; scene.fog.far = far; camera.far = 3200;
-  scene.traverse(o => { if (o.material && o.material.isMeshLambertMaterial) o.material.needsUpdate = true; });
+  scene.traverse(o => { if (o.material && (o.material.isMeshLambertMaterial || o.material.isMeshToonMaterial)) o.material.needsUpdate = true; });
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   for (const b of $('qual').children) b.classList.toggle('on', b.dataset.q === name);
 }
@@ -562,6 +571,7 @@ function loop() {
       ? clamp((innerHeight - 440) / 175, .55, 1.7) : 1.7;
     camera.lookAt(me.x, me.y + (dv ? .6 : target), me.z); }
   updateDive(G.t, me, camera);
+  hills.visible = !sunsetOn;
   updateEvening(sunsetOn, me, reducedMotion.matches ? 0 : G.t, renderer.getPixelRatio());
   showGearTag();
   // Like the wall itself, the doorway sign is visible only from inside.

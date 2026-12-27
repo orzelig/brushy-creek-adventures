@@ -504,7 +504,7 @@ cv.addEventListener('wheel', e => { G.cam.dist = clamp(G.cam.dist * (1 + Math.si
 document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('contextmenu', e => e.preventDefault());
 G.solveSum = initSums(resetControls, G.sfx);
 initFossils(G, note, () => $('items').children[3].click(), resetControls);
-let camDist = 8.5, camLift = 0, action = null;
+let camDist = 8.5, camLift = 0, action = null; const camHit = {};
 function refreshAction() {
   action = currentAction();
   const button = $('act');
@@ -570,7 +570,7 @@ function loop() {
     const ride = me.veh?.type || me.ride?.type;
     const extra = ride === 'bus' || ride === 'firetruck' ? 11 : ride === 'car' || ride === 'cab' ? 5.5 : ride ? 2.5 : 0;
     // A wall, a roof or the leaves of a tree: the camera comes in front of it. free distance along the camera line at one pitch:
-    const want = cam.dist + extra, sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), reach = pt => { const cp = Math.cos(pt), sp = Math.sin(pt); for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (!G.in && cell(qx, qz) === 1 && qy < 12 || roof && qy > roof - .5 && me.y < roof) return d - .8; if (!G.in && inCrown(qx, qy, qz)) return d - .4; } return want; };
+    const want = cam.dist + extra, sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), reach = pt => { const cp = Math.cos(pt), sp = Math.sin(pt); for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (!G.in && (cell(qx, qz) === 1 && qy < 12 || d > 1.4 && qy < 6.5 && W.wall(qx, qz, .55, camHit).hit) || roof && qy > roof - .5 && me.y < roof) return d - .8; if (!G.in && inCrown(qx, qy, qz)) return d - .4; } return want; };
     // Outdoors at a wall, the camera first goes up (a steeper view from above) and only then comes near: the kid stays in full view.
     let free = reach(cam.pitch), lift = 0; if (!G.in && free < Math.min(want, 4.5) && !diveK) { let best = free; for (let k = 1; k <= 5; k++) { const pt = Math.min(1.3, cam.pitch + k * .2), f = reach(pt); if (f > best + .3) { best = f; lift = pt - cam.pitch; } if (f >= Math.min(want, 4.5) || pt >= 1.3) break; } }
     camLift += (lift - camLift) * Math.min(1, dt * (lift > camLift ? 7 : 2.5)); if (camLift > .01) free = reach(cam.pitch + camLift);

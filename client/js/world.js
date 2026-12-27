@@ -519,6 +519,25 @@ function signMesh(signs) {
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex })); m.userData.tex = tex; return m;
 }
 
+// One flat face with any number of corners. `out` points away from the inside, so the light falls on the right side.
+const _fa = new THREE.Vector3(), _fb = new THREE.Vector3(), _fn = new THREE.Vector3();
+function face(acc, pts, c, out) {
+  _fa.set(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1], pts[1][2] - pts[0][2]); _fb.set(pts[2][0] - pts[0][0], pts[2][1] - pts[0][1], pts[2][2] - pts[0][2]);
+  _fn.crossVectors(_fa, _fb).normalize(); if (_fn.x * out[0] + _fn.y * out[1] + _fn.z * out[2] < 0) _fn.negate();
+  const s = acc.count; for (const q of pts) acc.v(q[0], q[1], q[2], _fn.x, _fn.y, _fn.z, c);
+  for (let i = 1; i < pts.length - 1; i++) acc.idx.push(s, s + i, s + i + 1);
+}
+// A front gable: a short wing with its own pointed roof and a round window, which gives a plain box the outline of a home.
+function gable(acc, x0, z0, tx, tz, nx, nz, w, h, rise, wall, kind, roofC, trim, glass) {
+  const hw = w / 2, D = .9, e = .35, f = .3, B = -2.6, top = h + rise, low = h - e * rise / hw + .08;
+  const P = (a, y, d) => [x0 + tx * a + nx * d, y, z0 + tz * a + nz * d];
+  acc.m = kind; face(acc, [P(-hw, 0, D), P(hw, 0, D), P(hw, h, D), P(0, top, D), P(-hw, h, D)], wall, [nx, 0, nz]);
+  for (const s of [-1, 1]) face(acc, [P(s * hw, 0, 0), P(s * hw, 0, D), P(s * hw, h, D), P(s * hw, h, 0)], wall, [tx * s, 0, tz * s]);
+  acc.m = 3; for (const s of [-1, 1]) face(acc, [P(0, top + .08, B), P(0, top + .08, D + f), P(s * (hw + e), low, D + f), P(s * (hw + e), low, B)], roofC, [tx * s * .6, 1, tz * s * .6]);
+  acc.m = 0; face(acc, [P(-hw - e, low, B), P(hw + e, low, B), P(0, top + .08, B)], roofC, [-nx, 0, -nz]);
+  for (const s of [-1, 1]) face(acc, [P(s * (hw + e), low, D + f + .01), P(0, top + .08, D + f + .01), P(0, top - .2, D + f + .01), P(s * (hw + e - .1), low - .26, D + f + .01)], trim, [nx, 0, nz]);
+  if (rise > 1.1) { const [x, y, z] = P(0, h + rise * .36, D); blob(acc, x, y, z, .36, .36, .36, trim, 10); blob(acc, x + nx * .13, y, z + nz * .13, .27, .27, .27, glass, 8); }
+}
 // ---------- one house ----------
 function house(acc, b, lod, boards) {
   const p = b.p, n = b.n_, R = rng(b.seed * 2654435761), h = b.h, pk = a => a[Math.floor(R() * a.length)];
@@ -528,7 +547,9 @@ function house(acc, b, lod, boards) {
   const sh = new THREE.Shape(); sh.moveTo(p[0], -p[1]); for (let i = 1; i < n; i++) sh.lineTo(p[i * 2], -p[i * 2 + 1]);
   let rg;
   if (b.big) rg = new THREE.ExtrudeGeometry(sh, { depth: .7, bevelEnabled: true, bevelThickness: .2, bevelSize: .5, bevelOffset: 0, bevelSegments: 1 });
-  else { const ins = Math.min(3.4, b.minD * .36), rh = b.ridge ? clamp(b.ridge - h, .5, ins * 1.25) : ins * .62; rg = new THREE.ExtrudeGeometry(sh, { depth: .05, bevelEnabled: true, bevelThickness: rh, bevelSize: ins + .55, bevelOffset: -ins, bevelSegments: 1 }); }
+  const ins = Math.min(3.4, b.minD * .36), rh = b.ridge ? clamp(b.ridge - h, .5, ins * 1.25) : ins * .62;
+  if (!b.big) { rg = new THREE.ExtrudeGeometry(sh, { depth: .05, bevelEnabled: true, bevelThickness: rh, bevelSize: ins + .55, bevelOffset: -ins, bevelSegments: 1 }); }
+  if (!b.big && lod) { const eaves = new THREE.ExtrudeGeometry(sh, { depth: .16, bevelEnabled: true, bevelThickness: .02, bevelSize: .62, bevelOffset: 0, bevelSegments: 1 }); eaves.translate(0, 0, h - .2); appendExtrude(acc, eaves, C(0xfffaf0)); }
   const roofC = C(lk ? (pk(ROOFS), lk.roof) : b.big ? pk([0xb9bec6, 0xa8adb5, 0xc7b9a6]) : pk(ROOFS)); rg.translate(0, 0, h); acc.m = b.big ? 0 : 3; appendExtrude(acc, rg, roofC); acc.m = 0;
   if (b.big) { for (let k = 0; k < Math.min(4, b.area / 400); k++) { const a = R() * 6.28, r = R() * b.minD * .25; box(acc, b.cx + Math.cos(a) * r, h + 1.3, b.cz + Math.sin(a) * r, 2.2, 1.2, 1.8, R() * 3, C(0xd0d4d8)); } }
   else if (R() < .6) box(acc, b.cx + (R() - .5) * b.minD * .3, h + 1.2, b.cz + (R() - .5) * b.minD * .3, .8, 2.6, .8, 0, C(0xb5654a));
@@ -538,9 +559,12 @@ function house(acc, b, lod, boards) {
   for (let i = 0; i < n; i++) {
     const ax = p[i * 2], az = p[i * 2 + 1], dx = p[i * 2 + 2] - ax, dz = p[i * 2 + 3] - az, L = hyp(dx, dz); if (L < 2.8) continue;
     const nx = dz / L * b.sgn, nz = -dx / L * b.sgn, rot = -Math.atan2(dz, dx), k = Math.max(1, Math.floor(L / 3.3)), front = i === b.front;
-    for (let j = 0; j < k; j++) { const t = (j + .5) / k, x = ax + dx * t + nx * .04, z = az + dz * t + nz * .04;
+    const doorAt = Math.min(k - 1, Math.max(1, Math.floor(k / 2))), wing = front && !b.big && k > 2 && b.seed % 4 ? (doorAt + 1 < k ? doorAt + 1 : doorAt - 1) : -1;
+    for (let j = 0; j < k; j++) { const t = (j + .5) / k, out = j === wing ? .94 : .04, x = ax + dx * t + nx * out, z = az + dz * t + nz * out;
+      if (j === wing) { const w = Math.min(L / k * .96, 4.8); gable(acc, ax + dx * t, az + dz * t, dx / L, dz / L, nx, nz, w, h, Math.min(w * .38, rh + .45), wc, lk || b.seed % 3 === 0 ? 2 : 1, roofC, trim, glass); }
       if (front && !b.big && !b.nodrive && k > 1 && j === 0) { box(acc, x, 1.25, z, 2.9, 2.5, .16, rot, white); box(acc, x, 1.15, z, lk ? 4.6 : 2.6, 2.3, .22, rot, garC); for (let s = 0; s < 3; s++) box(acc, x, .6 + s * .55, z, lk ? 4.6 : 2.6, .05, .26, rot, C(garC).multiplyScalar(.82)); if (lk && lk.star && boards) boards.push({ x: x + nx * .2, y: 3.9, z: z + nz * .2, nx, nz, w: 3.2, h: .6, text: '★', bg: '#' + wc.getHexString(THREE.SRGBColorSpace), fg: '#2a2622' }); continue; }
-      if (front && j === Math.min(k - 1, Math.max(1, Math.floor(k / 2)))) { box(acc, x, 1.15, z, 1.5, 2.3, .16, rot, white); box(acc, x, 1.05, z, 1.15, 2.1, .24, rot, doorC); box(acc, x + nx * .7, .1, z + nz * .7, 1.8, .2, 1.3, rot, C(0xd8d4c8)); blob(acc, x + nx * .16 + dx / L * .4, 1.05, z + nz * .16 + dz / L * .4, .07, .07, .07, K.yellow, 6);
+      if (front && j === Math.min(k - 1, Math.max(1, Math.floor(k / 2)))) { box(acc, x, 1.15, z, 1.5, 2.3, .16, rot, white); box(acc, x, 1.05, z, 1.15, 2.1, .24, rot, doorC); box(acc, x + nx * .7, .1, z + nz * .7, 1.8, .2, 1.3, rot, C(0xd8d4c8));
+        if (!b.big) for (let q = 0; q < 4; q++) { const sx = x + nx * (2.1 + q * 1.3) + dx / L * (q % 2 ? .22 : -.22), sz = z + nz * (2.1 + q * 1.3) + dz / L * (q % 2 ? .22 : -.22); if (cell(sx, sz) === 0) { disc(acc, sx + .06, .2, sz + .08, .56, C(0x4d9a3c), 8); disc(acc, sx, .215, sz, .5, C(0xd8cfbb), 8); } } blob(acc, x + nx * .16 + dx / L * .4, 1.05, z + nz * .16 + dz / L * .4, .07, .07, .07, K.yellow, 6);
         if (!b.big) { acc.m = 3; box(acc, x + nx * .85, 2.72, z + nz * .85, 2.5, .16, 1.9, rot, roofC); acc.m = 0; for (const s of [-1.05, 1.05]) cyl(acc, x + nx * 1.6 + dx / L * s, .2, z + nz * 1.6 + dz / L * s, .09, .09, 2.45, white, 8); for (const s of [-1.5, 1.5]) cyl(acc, x + nx * .5 + dx / L * s, 0, z + nz * .5 + dz / L * s, .22, .17, .4, C(0xb5654a), 8), blob(acc, x + nx * .5 + dx / L * s, .6, z + nz * .5 + dz / L * s, .3, .28, .3, C(s > 0 ? 0x4a9f3f : 0x57ad45), 8); }
         continue; }
       for (let y = 1.75; y < h - 1; y += 3.2) { box(acc, x, y, z, 1.25, 1.35, .18, rot, white); box(acc, x, y, z, .95, 1.05, .24, rot, glass); box(acc, x, y, z, .06, 1.05, .28, rot, white); box(acc, x, y + .05, z, .95, .05, .28, rot, white); box(acc, x + nx * .08, y - .7, z + nz * .08, 1.45, .09, .3, rot, white);

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { startTune, poseBreathToy, BUBBLE_LIMIT, soapFilm } from './breath.js';
 import { LOOP, LOOP_TIME, launchKite, flyKite } from './kite.js';
 import { FOOT, RUN_DELAY, runTime, runBoost } from './sprint.js';
+import * as S from './solids.js';
 import { W, cell, nearest, parkAt, zoneAt, whereAmI, textSprite, BOUNDS } from './world.js';
 import { THINGS, TOOLS, ALL, TOTAL, thingsDone as countThings } from './things.js';
 import { removeDrawing, removeKite, removeThrow } from './effects.js';
@@ -802,7 +803,7 @@ const LEAP = .8, CLIMB = 1.1, DUNK = .8;
 const dunk = me => { const k = (G.t - (me.dunkAt ?? -9)) / DUNK; return k > 0 && k < 1 ? .95 * Math.sin(Math.PI * Math.sqrt(k)) : 0; };
 function waterMoves(me, mag) {
   if (me.veh || me.sit || G.in) { me.wet = false; me.leap = me.climb = null; return; }
-  if (me.leap || me.climb) return;
+  if (me.leap || me.climb || me.up) return;
   const c0 = wcell(me.x, me.z), fx = Math.sin(me.h), fz = Math.cos(me.h);
   if (me.wet && c0 !== 2) me.wet = false;                                   // carried out of the water some other way
   if (!me.wet) {
@@ -834,9 +835,9 @@ function waterPath(me) {
 // The soft shade stays on the ground or on the water while the body jumps, and it is the dark shape of the body under a swimmer.
 function groundShade(m, x, z, y, anim, speed, riding) {
   const s = m.userData.shade; if (!s) return; let py = .03, sx = .44, sz = .44, pz = 0;
-  if (!riding) { const c = wcell(x, z), water = c === 2 && W.open(x, z), gy = water ? .15 : c === 3 ? .2 : c === 5 ? .67 : LAWN;
+  if (!riding) { const c = wcell(x, z), water = c === 2 && W.open(x, z), gy = water ? .15 : Math.max(c === 3 ? .2 : c === 5 ? .67 : LAWN, G.in ? -1 : shapeFloor(x, z, y, .05));
     if (anim === 2 || anim === 18) { const w = Math.max(0, Math.min(1, (speed / 4 - .06) / .22)); py = .18 - y; sx = .4; sz = .4 + .45 * w; pz = .7 * w; }
-    else if (anim === 41 || water || y > gy + .08) { const lift = Math.max(0, y - gy); py = gy + .03 - y; sx = sz = .44 * Math.max(.55, 1 - lift * .3); } }
+    else if (anim === 41 || anim === 42 || anim === 43 || water || y > gy + .08) { const lift = Math.max(0, y - gy); py = gy + .03 - y; sx = sz = .44 * Math.max(.55, 1 - lift * .3); } }
   s.position.set(0, py, pz); s.scale.set(sx, 1, sz);
 }
 // Splashes: drops that fly up and fall, and rings that widen on the water. A wake follows a swimmer. All of it stays on open water.
@@ -887,14 +888,52 @@ function canGo(x, z) {
 // ---------- bumping into things ----------
 // Everything solid is treated as one or more circles on the ground: tree trunks, lamp posts, parked cars, traffic, friends…
 const _cs = [];
+// ---------- standing on things, and climbing them ----------
+// Things that do not move have a shape and a height (solids.js). A kid on foot stands on a thing that is at the feet or below,
+// walks up a small step, is kept out of a higher thing, and climbs onto it after a short push against it.
+const _ss = [], _po = {}, _ts = {}, HOP = .5, MANTLE = 1.05;
+// The highest top that feet at height y can stand on at this point, or -1. It reads the lists of the chunks, so it works for friends too.
+function shapeFloor(x, z, y, step) {
+  const CH = W.CH, cx = Math.floor(x / CH), cz = Math.floor(z / CH), ux = x - cx * CH, uz = z - cz * CH; let f = -1;
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { if (a < 0 && ux > 4 || a > 0 && ux < CH - 4 || b < 0 && uz > 4 || b > 0 && uz < CH - 4) continue; const l = W.solids.get((cx + a) + ',' + (cz + b)); if (l) f = Math.max(f, S.floorAt(l, x, z, y, step)); }
+  return f;
+}
+// How high the edge in front of a kid is above the feet. A friend's climb uses it for the hands.
+function riseAhead(o) { for (const d of [.5, .75, 1]) { const f = shapeFloor(o.x + Math.sin(o.h) * d, o.z + Math.cos(o.h) * d, o.y + S.REACH, 0); if (f - o.y > S.STEP) return f - o.y; } return .8; }
+// Keep the body out of each thing that is higher than the feet. me.lean is the thing that the kid pushes against, if a kid can stand on it.
+function bumpShapes(me, fx, fz) {
+  const grounded = (me.lift ?? 0) < .03, step = grounded ? S.STEP : .05; let hard = 0;
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < _ss.length; i += S.N) { if (!S.pushOut(_ss, i, me.x, me.z, .33, me.y, step, _po)) continue;
+    const push = Math.min(_po.d, .6), into = -(fx * _po.nx + fz * _po.nz);
+    if (canGo(me.x + _po.nx * push, me.z + _po.nz * push)) { me.x += _po.nx * push; me.z += _po.nz * push; }
+    if (!pass && into > .25) { hard = Math.max(hard, me.speed * into); if (into > .55 && grounded && S.standable(_ss, i) && (!me.lean || into > me.lean.into)) me.lean = { i, nx: _po.nx, nz: _po.nz, into }; } }
+  return hard;
+}
+// Start the way up onto the thing that the kid pushes against: a hop onto a low thing, a climb with the hands onto a high one.
+function startUp(me) {
+  const L = me.lean, i = L.i;
+  for (const inset of [.62, .48]) { S.topSpot(_ss, i, me.x, me.z, L.nx, L.nz, _ts, inset); const rise = _ts.y - me.y; if (!(rise > S.STEP && rise <= S.REACH)) return;
+    let free = canGo(_ts.x, _ts.z) && !W.wall(_ts.x, _ts.z, .5, _wall).hit; for (let j = 0; free && j < _ss.length; j += S.N) if (j !== i && S.pushOut(_ss, j, _ts.x, _ts.z, .2, _ts.y, S.STEP, _po)) free = false;      // something stands on it
+    if (!free) continue;
+    me.up = { t: G.t, x: me.x, z: me.z, y: me.y, dx: _ts.x - me.x, dz: _ts.z - me.z, to: _ts.y, h: Math.atan2(-L.nx, -L.nz), anim: rise > .62 ? 43 : 42 }; me.model.userData.rise = rise; me.vy = 0; if (me.up.anim === 42) G.sfx('jump'); return; }
+}
+// While the way up runs, it carries the player along its own path. Returns the height, or null.
+function upPath(me) {
+  const U = me.up; if (!U) return null; const sm = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }, k = Math.min(1, (G.t - U.t) / (U.anim === 43 ? MANTLE : HOP)), rise = U.to - U.y; let go, y;
+  if (U.anim === 43) { go = sm((k - .5) / .42); y = U.y + rise * sm((k - .18) / .42); }                       // hands on the edge, the body goes up, then over the edge
+  else { const q = Math.max(0, (k - .2) / .8); go = sm(q / .85); y = U.y + rise * sm(q / .6) + .14 * Math.sin(Math.PI * Math.min(1, q / .9)); }      // bend the knees, then one hop up
+  me.x = U.x + U.dx * go; me.z = U.z + U.dz * go; me.h = U.h; me.speed = 0;
+  if (k >= 1) { me.up = null; return U.to; }
+  return y;
+}
 function vehCircles(type, x, z, h) {
   if (VEH[type].long) { const sx = Math.sin(h), sz = Math.cos(h); for (const k of XL) _cs.push(x + sx * k, z + sz * k, 1.25); }
   else if (VEH[type].big) { const sx = Math.sin(h) * 1.35, sz = Math.cos(h) * 1.35; _cs.push(x - sx, z - sz, 1, x, z, 1, x + sx, z + sz, 1); }
   else if (type === 'trolley') _cs.push(x + Math.sin(h), z + Math.cos(h), .45); else _cs.push(x, z, type === 'cart' ? .85 : type === 'kayak' ? .6 : .38);
 }
 function gather(x, z, R) {
-  _cs.length = 0; const me = G.me, CH = W.CH;
-  for (let cz = Math.floor((z - R) / CH); cz <= Math.floor((z + R) / CH); cz++) for (let cx = Math.floor((x - R) / CH); cx <= Math.floor((x + R) / CH); cx++) { const a = W.solids.get(cx + ',' + cz); if (a) for (let i = 0; i < a.length; i += 3) if (Math.abs(a[i] - x) < R && Math.abs(a[i + 1] - z) < R) _cs.push(a[i], a[i + 1], a[i + 2]); }
+  _cs.length = 0; _ss.length = 0; const me = G.me, CH = W.CH, shapes = !me.veh && !G.in;      // a kid on foot meets the real shapes; wheels meet circles
+  for (let cz = Math.floor((z - R) / CH); cz <= Math.floor((z + R) / CH); cz++) for (let cx = Math.floor((x - R) / CH); cx <= Math.floor((x + R) / CH); cx++) { const a = W.solids.get(cx + ',' + cz); if (a) for (let i = 0; i < a.length; i += S.N) if (Math.abs(a[i] - x) < R && Math.abs(a[i + 1] - z) < R) { if (shapes) for (let j = 0; j < S.N; j++) _ss.push(a[i + j]); else S.circles(a, i, _cs); } }
   for (const e of nearEnts) if (!e.holder && e !== me.veh && Math.abs(e.x - x) < R + 3 && Math.abs(e.z - z) < R + 3) vehCircles(e.type, e.x, e.z, e.h);
   for (const c of cars) if (c.r && Math.abs(c.x - x) < R + 3 && Math.abs(c.z - z) < R + 3) vehCircles('car', c.x, c.z, c.h);
   for (const o of G.others.values()) if (o.has && !o.ride && Math.abs(o.x - x) < R + 3 && Math.abs(o.z - z) < R + 3) { const ent = o.v ? G.ents.get(o.v) : null; if (ent) vehCircles(ent.type, o.x, o.z, o.h); else _cs.push(o.x, o.z, .33); }
@@ -905,13 +944,14 @@ function thud(v) { const me = G.me; if (G.t < (me.thudT || 0)) return; me.thudT 
 const ONE = [0], LONG = [-1.35, 0, 1.35], XL = [-3.2, -1.6, 0, 1.6, 3.2, 4.8];
 function bump() {
   const me = G.me, type = me.veh ? me.veh.type : '', big = !!type && VEH[type].big, lg = big && VEH[type].long, offs = lg ? XL : big ? LONG : ONE, r = lg ? 1.25 : big ? 1 : type === 'cart' ? .85 : type ? .42 : .33;
-  gather(me.x, me.z, 7); if (!_cs.length) { if (!type && !G.in) { W.wall(me.x, me.z, .62, _wall); if (_wall.hit && canGo(_wall.x, _wall.z)) { me.x = _wall.x; me.z = _wall.z; } } return; } const fx = Math.sin(me.h), fz = Math.cos(me.h); let hard = 0;
+  gather(me.x, me.z, 7); me.lean = null; const fx = Math.sin(me.h), fz = Math.cos(me.h); let hard = 0;
   for (let pass = 0; pass < 2; pass++) for (const k of offs) { const cx = me.x + fx * k, cz = me.z + fz * k;
     for (let i = 0; i < _cs.length; i += 3) { const dx = cx - _cs[i], dz = cz - _cs[i + 1], rr = r + _cs[i + 2], d2 = dx * dx + dz * dz; if (d2 >= rr * rr) continue;
       if (!type && me.y > .9 && _cs[i + 2] < .3) continue;                     // you can jump over small things
       const d = Math.sqrt(d2) || .001, nx = dx / d, nz = dz / d, push = Math.min(rr - d, .6), into = (me.reversing ? 1 : -1) * (fx * nx + fz * nz);
       if (canGo(me.x + nx * push, me.z + nz * push)) { me.x += nx * push; me.z += nz * push; }
       if (into > .25 && !pass) { hard = Math.max(hard, me.speed * into); me.speed *= 1 - Math.min(1, into) * (type ? .55 : .3); } } }
+  if (!type && !G.in && !me.up) hard = Math.max(hard, bumpShapes(me, fx, fz));
   if (hard > 4) thud(hard);
   if (!type && !G.in) { W.wall(me.x, me.z, .62, _wall); if (_wall.hit && canGo(_wall.x, _wall.z)) { me.x = _wall.x; me.z = _wall.z; } }      // the full body stays out of walls and window sills
 }
@@ -951,6 +991,7 @@ function updateMe(dt) {
   if (me.sit) { if (mag > .45 || inp.jump) { me.sit = null; } else mag = 0; }
   if (me.fish && mag > .3) stopFishing();
   if (me.busy > 0) { me.busy -= dt; mag = 0; if (me.busy <= 0 && me.digging) digDone(); if (me.busy <= 0 && me.then) { const f = me.then; me.then = null; f(); } }
+  if (me.up) { mag = 0; me.speed = 0; }                      // on the way up onto a thing
   const spec = me.veh ? VEH[me.veh.type] : null, c0 = wcell(me.x, me.z);
   waterMoves(me, mag);
   let swimming = !me.veh && c0 === 2 && !!me.wet;
@@ -985,26 +1026,29 @@ function updateMe(dt) {
       if (i + 1 < steps) bump();
     }
   }
-  if (!me.sit && !(spec && spec.auto)) bump();
+  me.lean = null; if (!me.sit && !(spec && spec.auto)) bump();
+  if (!spec && !swimming && !G.in && dt > 0) me.speed = Math.min(me.speed, hyp(me.x - x0, me.z - z0) / dt + .3);      // a kid that a thing holds back does not walk on the spot
+  if (me.lean && mag > .5 && !spec && !swimming && !me.up && !me.sit && !me.leap && !me.climb && !(me.busy > 0)) { me.leanT = (me.leanT || 0) + dt; if (me.leanT > .18) { me.leanT = 0; startUp(me); } } else me.leanT = 0;
   if (me.runTime && hyp(me.x - x0, me.z - z0) < 3 * dt) me.runTime = 0;
   if (me.veh) { me.veh.x = me.x; me.veh.z = me.z; me.veh.h = me.h; }
-  const moved = waterPath(me); if (!swimming && !me.veh && !me.leap && me.wet && wcell(me.x, me.z) === 2) swimming = true;      // the jump ended in the water during this frame
-  const c = wcell(me.x, me.z), ground = me.sit ? (me.sit.k === 'swing' ? .75 : .3) : me.veh ? (spec.water ? .08 : c === 3 ? .2 : c === 5 ? .67 : .03) : swimming ? .05 - me.depth - dunk(me) : G.in ? .02 : c === 3 ? .2 : c === 5 ? .67 : LAWN;
+  const moved = waterPath(me) ?? upPath(me); if (!swimming && !me.veh && !me.leap && me.wet && wcell(me.x, me.z) === 2) swimming = true;      // the jump ended in the water during this frame
+  const c = wcell(me.x, me.z), ground = me.sit ? (me.sit.k === 'swing' ? .75 : .3) : me.veh ? (spec.water ? .08 : c === 3 ? .2 : c === 5 ? .67 : .03) : swimming ? .05 - me.depth - dunk(me) : G.in ? .02 : Math.max(c === 3 ? .2 : c === 5 ? .67 : LAWN, S.floorAt(_ss, me.x, me.z, me.y, (me.lift ?? 0) < .03 ? S.STEP : .05));      // on foot: the ground, or the top of the thing below the feet
   if (inp.jump && me.veh && !spec.auto && me.y <= ground + .05) { const q = thingFor(me.veh.type === 'firetruck' ? 'horn' : me.veh.type); if (spec.long) G.sfx('horn', .5); if (q) { doThing(q, true); if (me.veh.type === 'board' || me.veh.type === 'scooter') me.vy = 4.6; } }
   if (inp.jump && swimming) toggleDive();                    // in the water the Jump button dives and comes back up
-  if (inp.jump && !me.veh && !swimming && !me.sit && !me.leap && !me.climb && me.y <= ground + .02) { me.vy = 6.8; G.sfx('jump'); } inp.jump = false;
+  if (inp.jump && !me.veh && !swimming && !me.sit && !me.leap && !me.climb && !me.up && me.y <= ground + .02) { me.vy = 6.8; G.sfx('jump'); } inp.jump = false;
   if (me.veh && !spec.auto) {
     const kind = me.veh.type === 'firetruck' ? 'horn' : me.veh.type;
     G.jumpLabel = rideLabel(kind, (thingIx[kind] || 0) % THINGS[kind].list.length);
   } else G.jumpLabel = swimming ? (me.dive ? 'Surface' : 'Dive') : 'Jump';
   me.vy -= 19 * dt; me.y += me.vy * dt; if (me.y <= ground) { me.y += (ground - me.y) * Math.min(1, dt * 14); if (me.y < ground - .6) me.y = ground - .6; me.vy = Math.max(0, me.vy); }
   if (moved !== null) { me.y = moved; me.vy = 0; }
+  me.lift = me.y - ground;
   if (me.emote?.toy && (me.veh || me.sit || swimming)) me.emote = null;
   if (me.emote && (G.t > me.emote.until || (mag > .2 && !me.emote.toy))) {
     if (me.emote.toy) finishTrick(me.emote.toy);
     me.emote = null;
   }
-  me.anim = me.leap ? 40 : me.climb ? 41 : me.sit ? (me.sit.k === 'swing' ? 4 : 3) : me.veh ? spec.anim : swimming ? (me.emote ? me.emote.anim : me.depth > .4 ? 18 : 2) : me.digging ? 8 : me.fish ? 11 : me.emote ? me.emote.anim : 0;
+  me.anim = me.leap ? 40 : me.climb ? 41 : me.up ? me.up.anim : me.sit ? (me.sit.k === 'swing' ? 4 : 3) : me.veh ? spec.anim : swimming ? (me.emote ? me.emote.anim : me.depth > .4 ? 18 : 2) : me.digging ? 8 : me.fish ? 11 : me.emote ? me.emote.anim : 0;
   me.model.position.set(me.x, me.y + (spec ? spec.seat : 0), me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed, !spec);
   if (swimming && !me.leap && !me.climb) { const want = ((me.dive ? 2.75 : 0) - me.depth) / 2.75; me.tip = (me.tip || 0) + (want - (me.tip || 0)) * Math.min(1, dt * 6); me.model.userData.inner.rotation.x += me.tip * .95; } else me.tip = 0;      // a dive goes head first, and the way up to the surface is head first too
   { const up = me.y - ground, foot = !spec && !swimming && !me.sit && me.anim === 0; if (foot && me.wasUp > .2 && up < .03) me.land = 1; me.wasUp = foot ? up : 0; me.land = Math.max(0, (me.land || 0) - dt * 4); if (foot) airPose(me.model, up, me.vy, me.land); }      // a jump has its own pose, and the knees give at the landing
@@ -1059,7 +1103,7 @@ function updateOthers(dt) {
     if ((o.ride || 0) !== (o.wasRide || 0)) { falcon(o.ride || o.wasRide); o.wasRide = o.ride || 0; }
     if (o.ride && !ent) { const re = G.ents.get(o.ride), me = G.me; let d = me.veh && me.veh.id === o.ride ? me : null; if (!d) for (const q of G.others.values()) if (q.v === o.ride) d = q; if (d && re && SEATS[re.type]) { seatAt(d, re.type, o.seat, o); o.h = d.h; o.y = d.y; type = re.type; } }      // a passenger sits beside whoever drives
     if (o.emote && G.t > o.emote.until) o.emote = null;
-    o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed, !type); if (!type && !o.anim && !o.emote) { const oc = cell(o.x, o.z), up = o.y - (oc === 3 ? .2 : oc === 5 ? .67 : LAWN), vy = (o.y - (o.py ?? o.y)) / Math.max(dt, .001); if (o.wasUp > .2 && up < .04) o.land = 1; o.wasUp = up; o.land = Math.max(0, (o.land || 0) - dt * 4); if (oc !== 2) airPose(o.model, up, vy, o.land); } o.py = o.y; groundShade(o.model, o.x, o.z, o.y, o.anim || 0, o.speed, !!type); setHand(o, o.item);
+    o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; if ((o.anim === 42 || o.anim === 43) && o.upAnim !== o.anim) o.model.userData.rise = riseAhead(o); o.upAnim = o.anim; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed, !type); if (!type && !o.anim && !o.emote) { const oc = cell(o.x, o.z), up = o.y - Math.max(oc === 3 ? .2 : oc === 5 ? .67 : LAWN, G.in ? -1 : shapeFloor(o.x, o.z, o.y, .12)), vy = (o.y - (o.py ?? o.y)) / Math.max(dt, .001); if (o.wasUp > .2 && up < .04) o.land = 1; o.wasUp = up; o.land = Math.max(0, (o.land || 0) - dt * 4); if (oc !== 2) airPose(o.model, up, vy, o.land); } o.py = o.y; groundShade(o.model, o.x, o.z, o.y, o.anim || 0, o.speed, !!type); setHand(o, o.item);
     if (o.ride && !ent && type) poseMotorSeat(o.model, type);
     updateMotor(o, G.t, dt);
     poseSmallRide(o, G.t, dt);

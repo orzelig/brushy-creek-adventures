@@ -137,7 +137,7 @@ function hum(v, on) { if (!actx || actx.state !== 'running') return; if (!eng) {
   const t = actx.currentTime, sp = Math.min(1, Math.abs(v) / 20); eng.g.gain.setTargetAtTime(on && soundOn ? .025 + sp * .06 : 0, t, .12); eng.a.frequency.setTargetAtTime(110 + sp * 170, t, .1); eng.b.frequency.setTargetAtTime(420 + sp * 900, t, .1); }
 let stepT = 0, birdT = 6;
 function ambience(dt) { const me = G.me, drive = !!(me.veh && (me.veh.type === 'car' || me.veh.type === 'cab' || me.veh.type === 'cart' || me.veh.type === 'bus' || me.veh.type === 'firetruck')); hum(me.auto ? me.auto.v : me.speed, playing && drive);
-  if (!playing) return; if (!me.veh && !me.sit && me.speed > 1.5 && me.y < .8 && cell(me.x, me.z) !== 2) { stepT -= dt * me.speed / 6.2; if (stepT <= 0) { stepT = .3; G.sfx('step'); } }
+  if (!playing) return; if (!me.veh && !me.sit && me.speed > 1.5 && (me.lift ?? 0) < .3 && cell(me.x, me.z) !== 2) { stepT -= dt * me.speed / 6.2; if (stepT <= 0) { stepT = .3; G.sfx('step'); } }
   birdT -= dt; if (birdT <= 0) { birdT = 5 + Math.random() * 9; const n = 2 + Math.floor(Math.random() * 3); for (let k = 0; k < n; k++) setTimeout(() => G.sfx('chirp', .35), k * 120); } }
 
 // ---------- toasts ----------

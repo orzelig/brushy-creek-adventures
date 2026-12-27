@@ -14,10 +14,11 @@ import { Acc } from './geo.js';
 import { hoopRim } from './sporttargets.js';
 import { makeVehicle } from './models.js';
 import { G, thing } from './game.js';
-import { lam, poseKid } from './models.js';
+import { lam, poseKid, bendLeg } from './models.js';
 import { angDiff } from './util.js';
 import { reach, toKid, handAt } from './acts.js';
 import { cafe } from './cafe.js';
+import { fire } from './fire.js';
 
 const UNIT = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(.5, .5, 1, 16), SHAPES = { box: UNIT, cyl: new THREE.CylinderGeometry(.5, .5, 1, 20), ball: new THREE.SphereGeometry(.5, 16, 12), cone: new THREE.ConeGeometry(.5, 1, 20), ring: new THREE.TorusGeometry(.5, .08, 8, 20), dome: new THREE.SphereGeometry(.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), wedge: new THREE.CylinderGeometry(.5, .5, 1, 6, 1, false, 0, Math.PI / 4) }, mats = new Map(), BG = new THREE.Color(0x20242c);
 const mat = lam;          // the same flat two-tone paint as the world outside
@@ -36,7 +37,7 @@ function kit(w, d) {
     seat(x, z, r) { K.seats.push({ k: 'bench', x, z, r }); },
     station(x, z, r, label, fn) { K.stations.push({ x, z, r, label, fn }); },
     table(x, z, sx, sz, c = WOOD) { K.solid(x, z, sx, sz); K.box(x, .68, z, sx, .08, sz, c); K.box(x, 0, z, Math.min(.5, sx * .3), .68, Math.min(.5, sz * .3), DARK); },
-    chair(x, z, r, c = 0x3f8fe0) { K.box(x, 0, z, .5, .34, .5, c); K.seat(x, z, r); },
+    chair(x, z, r, c = 0x3f8fe0) { const o = K.group(x, 0, z); o.rotation.y = r; K.part('box', c, 0, .34, 0, [.46, .06, .46], o); K.part('box', c, 0, .64, -.21, [.44, .46, .05], o); for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) K.part('box', DARK, a * .19, .155, b * .19, [.04, .31, .04], o); K.seat(x, z, r); },
     // ----- things with a real shape, things that move, and activities (see acts.js and cafe.js) -----
     // K.part('box', colour, x, y, z, [wide, high, deep], parent)   shapes: box, cyl, ball, cone, ring. x, y, z is the middle of the part.
     part(shape, c, x, y, z, s = [1, 1, 1], parent = g) { const m = new THREE.Mesh(SHAPES[shape], typeof c === 'number' ? lam(c) : c); m.position.set(x, y, z); m.scale.set(s[0], s[1], s[2]); parent.add(m); return m; },
@@ -98,20 +99,7 @@ function shop(K) {
   K.reset = () => { st.got.clear(); st.list = FOOD.map(f => f[0]).sort(() => Math.random() - .5).slice(0, 4); };
   K.hello = () => 'Shopping list: ' + st.list.join(', ') + '. Find them, then pay at the checkout!';
 }
-// ---------- 2. a fire station ----------
-function fire(K) {
-  shell(K, 0xb9bcc0, 0xe6dccb);
-  const truck = makeVehicle('firetruck'); truck.position.set(-6, 0, 8.5); K.g.add(truck); K.solid(-6, 8.5, 2.9, 8.2); K.spots.push({ k: 'horn', x: -3.5, z: 9.5, r: 2.2 });
-  for (const z of [3, 14]) K.box(-6, 0, z, 5, .02, .25, 0xffd23f);
-  K.cyl(4, 0, 5, .07, 3.6, 0xd9b24a); K.cyl(4, 0, 5, .7, .05, 0x8a8f98); K.solid(4, 5, .3, .3);
-  K.station(4, 5, 1.7, () => G.in.pole ? null : 'Slide down the pole', () => { G.in.pole = { x: G.in.ox + 4.65, z: G.in.oz + 5, t: 1.3 }; G.sfx('jump'); thing('in_pole', 0); });
-  K.block(11.3, 6, 1, .45, 4.4, WOOD); for (let i = 0; i < 4; i++) { K.box(11.6, 1.1, 4.4 + i * 1.05, .25, 1.1, .7, 0xe8b730); K.box(11.5, 2.3, 4.4 + i * 1.05, .42, .26, .42, 0xd8342c); K.box(11.1, .45, 4.4 + i * 1.05, .34, .4, .3, 0x25252b); } K.sign('Gear', 11.3, 3, 6, .6); K.spot('in_gear', 9.9, 6, 2);
-  K.cyl(0, 2.1, .25, .32, .22, 0xd9b24a).rotation.x = Math.PI / 2; K.sign('Alarm', 0, 2.9, .3, .6); K.spot('in_firebell', 0, 1.6, 1.7);
-  for (const x of [8.2, 10.9]) { K.block(x, 1.3, 1.1, .5, 2.2, 0x5b6470); K.box(x, .5, 1.3, 1, .16, 2.1, 0x7fb2e0); K.box(x, 1.5, 1.3, 1.1, .12, 2.2, 0x5b6470); K.box(x, 1.62, 1.3, 1, .16, 2.1, 0xe07a7a); for (const s of [-1, 1]) K.box(x + s * .5, 0, 2.35, .08, 1.7, .08, 0x5b6470); } K.spot('in_bunk', 9.5, 3.4, 1.8);
-  K.table(5, 13, 4.2, 1.2); for (let i = 0; i < 3; i++) { K.chair(3.6 + i * 1.4, 11.8, 0, 0xd8342c); K.chair(3.6 + i * 1.4, 14.2, Math.PI, 0xd8342c); }
-  K.block(11.3, 12.5, 1, .95, 2.6, STEEL); K.cyl(11.3, .95, 12.2, .32, .3, 0x8a4b2a); K.sign('Kitchen', 11.3, 2.5, 12.5, .6); K.spot('in_firekitchen', 9.9, 12.5, 1.8);
-  K.hello = () => 'Slide down the pole, ring the alarm bell and try on the gear!';
-}
+// 2. a fire station: see fire.js
 // ---------- 3. a school ----------
 function school(K) {
   shell(K, 0xd9d2c0, 0xf2ecd8);
@@ -171,7 +159,7 @@ export function goIn(e) {
   sky.visible = false; W.ground.visible = false; scene.background = BG; G.sfx('pop'); G.toast(`Welcome to ${e.n}! ` + K.hello());
 }
 export function goOut() {
-  const R = G.in; if (!R) return; endAct(G.me, false);
+  const R = G.in; if (!R) return; endAct(G.me, false); unwear(G.me); G.me.y = .02;
   for (const list of [W.spots, W.sitSpots]) for (let i = list.length - 1; i >= 0; i--) if (list[i].ind) list.splice(i, 1);
   R.K.g.visible = false; sky.visible = true; W.ground.visible = true; scene.background = R.bg; G.in = null;
   standAtDoor(R.back);
@@ -213,8 +201,6 @@ export function indoorAction() {
 export function updateIndoor(dt) {
   const R = G.in, me = G.me; if (G.camAim && !me.act) { const k = Math.min(1, dt * 4); for (let i = 0; i < 3; i++) G.camAim[i] *= 1 - k; if (!R) G.camAim = null; }
   if (G.camBack) { const b = G.camBack, k = Math.min(1, dt * 4); b.t -= dt; if (me.act || b.t <= 0) G.camBack = null; else { G.cam.dist += (b.dist - G.cam.dist) * k; G.cam.pitch += (b.pitch - G.cam.pitch) * k; } }
-  if (!R || !R.pole) return; const p = R.pole; p.t -= dt;      // sliding down the fire pole
-  me.x = p.x; me.z = p.z; me.y = Math.max(.02, 3.3 * p.t / 1.3); me.vy = 0; me.h += dt * 7; me.speed = 0; if (p.t <= 0) { R.pole = null; G.sfx('plop'); }
 }
 // ---------- activities: walk to the thing, do it, and it is done (the tools are in acts.js, the activities in the room files) ----------
 // p.act = { def, v, t, room }. t < 0: still on the way. A friend online gets the same activity at the moment the hands start (see 'fx' 9 in game.js).
@@ -236,6 +222,9 @@ export function actMe(dt) {
   cam.yaw += angDiff(face + Math.PI + (d.cam ?? 2.25), cam.yaw) * Math.min(1, dt * 3.2); cam.pitch += ((d.pitch ?? .28) - cam.pitch) * Math.min(1, dt * 3.2); cam.dist += ((d.dist ?? 3.5) - cam.dist) * Math.min(1, dt * 3.2);
   { const aim = G.camAim || (G.camAim = [0, 0, 0]), k = Math.min(1, dt * 3.2), f = d.fwd ?? .4; aim[0] += (Math.sin(face) * f - aim[0]) * k; aim[1] += ((d.low ?? -.6) - aim[1]) * k; aim[2] += (Math.cos(face) * f - aim[2]) * k; }
   if (a.t < 0) {
+    // a place to pass on the way (round a corner), for a kid that starts far away
+    if (d.via && !a.via) { a.via = Math.hypot(sx - me.x, sz - me.z) > 2.5 ? 1 : 2; }
+    if (a.via === 1) { const vx = R.ox + d.via[0] - me.x, vz = R.oz + d.via[1] - me.z, vf = Math.hypot(vx, vz), step = 2.7 * dt; a.walked += dt; if (vf > step && a.walked < 3) { me.x += vx / vf * step; me.z += vz / vf * step; me.h += angDiff(Math.atan2(vx, vz), me.h) * Math.min(1, dt * 12); return 2.7; } a.via = 2; a.walked = 0; }
     const dx = sx - me.x, dz = sz - me.z, far = Math.hypot(dx, dz), step = 2.7 * dt; a.walked += dt;
     if (far > step && a.walked < 4) { me.x += dx / far * step; me.z += dz / far * step; me.h += angDiff(Math.atan2(dx, dz), me.h) * Math.min(1, dt * 12); return 2.7; }
     me.x = sx; me.z = sz; const turn = angDiff(face, me.h); if (Math.abs(turn) > .05 && a.walked < 5) { me.h += Math.sign(turn) * Math.min(Math.abs(turn), dt * 7); return .5; }
@@ -244,7 +233,7 @@ export function actMe(dt) {
   if (a.t >= d.dur) { const done = a.done; endAct(me, false); done?.(); return 0; }
   a.t = Math.min(d.dur, a.t + dt);
   // some activities have steps to the side or to the front (move gives the place in the room at each moment)
-  if (d.move) { const m = d.move(a.t), nx = R.ox + m[0], nz = R.oz + m[1], v = Math.hypot(nx - me.x, nz - me.z) / Math.max(dt, .001); me.x = nx; me.z = nz; return Math.min(v, 2.4); }
+  if (d.move) { const m = d.move(a.t), nx = R.ox + m[0], nz = R.oz + m[1], v = Math.hypot(nx - me.x, nz - me.z) / Math.max(dt, .001); me.x = nx; me.z = nz; me.y = m[2] ?? .02; if (m[3] !== undefined) me.h = m[3]; return d.still ? 0 : Math.min(v, 2.4); }          // move: [x, z, height, heading]
   return 0;
 }
 // A friend's activity runs by itself.
@@ -255,6 +244,9 @@ const C = { t: 0, v: 0, p: null, u: null, R: null, mine: false, prev: 0, tmp: []
   hand(i, pt, w = 1) { if (w <= 0) return; const k = toKid(C.p, pt[0] + C.R.ox, pt[1], pt[2] + C.R.oz, C.tmp); reach(C.u, i, k[0], k[1], k[2], w); if (G.reachLog && w > .98) { const h = handAt(C.u, i), miss = Math.hypot(h.x - k[0], h.y - k[1], h.z - k[2]); if (miss > (G.reachLog[i] || 0)) { G.reachLog[i] = miss; G.reachLog['t' + i] = C.t; } } },
   lean(a) { C.u.inner.rotation.x += a; }, down(h) { C.u.inner.position.y -= h; }, turn(a) { C.u.inner.rotation.y += a; },
   head(x, y = 0) { C.u.head.rotation.x += x; C.u.head.rotation.y = y; },
+  // a leg (0 right, 1 left): the hip swings by `hip` (minus is to the front), and the knee bends by `knee`
+  leg(i, hip, knee = 0) { const l = C.u.legs[i]; l.rotation.x += hip; if (knee) bendLeg(l, knee); },
+  eyes(shut) { const u = C.u; if (u.eyes) { u.eyes.scale.y = shut ? .12 : 1; if (u.glint) u.glint.visible = !shut; } },
   mouth(open) { if (C.u.oh) { C.u.oh.visible = open; if (C.u.smile) C.u.smile.visible = !open; } },
   // where the mouth is, as a point of the room (to bring food to it)
   mouthAt(out = []) { const u = C.u, p = C.p, v = V.set(0, 1.4, .36).applyQuaternion(u.inner.quaternion).add(u.inner.position), s = Math.sin(p.h), c = Math.cos(p.h); out[0] = p.x + v.x * c + v.z * s - C.R.ox; out[1] = p.y + v.y; out[2] = p.z - v.x * s + v.z * c - C.R.oz; return out; },
@@ -265,15 +257,20 @@ const C = { t: 0, v: 0, p: null, u: null, R: null, mine: false, prev: 0, tmp: []
   // one of the kid's own moves (the numbers of poseKid in models.js: 5 dance, 7 cheer), mixed in by w
   anim(n, w) { if (w <= 0) return; const u = C.u, list = [u.inner, u.head, ...u.legs, ...u.arms, ...u.legs.map(l => l.children[2]), ...u.legs.map(l => l.children[1]), ...u.arms.map(l => l.children[2])], was = list.map(o => [o.quaternion.clone(), o.position.clone()]);
     poseKid(C.p.model, n, G.t, 0); if (w < 1) list.forEach((o, i) => { o.quaternion.slerp(was[i][0], 1 - w); o.position.lerp(was[i][1], 1 - w); }); },
+  // make(u) builds the parts on the kid's model u and returns them in a list
+  wear(name, make) { const p = C.p; p.worn = p.worn || {}; if (!p.worn[name]) p.worn[name] = make(C.u); }, unwear(name) { unwear(C.p, name); }, wears(name) { return !!C.p.worn?.[name]; },
   // once, at the moment the time passes s
   at(s, fn) { if (C.prev < s && C.t >= s) fn(); },
   sfx(s, name, vol = 1) { if (C.prev < s && C.t >= s) G.sfx(name, C.mine ? vol : vol * .5); },
 };
 const V = new THREE.Vector3();
 function runAct(p, a) {
-  const u = p.model?.userData; if (!u?.arms) return; C.t = a.t; C.prev = a.prev; C.v = a.v; C.p = p; C.u = u; C.R = a.room; C.mine = p === G.me; C.dur = a.def.dur;
+  const u = p.model?.userData; if (!u?.arms) return; C.t = a.t; C.prev = a.prev; C.v = a.v; C.p = p; C.u = u; C.R = a.room; C.mine = p === G.me; C.dur = a.def.dur; C.a = a;
   if (p.hand) p.hand.visible = false; a.def.run(C, a.room.K.P); a.prev = a.t;
 }
+// Things a kid wears in a room (the fire boots and coat): parts on the kid's own model. They come off at the door.
+export function unwear(p, name) { for (const k of name ? [name] : Object.keys(p.worn || {})) { for (const m of p.worn?.[k] || []) m.removeFromParent(); if (p.worn) delete p.worn[k]; } }
+export function wornCheck(o) { if (o.worn && !inRoom(o, G.in)) { unwear(o); o.worn = null; } }
 export function poseAct(p) { const a = p.act; if (a && a.t >= 0 && a.room === G.in) runAct(p, a); }
 
 // where you are on the map while indoors: at the building's door

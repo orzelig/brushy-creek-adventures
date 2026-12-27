@@ -4,30 +4,12 @@
 // Parents: x runs left to right (0 is the middle), z from the back wall (0) to the door. The counter top is at TOP.
 // A kid's arm is short (43 cm). A thing that the hands touch must be near the front edge of the counter.
 // Each activity is K.act(name, { at, look, dur, run }). run(c, P) is called for each picture with the time c.t in seconds.
-import { seg, hold, mix, mix3, arc } from './acts.js';
+import { seg, hold, mix, mix3, arc, set, keep, size, add, eat } from './acts.js';
 
-const TOP = .68, EDGE = 1.5, Z0 = EDGE + .36, ZT = EDGE - .22;          // counter top, its front edge, where a kid stands at it, and the line of the things that the hands touch          // counter top, its front edge, and where a kid stands at it
+const TOP = .68, EDGE = 1.5, Z0 = EDGE + .36, ZT = EDGE - .22;          // counter top, its front edge, where a kid stands at it, and the line of the things that the hands touch
 const STEEL = 0xb9bec6, DARK = 0x33373f, WHITE = 0xf7f5ef, WOOD = 0xc99a5b, WAFER = 0xd9a55a, CREAM = 0xfff3d6, DOUGH = 0xf3e2b8, SAUCE = 0xc8321f, CHEESE = 0xffd23f, BRICK = 0xb5533c;
 const BITS = [0xe2392f, 0x3f8fe0, 0x4fb043, 0xff7ab8, 0xffc93c, 0x8a6fe0];
 const TREATS = 7, DRINK = [0, 0, 0, 1, 0, 0, 1];          // the same order as TREATS.treat in game.js; 1: a drink, sipped and put back
-const set = (o, p) => { const q = o.parent.userData.room ? null : o.parent.position; if (q) o.position.set(p[0] - q.x, p[1] - q.y, p[2] - q.z); else o.position.set(p[0], p[1], p[2]); };      // put a thing at a point of the room (a thing on a tray is counted from the tray)
-const keep = m => { m.userData.full = m.scale.clone(); return m; };          // remember the full size of a part
-const size = (o, s) => { s = Math.max(s, 1e-4); if (o.userData.full) o.scale.copy(o.userData.full).multiplyScalar(s); else o.scale.setScalar(s); };
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-
-// Bring a thing to the mouth with hand i (0 right, 1 left) from the point `from`, starting at second t0, and eat it in three bites.
-// A drink is sipped three times instead and stays whole. The hand holds the thing from below, in front of the chin.
-function eat(c, o, from, t0, i = 0, drink = false, both = false) {
-  const s = i ? 1 : -1, t = c.t, k = seg(t, t0, t0 + .5), food = arc(from, c.body(s * .03, 1.25, .45), k, .06), bites = [t0 + .62, t0 + .94, t0 + 1.26], here = c.spot(0, 0, 0), off = (x, y, z) => { const q = c.spot(x, y, z); return [q[0] - here[0], q[1] - here[1], q[2] - here[2]]; };
-  const w = drink ? 1 : 1 - seg(t, t0 + 1.4, t0 + 1.8);
-  for (const j of both ? [i, 1 - i] : [i]) { const q = j === i ? s : -s; c.hand(j, add(food, mix3(both ? off(q * .17, .02, -.08) : off(q * .01, -.05, -.05), off(q * (both ? .13 : .1), -.14, -.06), k)), w); }
-  c.head(.34 * hold(t, t0 + .25, t0 + .5, t0 + 1.3, t0 + 1.6));
-  let left = 1, open = false; for (const b of bites) { left -= seg(t, b, b + .06) / 3; if (t > b - .14 && t < b + .04) open = true; c.sfx(b, 'pop', .5); }
-  c.mouth(open); set(o, food);
-  if (drink) o.rotation.x = .7 * Math.max(...bites.map(b => hold(t, b - .14, b, b + .08, b + .2))); else size(o, Math.max(0, left));
-  return food;
-}
-
 export function cafe(K) {
   const P = K.P, box = (c, x, y, z, s, p) => K.part('box', c, x, y, z, s, p), cyl = (c, x, y, z, s, p) => K.part('cyl', c, x, y, z, s, p), ball = (c, x, y, z, s, p) => K.part('ball', c, x, y, z, s, p);
   K.shell(0xf1e3c8, 0xf7d9b0);

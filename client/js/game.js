@@ -478,7 +478,8 @@ function otherDoors(dt) {
     const dr = doorOf(e), S = dr.side ? carPt(e, 0, dr.z) : carPt(e, -(VEH.car.off || 0), 0);
     for (const sd of [-1, 1]) { if (!ds[sd]) continue; const H = carPt(e, sd * (dr.x - .35), dr.z + .25); let want = 0;
       for (const o of G.others.values()) if (o.has && !o.v && !o.ride) { const dS = hyp(o.x - S.x, o.z - S.z), dH = hyp(o.x - H.x, o.z - H.z); if (dS > .3 && dS < 1.75 && dH < 1.1) want = 1; }
-      const d = ds[sd], cur = d.userData.k; if (!want && !cur) continue; d.userData.swing(cur + clamp(want - cur, -dt * 4.5, dt * 4.5)); } }
+      const d = ds[sd], cur = d.userData.k; if (!want) d.userData.since = 0; else if (!d.userData.since) d.userData.since = G.t; else if (G.t - d.userData.since > 1.1) want = 0;      // a friend who stays at the door does not hold it open
+      if (!want && !cur) continue; d.userData.swing(cur + clamp(want - cur, -dt * 4.5, dt * 4.5)); } }
   const wings = m => { const f = m && m.userData.falcon, T = f && m.userData.falconT; if (!T) return; const k = (G.t - T) / 1.5, o = k >= 1 ? 0 : sm01(k / .3) * (1 - sm01((k - .7) / .3)); for (const sd of [-1, 1]) f[sd].userData.swing(o); if (k >= 1) m.userData.falconT = 0; };
   wings(G.me.vehModel); for (const o of G.others.values()) wings(o.vehModel);
 }

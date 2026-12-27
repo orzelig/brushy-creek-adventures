@@ -17,9 +17,11 @@ export class Acc {
   geometry() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('mt', new THREE.Float32BufferAttribute(this.mt, 1));
+    // Directions, colours and the surface kind are kept as bytes: 7 bytes for each point, not 28. The world has millions of points, and tablets have little memory.
+    const n = this.nor.length, nor = new Int8Array(n), col = new Uint8Array(n); for (let i = 0; i < n; i++) { nor[i] = Math.round(Math.max(-1, Math.min(1, this.nor[i])) * 127); col[i] = Math.round(Math.max(0, Math.min(1, this.col[i])) * 255); }
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
+    g.setAttribute('mt', new THREE.BufferAttribute(Uint8Array.from(this.mt), 1, false));
     g.setIndex(this.count > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
     return g;
   }

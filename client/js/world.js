@@ -332,7 +332,7 @@ export async function initWorld(scene, progress = () => {}) {
   flat.m = 6; setupStreets(M, env); setupSchool(M, { ...env, zones: W.zones, paved: p => rasterPoly(p, 3, 0) }); flat.m = 0;
   await tick();
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000, 48, 48), toon({ color: 0x5fa04a })); ground.material.onBeforeCompile = lawn; ground.rotation.x = -Math.PI / 2; ground.position.set(2000, 0, 0); ground.receiveShadow = true; scene.add(ground); W.ground = ground;
-  const fm = flat.tiles(flatMat, 384); for (const m of fm.children) m.receiveShadow = true; scene.add(fm); W.flatTiles = fm.children;
+  const fm = flat.tiles(flatMat, 384); for (const m of fm.children) m.receiveShadow = true; scene.add(fm); W.flatTiles = fm.children; flat.pos = flat.nor = flat.col = flat.mt = flat.idx = null;      // the large build lists are not kept in memory
   await tick();
 
   // --- props that come straight from the map

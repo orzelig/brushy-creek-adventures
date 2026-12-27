@@ -2,6 +2,7 @@
 // wrist pivot and a fixed number of drops or clods, reused on the next turn.
 import * as THREE from 'three';
 import { liftFind } from './finds.js';
+import { bendLeg } from './models.js';
 import { Acc, C, appendExtrude, blob, cyl } from './geo.js';
 
 export const POUR = 25, SWEEP = 26;
@@ -65,6 +66,8 @@ function droplets(a) {
   blob(a, 0, 0, 0, .043, .070, .043, C(0x249cff));
   blob(a, -.016, .024, .018, .021, .032, .021, C(0xeaffff));
 }
+// The place where the shovel goes in: a dark hole with a heap of dirt at its side.
+function heap(a) { blob(a, 0, .012, 0, .3, .012, .24, C(0x4a2a17), 10); blob(a, .34, 0, .08, .25, .17, .22, C(0x8a4424), 8); blob(a, .22, 0, -.14, .16, .1, .15, C(0x9a4f2a), 7); }
 function clod(a) { blob(a, 0, 0, 0, .068, .055, .06, C(0x994927), 6); }
 
 function mesh(build) {
@@ -135,6 +138,7 @@ function scoop(hand, age, stroke) {
 }
 
 export function poseGarden(p, t) {
+  if (p.heap) { const m = p.heap, age = t - m.userData.t0, k = Math.min(1, age / 1.2) * Math.min(1, Math.max(0, (9 - age) / 1.5)); m.scale.set(1, Math.max(.01, k), 1); if (age >= 9) { m.removeFromParent(); p.heap = null; } }
   if (p.find) liftFind(p, t, calm?.matches);
   if (p.bloom) {
     const u = THREE.MathUtils.smoothstep(t - p.bloom.start, .50, 1.15);
@@ -158,7 +162,8 @@ export function poseGarden(p, t) {
   if (item === 3) {
     const phase = age < 0 ? 0 : (age % .65) / .65;
     const stroke = Math.sin(Math.PI * phase) ** 2;
-    if (active) body.inner.rotation.x = .12 * stroke;
+    if (active) { body.inner.rotation.x = .16 + .3 * stroke; body.inner.position.y -= .1 * stroke; body.head.rotation.x = .28; for (const l of body.legs) { l.rotation.x = -.5 * stroke; bendLeg(l, .95 * stroke); } body.arms[0].rotation.set(-.9 + .55 * stroke, 0, .5);
+      if (!p.heap && p.model.parent) { const m = p.heap = mesh(heap); m.userData.t0 = t; m.position.set(p.x + Math.sin(p.h) * .75 + Math.cos(p.h) * .2, (p.y || 0) + .02, p.z + Math.cos(p.h) * .75 - Math.sin(p.h) * .2); m.rotation.y = p.h; m.scale.y = .01; p.model.parent.add(m); } }
     arm.rotation.set(-1.48 + .74 * stroke, 0, .66);
     tool.rotation.set(-.96 + .32 * stroke, 0, .14);
     scoop(hand, age < 0 ? -1 : age % .65, stroke);

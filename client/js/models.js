@@ -17,6 +17,8 @@ const mats = new Map();
 export const lam = color => { let m = mats.get(color); if (!m) mats.set(color, m = toon({ color })); return m; };
 const geos = new Map();
 const geo = (key, make) => { let g = geos.get(key); if (!g) geos.set(key, g = make()); return g; };
+// Kids are drawn almost flat: a soft change from light to shade, and no hard shade line across a face or an arm.
+const softs = new Map(), soft = color => { let m = softs.get(color); if (!m) { const c = new THREE.Color(color); softs.set(color, m = new THREE.MeshLambertMaterial({ color: c.clone().multiplyScalar(.6), emissive: c.clone().multiplyScalar(.42) })); } return m; };
 const cap = (r, l) => geo(`c${r},${l}`, () => new THREE.CapsuleGeometry(r, l, 5, 10));
 const sph = (r, w = 16, h = 12) => geo(`s${r},${w},${h}`, () => new THREE.SphereGeometry(r, w, h));
 const bx = (x, y, z) => geo(`b${x},${y},${z}`, () => new THREE.BoxGeometry(x, y, z));
@@ -67,14 +69,14 @@ function trailPack() {
 // ---------- kid ----------
 export function makeKid(look = {}, grown = false) {
   const root = new THREE.Group(), g = new THREE.Group(); root.add(g); if (grown) root.scale.set(1.12, 1.3, 1.12);
-  const skin = lam(SKIN[look.skin % SKIN.length || 0]), hair = lam(HAIR[look.hair % HAIR.length || 0]), shirt = lam(SHIRT[look.shirt % SHIRT.length || 0]), pants = lam(PANTS[look.pants % PANTS.length || 0]);
+  const skin = soft(SKIN[look.skin % SKIN.length || 0]), hair = soft(HAIR[look.hair % HAIR.length || 0]), shirt = soft(SHIRT[look.shirt % SHIRT.length || 0]), pants = soft(PANTS[look.pants % PANTS.length || 0]);
   const u = root.userData = { inner: g, legs: [], arms: [], look, skin };
   for (const s of [-1, 1]) {
-    const pv = new THREE.Group(); pv.position.set(s * .13, .52, 0); add(cap(.08, .1), pants, 0, -.11, 0, pv); add(sph(.13, 12, 8), lam(0xffffff), 0, -.45, .05, pv).scale.set(1, .6, 1.5);
-    const shin = new THREE.Group(); shin.position.y = -.24; add(cap(.074, .1), pants, 0, -.1, 0, shin); pv.add(shin); g.add(pv); u.legs.push(pv);      // the knee: the shin and the shoe bend below it (see bend)
+    const pv = new THREE.Group(); pv.position.set(s * .13, .52, 0); add(cap(.08, .1), pants, 0, -.11, 0, pv); add(sph(.13, 12, 8), soft(0xffffff), 0, -.45, .05, pv).scale.set(1, .6, 1.5);
+    const shin = new THREE.Group(); shin.position.y = -.24; add(cap(.076, .1), pants, 0, -.1, 0, shin); add(sph(.08, 10, 8), pants, 0, 0, 0, shin); pv.add(shin); g.add(pv); u.legs.push(pv);      // the knee: the shin and the shoe bend below it (see bend)
     const av = new THREE.Group(); av.position.set(s * .256, 1.02, 0);
     add(sph(.116, 10, 8), shirt, 0, -.04, 0, av).scale.y = 1.2;
-    add(cap(.064, .08), skin, 0, -.14, 0, av); const fore = new THREE.Group(); fore.position.y = -.24; add(cap(.06, .1), skin, 0, -.09, 0, fore); add(sph(.072, 8, 6), skin, 0, -.2, 0, fore); av.add(fore); av.rotation.z = s * .22; av.userData.side = s; g.add(av); u.arms.push(av);
+    add(cap(.064, .08), skin, 0, -.14, 0, av); const fore = new THREE.Group(); fore.position.y = -.24; add(cap(.062, .1), skin, 0, -.09, 0, fore); add(sph(.068, 10, 8), skin, 0, -.19, 0, fore); add(sph(.064, 10, 8), skin, 0, 0, 0, fore); av.add(fore); av.rotation.z = s * .22; av.userData.side = s; g.add(av); u.arms.push(av);
   }
   add(cap(.23, .26), shirt, 0, .84, 0, g);
   const head = new THREE.Group(); head.position.y = 1.55; head.scale.setScalar(1.22); g.add(head); u.head = head;      // a large head and thin limbs read well from far away

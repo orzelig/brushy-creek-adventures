@@ -100,8 +100,12 @@ export function walls(acc, p, n, y0, y1, c, sign) {
   }
 }
 // Copy a three.js ExtrudeGeometry (built in x / -z / up space) into the accumulator.
-export function appendExtrude(acc, geo, c) {
+// minZ: leave out each triangle that is fully below this height. A roof is extruded with a mirror copy below the
+// eaves; that copy is never seen, and on an L-shaped house it can come out through a wall.
+export function appendExtrude(acc, geo, c, minZ) {
   const P = geo.attributes.position, N = geo.attributes.normal, s = acc.count;
+  if (minZ !== undefined && !geo.index) { for (let i = 0; i < P.count; i += 3) { if (P.getZ(i) < minZ && P.getZ(i + 1) < minZ && P.getZ(i + 2) < minZ) continue;
+      for (let k = i; k < i + 3; k++) acc.idx.push(acc.v(P.getX(k), P.getZ(k), -P.getY(k), N.getX(k), N.getZ(k), -N.getY(k), c)); } geo.dispose(); return; }
   for (let i = 0; i < P.count; i++) acc.v(P.getX(i), P.getZ(i), -P.getY(i), N.getX(i), N.getZ(i), -N.getY(i), c);
   if (geo.index) { const I = geo.index; for (let i = 0; i < I.count; i++) acc.idx.push(s + I.getX(i)); } else for (let i = 0; i < P.count; i++) acc.idx.push(s + i);
   geo.dispose();

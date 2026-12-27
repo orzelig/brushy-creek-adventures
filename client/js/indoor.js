@@ -14,15 +14,19 @@ import { Acc } from './geo.js';
 import { hoopRim } from './sporttargets.js';
 import { makeVehicle } from './models.js';
 import { G, thing } from './game.js';
+import { lam, poseKid } from './models.js';
+import { angDiff } from './util.js';
+import { reach, toKid, handAt } from './acts.js';
+import { cafe } from './cafe.js';
 
-const UNIT = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(.5, .5, 1, 16), mats = new Map(), BG = new THREE.Color(0x20242c);
-const mat = c => { let m = mats.get(c); if (!m) mats.set(c, m = new THREE.MeshLambertMaterial({ color: c })); return m; };
+const UNIT = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(.5, .5, 1, 16), SHAPES = { box: UNIT, cyl: new THREE.CylinderGeometry(.5, .5, 1, 20), ball: new THREE.SphereGeometry(.5, 16, 12), cone: new THREE.ConeGeometry(.5, 1, 20), ring: new THREE.TorusGeometry(.5, .08, 8, 20), dome: new THREE.SphereGeometry(.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), wedge: new THREE.CylinderGeometry(.5, .5, 1, 6, 1, false, 0, Math.PI / 4) }, mats = new Map(), BG = new THREE.Color(0x20242c);
+const mat = lam;          // the same flat two-tone paint as the world outside
 const PROD = [0xe2392f, 0xffc93c, 0x4fb043, 0x3f8fe0, 0xff8a3c, 0x8a6fe0, 0xff7ab8, 0x3fd0c0];
 const WOOD = 0xc99a5b, STEEL = 0xb9bec6, WHITE = 0xf7f5ef, DARK = 0x33373f;
 const rooms = new Map(); let scene = null, sky = null, veil = null, busy = false;
 
 function kit(w, d) {
-  const g = new THREE.Group(), K = { g, w, d, solids: [], spots: [], seats: [], stations: [], hello: '', reset: null,
+  const g = new THREE.Group(); g.userData.room = true; const K = { g, w, d, solids: [], spots: [], seats: [], stations: [], hello: '', reset: null,
     box(x, y, z, sx, sy, sz, c) { const m = new THREE.Mesh(UNIT, mat(c)); m.position.set(x, y + sy / 2, z); m.scale.set(sx, sy, sz); g.add(m); return m; },
     cyl(x, y, z, r, h, c) { const m = new THREE.Mesh(CYL, mat(c)); m.position.set(x, y + h / 2, z); m.scale.set(r * 2, h, r * 2); g.add(m); return m; },
     solid(x, z, sx, sz) { K.solids.push([x - sx / 2, z - sz / 2, x + sx / 2, z + sz / 2]); },
@@ -33,6 +37,18 @@ function kit(w, d) {
     station(x, z, r, label, fn) { K.stations.push({ x, z, r, label, fn }); },
     table(x, z, sx, sz, c = WOOD) { K.solid(x, z, sx, sz); K.box(x, .68, z, sx, .08, sz, c); K.box(x, 0, z, Math.min(.5, sx * .3), .68, Math.min(.5, sz * .3), DARK); },
     chair(x, z, r, c = 0x3f8fe0) { K.box(x, 0, z, .5, .34, .5, c); K.seat(x, z, r); },
+    // ----- things with a real shape, things that move, and activities (see acts.js and cafe.js) -----
+    // K.part('box', colour, x, y, z, [wide, high, deep], parent)   shapes: box, cyl, ball, cone, ring. x, y, z is the middle of the part.
+    part(shape, c, x, y, z, s = [1, 1, 1], parent = g) { const m = new THREE.Mesh(SHAPES[shape], typeof c === 'number' ? lam(c) : c); m.position.set(x, y, z); m.scale.set(s[0], s[1], s[2]); parent.add(m); return m; },
+    group(x, y, z, parent = g) { const o = new THREE.Group(); o.position.set(x, y, z); parent.add(o); return o; },
+    // a thing that an activity moves: K.rest() puts it back as it was built
+    live(o) { K.lives.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone(), o.visible]); return o; },
+    rest() { for (const [o, p, q, s, v] of K.lives) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(s); o.visible = v; } },
+    // K.act('in_pizza:0', { at: [x, z], look: [x, z], dur: seconds, run(c, P) })   the activity for thing 0 of in_pizza in things.js
+    act(key, def) { K.acts[key] = def; def.key = key; },
+    shell(floor, wall) { shell(K, floor, wall); },
+    paint: lam, own: c => lam(c).clone(),          // the shared paint of a colour, and a paint of its own for a thing that changes colour
+    lives: [], acts: {}, P: {},
   };
   return K;
 }
@@ -130,18 +146,7 @@ function center(K) {
   K.box(-13.9, 1, 19.5, .08, 1.3, 2.4, 0xb98a55); for (let i = 0; i < 6; i++) K.box(-13.84, 1.2 + (i % 2) * .5, 18.6 + Math.floor(i / 2) * .8, .03, .36, .5, [WHITE, 0xffe08a, 0xbfe3ff][i % 3]); K.sign('Notices', -13.6, 2.8, 19.5, .6); K.spot('in_notice', -12.4, 19.5, 1.9);
   K.hello = () => 'Shoot hoops, play ping-pong, make a craft or sing on the stage!';
 }
-// ---------- 5. a restaurant ----------
-function cafe(K) {
-  shell(K, 0xf1e3c8, 0xf7d9b0);
-  for (let i = 0; i < 10; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) K.box(-9 + i * 2, 0, 1 + j * 2, 2, .012, 2, 0xe7cfa6);
-  K.block(-1.5, 2.2, 11, 1.05, 1, 0x8a4b2a); K.box(-1.5, 1.05, 2.2, 11.2, .06, 1.2, WHITE); K.box(-3, 1.11, 2.2, .5, .4, .4, DARK); K.box(-1.5, 2, .08, 6, 1.2, .08, DARK); K.sign('Order here', -3, 2.75, .5, .6); K.spots.push({ k: 'treat', x: -3, z: 3.9, r: 1.8 });
-  K.block(-8.6, 1.4, 1.2, 1.7, 1.2, STEEL); K.box(-8.6, 1.7, 1.4, 1.3, .3, 1.3, 0xff7ab8); K.sign('Ice cream', -8.6, 2.6, 1.4, .6); K.spot('in_icecream', -8, 3.5, 1.7);
-  K.block(8.2, 1.4, 2.6, 2, 2.2, 0xb5533c); K.box(8.2, .7, 2.52, 1.3, .7, .06, 0x2a1a14); K.box(8.2, .76, 2.54, 1, .4, .04, 0xff9a2e); K.cyl(3, 1.11, 2.2, .45, .05, 0xf0c987); K.cyl(3, 1.16, 2.2, .38, .03, 0xd8342c); K.sign('Make a pizza', 4.5, 2.75, .5, .6); K.spot('in_pizza', 3.4, 3.9, 1.8);
-  let turn = 0; K.block(9.4, 10.5, .9, 1.7, 1.3, 0x7a2f8f); K.box(8.94, 1, 10.5, .04, .5, 1, 0xffd23f); K.box(9.4, 1.7, 10.5, .7, .3, 1.1, 0xff7ab8); K.sign('Jukebox', 9.2, 2.6, 10.5, .6);
-  K.station(8, 10.5, 1.7, () => turn % 2 ? 'Dance to the jukebox' : 'Play a song', () => { if (turn % 2 === 0) tune([['mi', 'sol', 'la', 'sol', 'mi', 'do', 're', 'mi'], ['do', 'do', 'sol', 'sol', 'la', 'la', 'sol'], ['sol', 'mi', 'mi', 're', 'do', 're', 'mi', 'sol']][(turn / 2 | 0) % 3]); thing('in_jukebox', turn++ % 2); });
-  for (const [x, z] of [[-5.5, 7.8], [0, 7.8], [-5.5, 12.2], [4.5, 12.6]]) { K.solid(x, z, 1.1, 1.1); K.cyl(x, .68, z, .7, .07, 0xd8342c); K.cyl(x, 0, z, .1, .68, DARK); K.chair(x - 1.25, z, Math.PI / 2, 0x3f8fe0); K.chair(x + 1.25, z, -Math.PI / 2, 0x3f8fe0); }
-  K.hello = () => 'Order at the counter, make a pizza or play the jukebox!';
-}
+// 5. a restaurant: see cafe.js
 const ROOMS = { shop: [30, 24, shop], fire: [24, 18, fire], school: [30, 22, school], center: [28, 22, center], cafe: [20, 16, cafe] };
 // A soft flat shade on the floor around each solid thing, so that shelves, tables and counters stand on the floor.
 function shades(K) {
@@ -158,7 +163,7 @@ export function nearEntry() { const me = G.me; for (const e of W.entries) if (Ma
 const blink = f => { if (busy) return; busy = true; veil.style.opacity = 1; setTimeout(() => { try { f(); } finally { veil.style.opacity = 0; busy = false; } }, 240); };
 export function goIn(e) {
   const me = G.me; if (G.in || me.veh || me.ride) return; const K = getRoom(e.kind), i = W.entries.indexOf(e), ox = BOUNDS[2] + 800 + (i % 6) * 160, oz = BOUNDS[1] + 200 + Math.floor(i / 6) * 160;
-  K.g.position.set(ox, 0, oz); K.g.visible = true; if (K.reset) K.reset();
+  K.g.position.set(ox, 0, oz); K.g.visible = true; K.rest(); if (K.reset) K.reset(); G.restart(Object.keys(K.acts));
   const at = s => ({ ...s, x: s.x + ox, z: s.z + oz, n: e.n, ind: 1 });
   for (const s of K.spots) W.spots.push(at(s)); for (const s of K.seats) W.sitSpots.push(at(s));
   G.in = { kind: e.kind, name: e.n, K, ox, oz, w: K.w, d: K.d, solids: K.solids, stations: K.stations.map(at), back: e, bg: scene.background, pole: null };
@@ -166,7 +171,7 @@ export function goIn(e) {
   sky.visible = false; W.ground.visible = false; scene.background = BG; G.sfx('pop'); G.toast(`Welcome to ${e.n}! ` + K.hello());
 }
 export function goOut() {
-  const R = G.in; if (!R) return;
+  const R = G.in; if (!R) return; endAct(G.me, false);
   for (const list of [W.spots, W.sitSpots]) for (let i = list.length - 1; i >= 0; i--) if (list[i].ind) list.splice(i, 1);
   R.K.g.visible = false; sky.visible = true; W.ground.visible = true; scene.background = R.bg; G.in = null;
   standAtDoor(R.back);
@@ -200,14 +205,76 @@ export function roomFree(x, z) {
 }
 // what the orange button does indoors, before the usual things (sitting, the lists in things.js)
 export function indoorAction() {
-  const R = G.in, me = G.me; let best = null, bd = 1e9;
+  const R = G.in, me = G.me; let best = null, bd = 1e9; if (me.act) return { label: '…', fn: () => {} };
   for (const s of R.stations) { const d = Math.hypot(s.x - me.x, s.z - me.z); if (d < s.r && d < bd) { const label = s.label(); if (label) { bd = d; best = { label, hot: true, fn: s.fn }; } } }
   if (!best && Math.hypot(me.x - R.ox, me.z - (R.oz + R.d - .9)) < 1.8) best = { label: 'Go outside', fn: leaveRoom };
   return best;
 }
 export function updateIndoor(dt) {
-  const R = G.in, me = G.me; if (!R || !R.pole) return; const p = R.pole; p.t -= dt;      // sliding down the fire pole
+  const R = G.in, me = G.me; if (G.camAim && !me.act) { const k = Math.min(1, dt * 4); for (let i = 0; i < 3; i++) G.camAim[i] *= 1 - k; if (!R) G.camAim = null; }
+  if (G.camBack) { const b = G.camBack, k = Math.min(1, dt * 4); b.t -= dt; if (me.act || b.t <= 0) G.camBack = null; else { G.cam.dist += (b.dist - G.cam.dist) * k; G.cam.pitch += (b.pitch - G.cam.pitch) * k; } }
+  if (!R || !R.pole) return; const p = R.pole; p.t -= dt;      // sliding down the fire pole
   me.x = p.x; me.z = p.z; me.y = Math.max(.02, 3.3 * p.t / 1.3); me.vy = 0; me.h += dt * 7; me.speed = 0; if (p.t <= 0) { R.pole = null; G.sfx('plop'); }
 }
+// ---------- activities: walk to the thing, do it, and it is done (the tools are in acts.js, the activities in the room files) ----------
+// p.act = { def, v, t, room }. t < 0: still on the way. A friend online gets the same activity at the moment the hands start (see 'fx' 9 in game.js).
+const inRoom = (p, R) => R && Math.abs(p.x - R.ox) < R.w / 2 + 1 && p.z > R.oz - 1 && p.z < R.oz + R.d + 1;
+// Start an activity for me. key: 'in_pizza:0'. v: which one of several (which treat). done: called at the end.
+export function playAct(key, v, done = null) {
+  const R = G.in, me = G.me, def = R?.K.acts[key]; if (!def || me.act || me.veh) return false;
+  me.act = { def, v: v ?? def.pick?.() ?? 0, t: -1, prev: -1, room: R, done, walked: 0, cam: { ...G.cam } }; me.sit = null; me.emote = null; G.camBack = null; return true;
+}
+// A friend starts one: the number comes over the net.
+export function friendAct(o, code) {
+  const R = G.in; if (!inRoom(o, R)) return; const def = R.K.acts[Object.keys(R.K.acts)[code >> 3]]; if (!def) return;
+  endAct(o, true); o.act = { def, v: code & 7, t: 0, prev: -1, room: R }; o.emote = null;
+}
+function endAct(p, finish) { const a = p.act; if (!a) return; p.act = null; if (p.hand) p.hand.visible = true; if (a.t >= 0 && finish) { a.t = a.def.dur; runAct(p, a); } if (p === G.me) G.camBack = { ...a.cam, t: .7 }; }
+// I walk to the place, turn to the thing, and the time of the activity runs. Returns my walking speed for the legs.
+export function actMe(dt) {
+  const me = G.me, a = me.act, R = a.room, d = a.def, sx = R.ox + d.at[0], sz = R.oz + d.at[1], face = Math.atan2(d.look[0] - d.at[0], d.look[1] - d.at[1]), cam = G.cam;
+  cam.yaw += angDiff(face + Math.PI + (d.cam ?? 2.25), cam.yaw) * Math.min(1, dt * 3.2); cam.pitch += ((d.pitch ?? .28) - cam.pitch) * Math.min(1, dt * 3.2); cam.dist += ((d.dist ?? 3.5) - cam.dist) * Math.min(1, dt * 3.2);
+  { const aim = G.camAim || (G.camAim = [0, 0, 0]), k = Math.min(1, dt * 3.2), f = d.fwd ?? .4; aim[0] += (Math.sin(face) * f - aim[0]) * k; aim[1] += ((d.low ?? -.6) - aim[1]) * k; aim[2] += (Math.cos(face) * f - aim[2]) * k; }
+  if (a.t < 0) {
+    const dx = sx - me.x, dz = sz - me.z, far = Math.hypot(dx, dz), step = 2.7 * dt; a.walked += dt;
+    if (far > step && a.walked < 4) { me.x += dx / far * step; me.z += dz / far * step; me.h += angDiff(Math.atan2(dx, dz), me.h) * Math.min(1, dt * 12); return 2.7; }
+    me.x = sx; me.z = sz; const turn = angDiff(face, me.h); if (Math.abs(turn) > .05 && a.walked < 5) { me.h += Math.sign(turn) * Math.min(Math.abs(turn), dt * 7); return .5; }
+    me.h = face; a.t = 0; G.net?.send({ t: 'fx', k: 9, d: Object.keys(R.K.acts).indexOf(d.key) * 8 + a.v }); return 0;
+  }
+  if (a.t >= d.dur) { const done = a.done; endAct(me, false); done?.(); return 0; }
+  a.t = Math.min(d.dur, a.t + dt);
+  // some activities have steps to the side or to the front (move gives the place in the room at each moment)
+  if (d.move) { const m = d.move(a.t), nx = R.ox + m[0], nz = R.oz + m[1], v = Math.hypot(nx - me.x, nz - me.z) / Math.max(dt, .001); me.x = nx; me.z = nz; return Math.min(v, 2.4); }
+  return 0;
+}
+// A friend's activity runs by itself.
+export function actFriend(o, dt) { const a = o.act; if (!a) return; if (a.t >= a.def.dur || a.room !== G.in) { endAct(o, a.room === G.in); return; } a.t = Math.min(a.def.dur, a.t + dt); }
+// The hands, the body and the things of the room at this moment. Call after poseKid.
+const C = { t: 0, v: 0, p: null, u: null, R: null, mine: false, prev: 0, tmp: [],
+  // put a hand on a point of the room. i: 0 right, 1 left. w: how much (0 to 1).
+  hand(i, pt, w = 1) { if (w <= 0) return; const k = toKid(C.p, pt[0] + C.R.ox, pt[1], pt[2] + C.R.oz, C.tmp); reach(C.u, i, k[0], k[1], k[2], w); if (G.reachLog && w > .98) { const h = handAt(C.u, i), miss = Math.hypot(h.x - k[0], h.y - k[1], h.z - k[2]); if (miss > (G.reachLog[i] || 0)) { G.reachLog[i] = miss; G.reachLog['t' + i] = C.t; } } },
+  lean(a) { C.u.inner.rotation.x += a; }, down(h) { C.u.inner.position.y -= h; }, turn(a) { C.u.inner.rotation.y += a; },
+  head(x, y = 0) { C.u.head.rotation.x += x; C.u.head.rotation.y = y; },
+  mouth(open) { if (C.u.oh) { C.u.oh.visible = open; if (C.u.smile) C.u.smile.visible = !open; } },
+  // where the mouth is, as a point of the room (to bring food to it)
+  mouthAt(out = []) { const u = C.u, p = C.p, v = V.set(0, 1.4, .36).applyQuaternion(u.inner.quaternion).add(u.inner.position), s = Math.sin(p.h), c = Math.cos(p.h); out[0] = p.x + v.x * c + v.z * s - C.R.ox; out[1] = p.y + v.y; out[2] = p.z - v.x * s + v.z * c - C.R.oz; return out; },
+  // a point given from the kid (x: to the kid's left, y: up, z: to the front) as a point of the room
+  spot(lx, ly, lz) { const p = C.p, s = Math.sin(p.h), c = Math.cos(p.h); return [p.x + lx * c + lz * s - C.R.ox, p.y + ly, p.z - lx * s + lz * c - C.R.oz]; },
+  // the same, but the point leans with the body (for a thing at the mouth)
+  body(lx, ly, lz) { const u = C.u; V.set(lx, ly, lz).applyQuaternion(u.inner.quaternion).add(u.inner.position); return C.spot(V.x, V.y, V.z); },
+  // one of the kid's own moves (the numbers of poseKid in models.js: 5 dance, 7 cheer), mixed in by w
+  anim(n, w) { if (w <= 0) return; const u = C.u, list = [u.inner, u.head, ...u.legs, ...u.arms, ...u.legs.map(l => l.children[2]), ...u.legs.map(l => l.children[1]), ...u.arms.map(l => l.children[2])], was = list.map(o => [o.quaternion.clone(), o.position.clone()]);
+    poseKid(C.p.model, n, G.t, 0); if (w < 1) list.forEach((o, i) => { o.quaternion.slerp(was[i][0], 1 - w); o.position.lerp(was[i][1], 1 - w); }); },
+  // once, at the moment the time passes s
+  at(s, fn) { if (C.prev < s && C.t >= s) fn(); },
+  sfx(s, name, vol = 1) { if (C.prev < s && C.t >= s) G.sfx(name, C.mine ? vol : vol * .5); },
+};
+const V = new THREE.Vector3();
+function runAct(p, a) {
+  const u = p.model?.userData; if (!u?.arms) return; C.t = a.t; C.prev = a.prev; C.v = a.v; C.p = p; C.u = u; C.R = a.room; C.mine = p === G.me; C.dur = a.def.dur;
+  if (p.hand) p.hand.visible = false; a.def.run(C, a.room.K.P); a.prev = a.t;
+}
+export function poseAct(p) { const a = p.act; if (a && a.t >= 0 && a.room === G.in) runAct(p, a); }
+
 // where you are on the map while indoors: at the building's door
 export const mapAt = () => G.in ? G.in.back : G.me;

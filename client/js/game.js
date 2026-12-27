@@ -17,7 +17,7 @@ import { makeKid, poseKid, airPose, bendLeg, VEH, TESLA, makeVehicle, makeBall, 
 import { hyp, clamp, angDiff, rng, at, aOrAn } from './util.js';
 import { showFind } from './finds.js';
 import { poseGarden, startBloom, POUR, SWEEP } from './garden.js';
-import { nearEntry, enterRoom, doorAt, doorOpen, goOut, roomFree, indoorAction, updateIndoor } from './indoor.js';
+import { nearEntry, enterRoom, doorAt, doorOpen, goOut, roomFree, indoorAction, updateIndoor, playAct, friendAct, actMe, actFriend, poseAct } from './indoor.js';
 import { paintChalk, walkOnChalk } from './chalk.js';
 import { drive, isDriver, rideLabel } from './driving.js';
 import { loadProgress } from './progress.js';
@@ -137,16 +137,20 @@ function thingFor(kind) { const g = THINGS[kind]; if (!g) return null; const i =
 // The count only shows up now and then, so a new thing to do never feels like a chore list.
 export const MILESTONES = [10, 25, 50, 75, 100, 150];
 function ticked(label, msg, quiet) { const k = '✅ ' + label, first = !G.journal[k]; note(k); if (first) { const n = thingsDone(); G.toast(MILESTONES.includes(n) || n === TOTAL ? `${msg} That's ${n} things done!` : msg); } else if (!quiet) G.toast(msg); return first; }
-function doThing(q, quiet) {
+// acted: the kid has just done it for real at the thing (an activity of a room), so no extra move is needed and friends have seen it already
+function doThing(q, quiet, acted) {
   const me = G.me, [label, icon, anim, msg, fx] = q.t; thingIx[q.kind] = q.i + 1; bubble(me, icon);
-  if (anim && !me.veh && !me.sit) { me.emote = { anim, until: G.t + 2.2 }; me.busy = Math.max(me.busy, .9); }
+  if (anim && !acted && !me.veh && !me.sit) { me.emote = { anim, until: G.t + 2.2 }; me.busy = Math.max(me.busy, .9); }
   if (me.vehModel) me.vehModel.userData.rideTrick = { name: label, start: G.t };
   const first = ticked(label, msg, quiet); G.sfx(fx === 'bell' || fx === 'horn' || fx === 'plop' ? fx : first ? 'win' : 'blip');
   if (fx === 'chalk') emojiMark('☀️', true);
   if (fx === 'sunfish') me.sunfish = true;
   if (me.veh?.type !== 'firetruck' && (fx === 'splash' || fx === 'bubbles')) { const heading = me.h; for (let i = 0; i < 3; i++) { me.h += 2.1; blow(me); } me.h = heading; }
-  G.net && G.net.send({ t: 'fx', k: 7, d: ALL.findIndex(a => a.t === q.t) });
+  if (!acted) G.net && G.net.send({ t: 'fx', k: 7, d: ALL.findIndex(a => a.t === q.t) });
 }
+// Indoors, a thing with an activity is played out first (walk there, do it), and it counts at the end.
+const actOr = q => { if (!(G.in && playAct(q.kind + ':' + q.i, 0, () => doThing(q, false, true)))) doThing(q); };
+G.restart = keys => { for (const k of keys) { const kind = k.split(':')[0]; delete thingIx['@' + kind]; delete thingIx[kind]; } };
 function zoneKind() {
   const me = G.me, c = cell(me.x, me.z), z = zoneAt(me.x, me.z);
   if (c === 2) return z === 'pool' ? 'pool' : me.dive ? 'dive' : 'swim'; if (c === 5) return 'dock';
@@ -241,7 +245,9 @@ function finishTrick(tool) {
 function nearAct() { const me = G.me; let best = null, bd = 1e9; for (const s of W.spots) { if (s.real) continue; const d = hyp(s.x - me.x, s.z - me.z); if (d < (s.r || 3.2) && d < bd) { bd = d; best = s; } } return best; }
 function doSpot(s) {
   const me = G.me, list = TREATS[s.k];
-  if (list) { if (G.t < (s.next || 0)) return G.toast('Come back in a little while for another one.'); s.next = G.t + 25; const it = list[Math.floor(Math.random() * list.length)]; G.toast(s.k === 'sticker' || s.k === 'lolly' ? `You got a ${it} at ${s.n || 'the shop'}!` : `You got a ${it} at ${s.n || 'the shop'}. Yum!`); note(it); G.sfx('win'); me.emote = { anim: 7, until: G.t + 1.5 }; return; }
+  if (list) { if (G.t < (s.next || 0)) return G.toast('Come back in a little while for another one.'); s.next = G.t + 25; const pick = Math.floor(Math.random() * list.length), it = list[pick];
+    if (G.in && playAct(s.k, pick, () => { G.toast(`You got a ${it} at ${s.n || 'the shop'}. Yum!`); note(it); G.sfx('win'); })) return;
+    G.toast(s.k === 'sticker' || s.k === 'lolly' ? `You got a ${it} at ${s.n || 'the shop'}!` : `You got a ${it} at ${s.n || 'the shop'}. Yum!`); note(it); G.sfx('win'); me.emote = { anim: 7, until: G.t + 1.5 }; return; }
   switch (s.k) {
     case 'bell': G.sfx('bell'); bubble(me, '🔔'); G.toast('Ding dong!'); break;
     case 'horn': G.sfx('horn'); bubble(me, '🚒'); G.toast('Honk honk! The firefighters wave back.'); me.emote = { anim: 6, until: G.t + 1.5 }; break;
@@ -406,7 +412,7 @@ export function currentAction() {
       } else if (q.t[4] === 'story') {
         me.speed = 0;
         G.solveSum.stories(() => doThing(q));
-      } else doThing(q);
+      } else actOr(q);
     } };
   }
   if (me.item) return { ...itemAction(me), cue: 'toy', icon: ITEMS[me.item].icon };
@@ -710,6 +716,7 @@ export function onNet(m) {
     case 'e': { const o = G.others.get(m.id); if (o) showEmote(o, m.k); break; }
     case 'fx': { const o = G.others.get(m.id); if (!o) break;
       if (m.k >= 20 && m.k <= 29) { sportFx(o, m.k, m.d); break; }
+      if (m.k === 9 && o.has && Number.isInteger(m.d) && m.d >= 0) { friendAct(o, m.d); break; }
       if (m.k === 8 && o.has && (m.d === 0 || m.d === 1)) launchPlane(o, m.d === 1);
       else if (m.k === 40 && TRAILS[m.d]) G.toast(`${o.name} solved a treasure hunt and found the ${TRAILS[m.d].treasure.name}!`);
       else if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught ${aOrAn(FISH[m.d])}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up ${aOrAn(FINDS[m.d])}!`); else if (m.k === 3) blow(o); else if (m.k === 7 && Number.isInteger(m.d) && ALL[m.d]) {
@@ -930,6 +937,10 @@ function updateMe(dt) {
     doorOpen(q.e, clamp((q.t - .2) / .4, 0, 1)); if (q.t > .8 && !q.go) { q.go = true; enterRoom(q.e); } if (q.t > 2) { me.enter = null; doorOpen(null); }
     me.model.position.set(me.x, me.y, me.z); me.model.rotation.y = me.h; poseKid(me.model, 0, G.t, Math.min(me.speed, 3.2)); groundShade(me.model, me.x, me.z, me.y, 0, me.speed, false); share(dt); return;
   }
+  if (me.act) {                                               // an activity in a room: walk to the thing, then the hands do it (indoor.js)
+    me.speed = actMe(dt); me.anim = 0; me.vy = 0; me.y = .02; inp.jump = false;
+    me.model.position.set(me.x, me.y, me.z); me.model.rotation.y = me.h; poseKid(me.model, 0, G.t, me.speed); poseAct(me); groundShade(me.model, me.x, me.z, me.y, 0, me.speed, false); share(dt); return;
+  }
   if (me.slide) {                                             // climb the ladder, then whoosh down
     if (me.emote?.toy) me.emote = null;
     // a zipline (s.top, s.long) climbs higher and rides longer, hanging below the cable
@@ -1059,7 +1070,7 @@ function updateOthers(dt) {
     if ((o.ride || 0) !== (o.wasRide || 0)) { falcon(o.ride || o.wasRide); o.wasRide = o.ride || 0; }
     if (o.ride && !ent) { const re = G.ents.get(o.ride), me = G.me; let d = me.veh && me.veh.id === o.ride ? me : null; if (!d) for (const q of G.others.values()) if (q.v === o.ride) d = q; if (d && re && SEATS[re.type]) { seatAt(d, re.type, o.seat, o); o.h = d.h; o.y = d.y; type = re.type; } }      // a passenger sits beside whoever drives
     if (o.emote && G.t > o.emote.until) o.emote = null;
-    o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed, !type); if (!type && !o.anim && !o.emote) { const oc = cell(o.x, o.z), up = o.y - (oc === 3 ? .2 : oc === 5 ? .67 : LAWN), vy = (o.y - (o.py ?? o.y)) / Math.max(dt, .001); if (o.wasUp > .2 && up < .04) o.land = 1; o.wasUp = up; o.land = Math.max(0, (o.land || 0) - dt * 4); if (oc !== 2) airPose(o.model, up, vy, o.land); } o.py = o.y; groundShade(o.model, o.x, o.z, o.y, o.anim || 0, o.speed, !!type); setHand(o, o.item);
+    o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed, !type); if (!type && !o.anim && !o.emote) { const oc = cell(o.x, o.z), up = o.y - (oc === 3 ? .2 : oc === 5 ? .67 : LAWN), vy = (o.y - (o.py ?? o.y)) / Math.max(dt, .001); if (o.wasUp > .2 && up < .04) o.land = 1; o.wasUp = up; o.land = Math.max(0, (o.land || 0) - dt * 4); if (oc !== 2) airPose(o.model, up, vy, o.land); } o.py = o.y; groundShade(o.model, o.x, o.z, o.y, o.anim || 0, o.speed, !!type); setHand(o, o.item); if (o.act) { actFriend(o, dt); poseAct(o); }
     if (o.ride && !ent && type) poseMotorSeat(o.model, type);
     updateMotor(o, G.t, dt);
     poseSmallRide(o, G.t, dt);
@@ -1243,5 +1254,5 @@ export function cabTeleport() { const a = G.me.auto; if (!a || a.wait || a.hop |
 export function cabStop() { G.me.auto = null; }
 export function cabInfo() { const a = G.me.auto; return a ? { name: a.name, left: a.L - a.d, L: a.L, v: a.v, top: a.top, p: a.p, acc: a.acc, d: a.d, hop: a.hop, wait: a.wait } : null; }
 export function cabLeave() { if (G.me.ride) alight(); else if (G.me.veh && G.me.veh.type === 'cab') dismount(); }
-export function thing(kind, i) { doThing({ kind, i, t: THINGS[kind].list[i] }); }      // for indoor.js: tick one thing off by hand
+export function thing(kind, i, acted) { doThing({ kind, i, t: THINGS[kind].list[i] }, false, acted); }      // for indoor.js: tick one thing off by hand
 export function cabThing(i) { const t = THINGS.cab.list[i]; bubble(G.me, t[1]); return ticked(t[0], t[3], true); }

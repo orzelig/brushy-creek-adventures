@@ -549,6 +549,7 @@ const fpsBox = /[?&]fps\b/.test(location.search) ? document.body.appendChild(Obj
 const veil = document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;inset:0;z-index:5;background:#f4f1e6;opacity:0;pointer-events:none' })); let wasIn = false, diveK = 0;
 G.veil = () => { veil.style.transition = 'none'; veil.style.opacity = 1; requestAnimationFrame(() => { veil.style.transition = 'opacity .45s'; veil.style.opacity = 0; }); };
 const clock = new THREE.Clock(); let frame = 0, lastPlace = '', fpsT = 0, fpsN = 0, slow = 0, worst = 0; const seen = new Set(), mctx = $('map').getContext('2d');
+const ZERO3 = [0, 0, 0];
 function loop() {
   const dt = Math.min(.1, clock.getDelta()), me = G.me; frame++;
   if (playing) { G.input.x = clamp(joy.x + (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), -1, 1); G.input.y = clamp(-joy.y + (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), -1, 1); } else G.input.x = G.input.y = 0;
@@ -584,14 +585,14 @@ function loop() {
     if (free >= Math.min(want, 4.5)) camTurn = 0;
     camLift += (lift - camLift) * Math.min(1, dt * (lift > camLift ? 7 : 2.5)); if (Math.abs(camLift) > .01) { free = reach(cam.pitch + camLift); soft0 = soft; }
     const cp = Math.cos(cam.pitch + camLift), sp = Math.sin(cam.pitch + camLift);
-    camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? soft0 ? 9 : 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist + (G.in ? 0 : Math.max(0, 2.6 - camDist) * 1.15);      // still pushed near: the camera goes up over the head, not into it
+    camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? soft0 ? 9 : 30 : 4)); const aim = G.camAim || ZERO3, px = me.x + aim[0] + sy * cp * camDist, pz = me.z + aim[2] + cy * cp * camDist, py = me.y + aim[1] + 1.6 + sp * camDist + (G.in ? 0 : Math.max(0, 2.6 - camDist) * 1.15);      // aim: in an activity of a room, the view moves from the head to the hands (indoor.js)      // still pushed near: the camera goes up over the head, not into it
     const dv = me.depth > .6;                                 // diving: the camera comes under the water with you
     diveK += ((dv ? 1 : 0) - diveK) * Math.min(1, dt * 5);          // the camera sinks and rises with the diver; it does not jump
     camera.position.set(px, diveK < .5 ? THREE.MathUtils.lerp(Math.max(.6, py), .6, diveK * 2) : THREE.MathUtils.lerp(-.3, clamp(py, me.y + .2, -.5), diveK * 2 - 1), pz);      // down to the surface, then through it in one step: the camera is never in the thin layer between the water and the lake bed
     // On short portrait phones, keep the explorer's feet above the controls.
     const target = innerWidth < 560 && innerWidth < innerHeight && !me.veh && !me.ride
       ? clamp((innerHeight - 440) / 175, .55, 1.7) : 1.7;
-    camera.lookAt(me.x, me.y + THREE.MathUtils.lerp(target, .6, diveK), me.z); }
+    camera.lookAt(me.x + aim[0], me.y + aim[1] + THREE.MathUtils.lerp(target, .6, diveK), me.z + aim[2]); }
   updateDive(G.t, me, camera);
   hills.visible = !sunsetOn;
   updateEvening(sunsetOn, me, reducedMotion.matches ? 0 : G.t, renderer.getPixelRatio());

@@ -95,6 +95,8 @@ A maintainer reads the change and plays it. You may get questions or requests; p
 | `client/js/dive.js` | What you see under the water when you dive: the bottom, weeds, rocks and fish. |
 | `client/js/units.js` | Miles or kilometres: turns a distance in metres into words for the player ("400 ft", "1.2 km", "14 feet"). Show every distance through it, never with a bare "m". |
 | `client/js/indoor.js` | The rooms inside buildings (grocery store, fire station, school, community center, restaurant) and how you walk in and out |
+| `client/js/acts.js` | The small tools for an activity in a room: soft timing, paths, and an arm that puts its hand on a point |
+| `client/js/cafe.js`, `fire.js`, `shop.js`, `classroom.js`, `center.js` | The things and activities of each room: restaurant, fire station, grocery store, school, community center. Start with `cafe.js` |
 | `client/js/sports.js` | The real games (soccer, basketball, disc golf, net rallies, ping-pong, four square, tetherball, hopscotch, baseball, the dash and long jump) and how two players share them |
 | `client/js/outfit.js` | The explorer picker on the first screen: the parts, colours, **Mix outfit** and the turning preview. |
 | `client/js/driving.js` | How cars, buses, fire trucks and golf carts steer, brake and reverse, and the trick names on the round button. |

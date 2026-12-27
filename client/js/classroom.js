@@ -38,6 +38,30 @@ function penAt(pl, s, out) {
   out.x = mix(g.a[0], g.b[0], f); out.y = mix(g.a[1], g.b[1], f); out.lift = g.ink ? 0 : Math.sin(f * PI); out.home = mix(g.h0, g.h1, f); return out;
 }
 
+// A ball on the floor in front of the kid, and a hoop. Shoot: pick the ball up with both hands, bend the knees, jump and throw.
+// The ball goes through the hoop, bounces, and rolls back to its ring. Returns the ball, its place, and the direction to the hoop.
+export function hoopShot(K, key, kid, rim, view) {
+  const R = .13, dx0 = rim[0] - kid[0], dz0 = rim[2] - kid[1], D = Math.hypot(dx0, dz0), dx = dx0 / D, dz = dz0 / D, pt = (s, y) => [kid[0] + dx * s, y, kid[1] + dz * s], side = i => [-dz * (i ? R : -R), 0, dx * (i ? R : -R)], HOME = pt(.36, R + .03), HY = rim[1];
+  K.part('ring', DARK, HOME[0], .03, HOME[2], [.2, .2, .2]).rotation.x = PI / 2;
+  const b = K.group(...HOME); K.part('ball', 0xf08a2c, 0, 0, 0, [R * 2, R * 2, R * 2], b); for (const r of [0, PI / 2]) { const m = K.part('ring', DARK, 0, 0, 0, [R * 2.02, R * 2.02, R * .5], b); m.rotation.y = r; } K.live(b);
+  K.act(key, { at: kid, look: [rim[0], rim[2]], dur: 5.6, ...view, run(c) {
+    const t = c.t, lift = seg(t, .55, 1.05), dip = hold(t, 1.05, 1.35, 1.4, 1.6), jump = hold(t, 1.45, 1.68, 1.72, 2), chest = pt(.3, 1.1), top = pt(.28, 1.5 + .16 * jump), REL = 1.68;
+    squat(c, .4 * hold(t, 0, .45, .6, 1) + .12 * dip); c.lean(.36 * hold(t, 0, .45, .6, 1) - .12 * seg(t, 1.45, 1.68) * (1 - seg(t, 2, 2.4))); c.down(-.16 * jump);
+    let p, s = .36;
+    if (t < REL) p = t < 1.05 ? mix3(HOME, chest, lift) : mix3(mix3(chest, pt(.26, 1), dip), top, seg(t, 1.42, REL));
+    else if (t < 2.6) { const k = (t - REL) / .92; s = mix(.28, D, k); p = arc(pt(.28, 1.66), pt(D, HY + .06), k, .62); }
+    else if (t < 2.95) { const k = (t - 2.6) / .35; s = D - .1 * k; p = pt(s, mix(HY + .06, R, k * k)); }
+    else if (t < 3.6) { const k = (t - 2.95) / .65; s = mix(D - .1, D - .9, k); p = pt(s, R + .75 * 4 * k * (1 - k)); }
+    else if (t < 4.05) { const k = (t - 3.6) / .45; s = mix(D - .9, D - 1.35, k); p = pt(s, R + .28 * 4 * k * (1 - k)); }
+    else { const k = seg(t, 4.05, 5.3); s = mix(D - 1.35, .36, k * (2 - k)); p = pt(s, mix(R, HOME[1], k)); }
+    set(b, p); const roll = t > REL ? (s - .36) / R : 0; b.rotation.set(dz * roll, 0, -dx * roll);
+    for (const i of [0, 1]) c.hand(i, t < REL ? add(add(p, side(i)), [-.02 * dx, .01, -.02 * dz]) : add(add(pt(.34, top[1] - .06), side(i)), [0, 0, 0]), t < REL ? seg(t, .05, .5) : (1 - seg(t, 1.8, 2.3)) * .97);
+    c.head(-.3 * hold(t, 1.5, 1.8, 2.7, 3.1)); c.sfx(2.6, 'pop', .7); c.sfx(2.95, 'plop', .5); c.sfx(3.6, 'plop', .3);
+    c.anim(7, hold(t, 2.75, 3, 3.7, 4.1));
+  } });
+  return { ball: b, HOME, R, pt, side };
+}
+
 export function classroom(K) {
   const P = K.P, T = K.tools, resets = [], box = (c, x, y, z, s, p) => K.part('box', c, x, y, z, s, p), cyl = (c, x, y, z, s, p) => K.part('cyl', c, x, y, z, s, p), ball = (c, x, y, z, s, p) => K.part('ball', c, x, y, z, s, p);
   K.shell(0xd9d2c0, 0xf2ecd8);
@@ -151,26 +175,9 @@ export function classroom(K) {
   }
 
   // ---------- 4. the gym (front right): a ball and a hoop, jumping jacks, and a mat ----------
-  { const HX = 14.38, HY = 2.62, GZ = 16.5, KX = 12.1, R = .13, HOME = [KX + .36, R + .03, GZ];
+  { const HX = 14.38, HY = 2.62, GZ = 16.5, KX = 12.1;
     K.box(9.6, 0, 16.5, 10.2, .02, 9.6, 0xd9a55a); K.box(9.6, .02, 16.5, .12, .01, 9.6, WHITE); K.hoop(14.85, 16.5, -1); K.sign('Gym', 9.6, 3, 12, .6); K.spot('in_gym', 11.6, 16.5, 3.3);
-    K.part('ring', DARK, HOME[0], .03, GZ, [.2, .2, .2]).rotation.x = PI / 2;
-    const b = P.ball = K.group(...HOME); ball(0xf08a2c, 0, 0, 0, [R * 2, R * 2, R * 2], b); for (const r of [0, PI / 2]) { const m = K.part('ring', DARK, 0, 0, 0, [R * 2.02, R * 2.02, R * .5], b); m.rotation.y = r; } K.live(b);
-    // Shoot a basket: pick the ball up with both hands, bend the knees, jump and throw. The ball goes through the hoop and rolls back.
-    K.act('in_gym:0', { at: [KX, GZ], look: [15, GZ], dur: 5.6, cam: -.95, dist: 6.2, pitch: .2, low: .1, fwd: 1.3, run(c) {
-      const t = c.t, lift = seg(t, .55, 1.05), dip = hold(t, 1.05, 1.35, 1.4, 1.6), jump = hold(t, 1.45, 1.68, 1.72, 2), chest = [KX + .3, 1.1, GZ], top = [KX + .28, 1.5 + .16 * jump, GZ], REL = 1.68;
-      squat(c, .4 * hold(t, 0, .45, .6, 1) + .12 * dip); c.lean(.36 * hold(t, 0, .45, .6, 1) - .12 * seg(t, 1.45, 1.68) * (1 - seg(t, 2, 2.4))); c.down(-.16 * jump);
-      let p;
-      if (t < REL) p = t < 1.05 ? mix3(HOME, chest, lift) : mix3(mix3(chest, [KX + .26, 1, GZ], dip), top, seg(t, 1.42, REL));
-      else if (t < 2.6) { const k = (t - REL) / .92; p = arc([top[0], 1.66, GZ], [HX, HY + .06, GZ], k, .62); }
-      else if (t < 2.95) { const k = (t - 2.6) / .35; p = [HX - .1 * k, mix(HY + .06, R, k * k), GZ]; }
-      else if (t < 3.6) { const k = (t - 2.95) / .65; p = [mix(HX - .1, 13.5, k), R + .75 * 4 * k * (1 - k), GZ]; }
-      else if (t < 4.05) { const k = (t - 3.6) / .45; p = [mix(13.5, 13.05, k), R + .28 * 4 * k * (1 - k), GZ]; }
-      else { const k = seg(t, 4.05, 5.3); p = [mix(13.05, HOME[0], k * (2 - k)), mix(R, HOME[1], k), GZ]; }
-      set(b, p); b.rotation.z = -(p[0] - HOME[0]) / R * (t > REL ? 1 : 0);
-      for (const i of [0, 1]) c.hand(i, t < REL ? add(p, [-.02, .01, i ? -R : R]) : add(top, [.06, -.06, i ? -.08 : .08]), t < REL ? seg(t, .05, .5) : (1 - seg(t, 1.8, 2.3)) * .97);
-      c.head(-.3 * hold(t, 1.5, 1.8, 2.7, 3.1)); c.sfx(2.6, 'pop', .7); c.sfx(2.95, 'plop', .5); c.sfx(3.6, 'plop', .3);
-      c.anim(7, hold(t, 2.75, 3, 3.7, 4.1));
-    } });
+    hoopShot(K, 'in_gym:0', [KX, GZ], [HX, HY, GZ], { cam: -.95, dist: 6.2, pitch: .2, low: .1, fwd: 1.3 });
     // Jumping jacks
     K.act('in_gym:1', { at: [9, 15.2], look: [9, 0], dur: 3.6, dist: 4, low: -.2, still: true, run(c) { c.anim(14, hold(c.t, .1, .45, 3.1, 3.5)); } });
     // A cartwheel along the mat: the hands go down on the mat, and the legs go over

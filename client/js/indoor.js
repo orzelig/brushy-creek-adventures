@@ -2,7 +2,7 @@
 // Every building of a kind shares one room design. The room is built far outside the map, so nothing outdoors
 // has to know about it: walking in moves you there, walking out puts you back at the door.
 //
-// Parents: to add something to a room, find its function below (shop, fire, school, center, cafe).
+// Parents: to add something to a room, open the file of the room (shop.js, fire.js, classroom.js, center.js, cafe.js).
 //   K.block(x, z, wide, high, deep, colour)   a solid box standing on the floor
 //   K.box(x, y, z, wide, high, deep, colour)  a box you can walk through (y is its underside)
 //   K.spot('in_fruit', x, z)                  a place where the orange button offers the things listed under in_fruit in things.js
@@ -21,6 +21,7 @@ import { cafe } from './cafe.js';
 import { fire } from './fire.js';
 import { shop } from './shop.js';
 import { classroom } from './classroom.js';
+import { center } from './center.js';
 
 const UNIT = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(.5, .5, 1, 16), SHAPES = { box: UNIT, cyl: new THREE.CylinderGeometry(.5, .5, 1, 20), ball: new THREE.SphereGeometry(.5, 16, 12), cone: new THREE.ConeGeometry(.5, 1, 20), ring: new THREE.TorusGeometry(.5, .08, 8, 20), dome: new THREE.SphereGeometry(.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), wedge: new THREE.CylinderGeometry(.5, .5, 1, 6, 1, false, 0, Math.PI / 4) }, mats = new Map(), BG = new THREE.Color(0x20242c);
 const mat = lam;          // the same flat two-tone paint as the world outside
@@ -89,16 +90,7 @@ const tune = notes => notes.forEach((n, i) => setTimeout(() => G.sfx(n), i * 190
 // 2. a fire station: see fire.js
 // ---------- 3. a school ----------
 // 3. a school: see classroom.js
-// ---------- 4. a community center ----------
-function center(K) {
-  shell(K, 0xd8d3c6, 0xeee6d2);
-  K.box(7, 0, 11, 13.6, .02, 21.6, 0xd9a55a); K.box(7, .02, 5.8, 3.6, .01, .1, WHITE); for (const s of [-1, 1]) K.box(7 + s * 1.8, .02, 3, .1, .01, 5.7, WHITE); hoop(K, 7, .25, 0); K.sign('Court', 7, 3.3, .4, .6); K.spot('in_court', 7, 4.5, 3.6);
-  K.block(-8, 1.6, 6.4, .45, 3, 0x7a4f9a); K.box(-8, .45, .12, 6.4, 2.6, .1, 0xb03a48); K.sign('Stage', -8, 3.3, .4, .6); K.spot('in_stage', -8, 4.2, 2);
-  K.block(-8, 9.4, 1.55, .76, 2.75, 0x2f8f5b); K.box(-8, .76, 9.4, 1.75, .16, .04, WHITE); K.sign('Ping-pong', -8, 2.2, 9.4, .6); K.spot('in_pingpong', -8, 11.6, 1.8);
-  K.table(-8, 15.2, 3.4, 1.4, WHITE); for (let i = 0; i < 6; i++) K.box(-9.3 + i * .52, .76, 15.2 + (i % 2 ? .25 : -.25), .3, .05, .38, PROD[i]); for (const s of [-1, 1]) { K.chair(-8 + s * 1, 13.9, 0, 0xffc93c); K.chair(-8 + s * 1, 16.5, Math.PI, 0xffc93c); } K.sign('Crafts', -8, 2.2, 15.2, .6); K.spot('in_craft', -4.5, 15.2, 1.9);
-  K.box(-13.9, 1, 19.5, .08, 1.3, 2.4, 0xb98a55); for (let i = 0; i < 6; i++) K.box(-13.84, 1.2 + (i % 2) * .5, 18.6 + Math.floor(i / 2) * .8, .03, .36, .5, [WHITE, 0xffe08a, 0xbfe3ff][i % 3]); K.sign('Notices', -13.6, 2.8, 19.5, .6); K.spot('in_notice', -12.4, 19.5, 1.9);
-  K.hello = () => 'Shoot hoops, play ping-pong, make a craft or sing on the stage!';
-}
+// 4. a community center: see center.js
 // 5. a restaurant: see cafe.js
 const ROOMS = { shop: [30, 24, shop], fire: [24, 18, fire], school: [30, 22, classroom], center: [28, 22, center], cafe: [20, 16, cafe] };
 // A soft flat shade on the floor around each solid thing, so that shelves, tables and counters stand on the floor.

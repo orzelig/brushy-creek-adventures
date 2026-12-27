@@ -312,8 +312,8 @@ const CARS = [
   { name: 'Model Y', len: 4.7, hood: .86, cz: 1.08, cy: 1.08, ry: 1.86, r1: .22, r2: -1.15, dzo: .2, dy: 1.34, zb: -.46 },                    // a tall hatchback
   { name: 'Model S', len: 5.0, hood: .72, cz: .9, cy: .95, ry: 1.63, r1: .02, r2: -.8, dzo: .24, dy: 1.1, zb: -.46 },                         // long and low, the glass runs to the tail
   { name: 'Model X', len: 5.0, hood: .88, cz: 1.3, cy: 1.06, ry: 1.9, r1: .42, r2: -1.2, dzo: .22, dy: 1.36, zb: -.46, falcon: true },        // tall, with a long windscreen and falcon-wing rear doors
-  { name: 'Cybertruck', len: 5.4, hood: 1.0, cz: 1.25, cy: 1.14, ry: 1.95, r1: -.12, r2: -.12, dzo: .04, dy: 1.24, zb: -.5, sail: -1.25, solid: true, sharp: true, bar: true, color: 0xb9bec4, motor: 'truck', wide: .06 },
-  { name: 'Cybercab', len: 4.0, hood: .7, cz: .82, cy: .93, ry: 1.6, r1: .0, r2: -.5, dzo: .1, dy: 1.02, zb: -.62, sail: -.62, solid: true, bar: true, color: 0xd4b566, motor: 'cab', butterfly: true },
+  { name: 'Cybertruck', len: 5.6, hood: 1.0, cz: 1.25, cy: 1.14, ry: 1.95, r1: -.12, r2: -.12, dzo: .04, dy: 1.24, zb: -.5, sail: -1.25, solid: true, sharp: true, bar: true, color: 0xb9bec4, motor: 'truck', wide: .08 },
+  { name: 'Cybercab', len: 4.25, hood: .7, cz: .82, cy: .93, ry: 1.6, r1: .0, r2: -.5, dzo: .1, dy: 1.02, zb: -.62, sail: -.62, solid: true, bar: true, color: 0xd4b566, motor: 'cab', butterfly: true, wide: -.05 },
 ];
 // A flat pane between corner points, and a bar from one point to another.
 let paneM = null;

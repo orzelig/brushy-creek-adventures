@@ -58,7 +58,7 @@ export function disc(acc, x, y, z, r, c, seg = 16) {
   const o = acc.v(x, y, z, 0, 1, 0, c);
   for (let k = 0; k <= seg; k++) { const a = k / seg * 6.2832; acc.v(x + Math.cos(a) * r, y, z + Math.sin(a) * r, 0, 1, 0, c); if (k) acc.idx.push(o, o + k, o + k + 1); }
 }
-export function dashes(acc, p, y, c, on, off, w, side = 0) {
+export function dashes(acc, p, y, c, on, off, w, side = 0, skip = null) {
   let carry = 0; const n = p.length / 2;
   for (let i = 0; i < n - 1; i++) {
     const x0 = p[i * 2], z0 = p[i * 2 + 1], x1 = p[i * 2 + 2], z1 = p[i * 2 + 3], L = hyp(x1 - x0, z1 - z0); if (L < .01) continue;
@@ -66,7 +66,7 @@ export function dashes(acc, p, y, c, on, off, w, side = 0) {
     let t = -carry;
     while (t < L) {
       const a = Math.max(0, t), b = Math.min(L, t + on);
-      if (b > a) { const s = acc.v(x0 + dx * a - dz * w + ox, y, z0 + dz * a + dx * w + oz, 0, 1, 0, c); acc.v(x0 + dx * a + dz * w + ox, y, z0 + dz * a - dx * w + oz, 0, 1, 0, c); acc.v(x0 + dx * b - dz * w + ox, y, z0 + dz * b + dx * w + oz, 0, 1, 0, c); acc.v(x0 + dx * b + dz * w + ox, y, z0 + dz * b - dx * w + oz, 0, 1, 0, c); acc.idx.push(s, s + 1, s + 2, s + 1, s + 3, s + 2); }
+      if (b > a && !(skip && (skip(x0 + dx * a, z0 + dz * a) || skip(x0 + dx * b, z0 + dz * b)))) { const s = acc.v(x0 + dx * a - dz * w + ox, y, z0 + dz * a + dx * w + oz, 0, 1, 0, c); acc.v(x0 + dx * a + dz * w + ox, y, z0 + dz * a - dx * w + oz, 0, 1, 0, c); acc.v(x0 + dx * b - dz * w + ox, y, z0 + dz * b + dx * w + oz, 0, 1, 0, c); acc.v(x0 + dx * b + dz * w + ox, y, z0 + dz * b - dx * w + oz, 0, 1, 0, c); acc.idx.push(s, s + 1, s + 2, s + 1, s + 3, s + 2); }
       t += on + off;
     }
     carry = (L + carry) % (on + off);

@@ -197,6 +197,11 @@ export async function initWorld(scene, progress = () => {}) {
   for (const k of ['trees', 'benches', 'bins', 'stops', 'discgolf', 'picnic', 'fitness']) M[k] = M[k] || [];
   await tick();
 
+  // Junctions of streets (before smoothing moves the points): the painted lines stop there.
+  const JB = 48, junc = new Map(); { const deg = new Map();
+    for (const r of M.roads) { if (isPath(r.k) || r.k === 'service' || !RW[r.k]) continue; const n = r.p.length / 2; for (let i = 0; i < n; i++) { const k = r.p[i * 2] + ',' + r.p[i * 2 + 1]; let o = deg.get(k); if (!o) deg.set(k, o = { x: r.p[i * 2], z: r.p[i * 2 + 1], d: 0, w: 0 }); o.d += i === 0 || i === n - 1 ? 1 : 2; o.w = Math.max(o.w, r.l ? Math.min(22, r.l * 3.5) : RW[r.k]); } }
+    for (const o of deg.values()) if (o.d >= 3) { const k = Math.floor(o.x / JB) + ',' + Math.floor(o.z / JB); let l = junc.get(k); if (!l) junc.set(k, l = []); l.push(o.x, o.z, o.w / 2 + 2.5); } }
+  const atJunction = (x, z) => { const bx = Math.floor(x / JB), bz = Math.floor(z / JB); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = junc.get((bx + i) + ',' + (bz + j)); if (l) for (let q = 0; q < l.length; q += 3) if (hyp(x - l[q], z - l[q + 1]) < l[q + 2]) return true; } return false; };
   // --- street-name signs: find where two differently named streets meet (before smoothing moves the points)
   { const nodes = new Map();
     for (const r of M.roads) { if (!r.n || isPath(r.k) || r.k === 'service') continue; for (let i = 0; i < r.p.length; i += 2) { const k = r.p[i] + ',' + r.p[i + 1]; let o = nodes.get(k); if (!o) nodes.set(k, o = { x: r.p[i], z: r.p[i + 1], names: [], dirs: [], w: 0 }); if (!o.names.includes(r.n)) { o.names.push(r.n); const j = i + 2 < r.p.length ? i : i - 2; o.dirs.push(Math.atan2(r.p[j + 3] - r.p[j + 1], r.p[j + 2] - r.p[j])); } o.w = Math.max(o.w, RW[r.k] || 7); } }
@@ -248,7 +253,7 @@ export async function initWorld(scene, progress = () => {}) {
   for (const r of M.roads) { if (!r.w || isPath(r.k)) continue; const y = { service: .162, residential: .21, tertiary: .22, secondary: .23, primary: .24 }[r.k] || .215;
     if (r.k !== 'service') ribbon(flat, r.p, r.w + .9, y - .012, C(0xbdb7a8));      // a curb stone shows at each edge of the road
     flat.m = 5; ribbon(flat, r.p, r.w, y, r.k === 'service' ? K.service : K.road); flat.m = 0;
-    if (/primary$|secondary$|tertiary$/.test(r.k)) { dashes(flat, r.p, .27, K.yellow, r.o ? 3 : 1e6, r.o ? 6 : 0, .13); if (r.w > 11 && !r.o) { dashes(flat, r.p, .27, K.white, 3, 6, .1, r.w / 4); dashes(flat, r.p, .27, K.white, 3, 6, .1, -r.w / 4); } } }
+    if (/primary$|secondary$|tertiary$/.test(r.k)) { dashes(flat, r.p, .27, K.yellow, r.o ? 3 : 4, r.o ? 6 : 0, .13, 0, atJunction); if (r.w > 11 && !r.o) { dashes(flat, r.p, .27, K.white, 3, 6, .1, r.w / 4, atJunction); dashes(flat, r.p, .27, K.white, 3, 6, .1, -r.w / 4, atJunction); } } }
   // Zebra crossings: where a footpath of the map goes across a street, white bars are painted on the street.
   { const B = 64, grid = new Map(), bk = (x, z) => Math.floor(x / B) + ',' + Math.floor(z / B), done = [];
     for (const r of M.roads) { if (!r.w || isPath(r.k) || !/residential|tertiary|secondary|primary|unclassified|living_street/.test(r.k)) continue; const p = r.p;

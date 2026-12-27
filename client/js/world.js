@@ -215,7 +215,7 @@ export async function initWorld(scene, progress = () => {}) {
   for (const o of M.sand) fill(flat, o.p, .11, K.sand);
   flat.m = 5; for (const o of M.parking) { fill(flat, o.p, .12, K.lot); ribbon(flat, o.p, 1.5, .119, K.lot, false); }      // the wide outline closes the thin grass line between two lots that touch flat.m = 0;
   W.lots = [...M.parking, ...M.playgrounds, ...M.pitches, ...M.pools].map(o => ({ p: o.p, b: bbox(o.p) }));      // no tree may stand on a paved lot, a playground, a sports field or a pool
-  for (const o of M.pitches) { fill(flat, o.p, .14, C(SPORT[o.s] || 0x7cc95a)); ribbon(flat, o.p, .35, .16, K.white, false); }
+  for (const o of M.pitches) { const ball = /baseball|softball/.test(o.s) && diamond(flat, o.p); if (!ball) fill(flat, o.p, .14, C(SPORT[o.s] || 0x7cc95a)); ribbon(flat, o.p, .35, .16, K.white, false); }
   for (const o of M.playgrounds) { fill(flat, o.p, .146, K.chip); ribbon(flat, o.p, .5, .164, C(0xa9743f), false); }
   for (const o of M.pools) { ribbon(flat, o.p, 2.4, .136, K.concrete, false); }
   for (const s of M.streams) { ribbon(flat, s.p, SW[s.k] + 4.6, .10, K.edge); ribbon(flat, s.p, SW[s.k] + 3, .115, K.bank); ribbon(flat, s.p, SW[s.k] + 1.2, .13, K.bank2); }
@@ -786,6 +786,27 @@ function house(acc, b, lod, boards) {
       else if (!b.big && R() < .12) { for (let f = 0; f < 3; f++) blob(acc, x + nx * .8 + (f - 1) * .5 * dx / L, .25, z + nz * .8 + (f - 1) * .5 * dz / L, .2, .2, .2, C(pk([0xff6a8a, 0xffd23f, 0xffffff, 0xd070ff])), 5); }
     }
   }
+}
+
+// A baseball or softball field: green outfield, a sand infield around home plate, foul lines, three bases and the pitcher's mound.
+// Home plate is the corner of the field that is farthest from its middle. Returns false if the outline has no such corner.
+function diamond(flat, p) {
+  const n = p.length / 2 - 1; if (n < 4) return false; const [cx, cz] = centroid(p.slice(0, n * 2)); let hi = 0, far = 0;
+  for (let i = 0; i < n; i++) { const d = hyp(p[i * 2] - cx, p[i * 2 + 1] - cz); if (d > far) { far = d; hi = i; } }
+  const hx = p[hi * 2], hz = p[hi * 2 + 1], dir = (st) => { let i = hi, dx = 0, dz = 0, l = 0; for (let q = 0; q < n - 1 && l < 15; q++) { i = (i + st + n) % n; dx = p[i * 2] - hx; dz = p[i * 2 + 1] - hz; l = hyp(dx, dz); } dx /= l || 1; dz /= l || 1; let len = 0; while (len < far * 2.2 && pip(p, hx + dx * (len + 2) + (cx - hx) / far * 1.5, hz + dz * (len + 2) + (cz - hz) / far * 1.5)) len += 2; return [dx, dz, len]; };      // a foul line goes along the outline from home plate, to the place where it leaves the field
+  let [ax, az, al] = dir(-1), [bx, bz, bl] = dir(1); const dot = ax * bx + az * bz; if (dot < -.35 || dot > .55 || Math.min(al, bl) < 18) return false;
+  const R = Math.min(al, bl), r = Math.min(27.4, R * .34), sand = C(0xe0c48a), grass = C(0x6cc24a), white = C(0xffffff), mx = ax + bx, mz = az + bz, ml = hyp(mx, mz) || 1, ux = mx / ml, uz = mz / ml;
+  fill(flat, p, .14, grass);
+  const fan = [hx, hz], rad = r * 1.55, a0 = Math.atan2(az, ax); let a1 = Math.atan2(bz, bx), da = a1 - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+  for (let k = 0; k <= 12; k++) { const an = a0 + da * k / 12; fan.push(hx + Math.cos(an) * rad, hz + Math.sin(an) * rad); } fan.push(hx, hz); fill(flat, fan, .146, sand);
+  const b1 = [hx + ax * r, hz + az * r], b3 = [hx + bx * r, hz + bz * r], b2 = [hx + (ax + bx) * r, hz + (az + bz) * r], k = .86, q = (pt) => [hx + ux * r * .18 + (pt[0] - hx) * k, hz + uz * r * .18 + (pt[1] - hz) * k];
+  { const h0 = q([hx, hz]), q1 = q(b1), q2 = q(b2), q3 = q(b3); fill(flat, [...h0, ...q1, ...q2, ...q3, ...h0], .152, grass); }
+  disc(flat, hx + ux * r * .7, .156, hz + uz * r * .7, 2.7, sand, 14); box(flat, hx + ux * r * .7, .17, hz + uz * r * .7, .6, .06, .16, 0, white);
+  disc(flat, hx + ux * .6, .156, hz + uz * .6, 3.6, sand, 14);
+  ribbon(flat, [hx, hz, hx + ax * (al - .5), hz + az * (al - .5)], .16, .162, white, false); ribbon(flat, [hx, hz, hx + bx * (bl - .5), hz + bz * (bl - .5)], .16, .162, white, false);
+  for (const b of [b1, b2, b3]) box(flat, b[0], .19, b[1], .5, .08, .5, Math.atan2(ux, uz) + .785, white);
+  disc(flat, hx + ux * .5, .166, hz + uz * .5, .34, white, 5);
+  return true;
 }
 
 // ---------- props ----------

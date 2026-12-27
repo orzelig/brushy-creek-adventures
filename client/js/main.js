@@ -504,7 +504,7 @@ cv.addEventListener('wheel', e => { G.cam.dist = clamp(G.cam.dist * (1 + Math.si
 document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('contextmenu', e => e.preventDefault());
 G.solveSum = initSums(resetControls, G.sfx);
 initFossils(G, note, () => $('items').children[3].click(), resetControls);
-let camDist = 8.5, camLift = 0, action = null; const camHit = {};
+let camDist = 8.5, camLift = 0, camTurn = 0, action = null; const camHit = {};
 function refreshAction() {
   action = currentAction();
   const button = $('act');
@@ -572,11 +572,16 @@ function loop() {
     // A wall, a roof or the leaves of a tree: the camera comes in front of it. free distance along the camera line at one pitch:
     // soft: the thing in the way is leaves, not a wall. Then the camera comes near more slowly, without a jump.
     let soft = false;
-    const want = cam.dist + extra, sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), reach = pt => { soft = false; const cp = Math.cos(pt), sp = Math.sin(pt); for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (!G.in && (cell(qx, qz) === 1 && qy < 12 || d > 1.4 && qy < 6.5 && W.wall(qx, qz, .55, camHit).hit) || roof && qy > roof - .5 && me.y < roof) return d - .8; if (!G.in && inCrown(qx, qy, qz, d > want - 1.3 ? .8 : 0)) return soft = true, d - (d > want - 1.3 ? 1.6 : .4); } return want; };
+    // kroof: the kid is below a roof on posts. Then the camera stays lower than that roof, also outside its edge.
+    const kroof0 = G.in ? 0 : coverAt(me.x, me.z), kroof = kroof0 && me.y < kroof0 ? kroof0 : 0;
+    const want = cam.dist + extra, sy0 = Math.sin(cam.yaw), cy0 = Math.cos(cam.yaw), sy = sy0, cy = cy0, reach = (pt, yo = 0) => { soft = false; const cp = Math.cos(pt), sp = Math.sin(pt), sy = yo ? Math.sin(cam.yaw + yo) : sy0, cy = yo ? Math.cos(cam.yaw + yo) : cy0; for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (kroof && qy > kroof - .4) return d - .8; if (!G.in && (cell(qx, qz) === 1 && qy < 12 || d > 1.4 && qy < 6.5 && W.wall(qx, qz, .55, camHit).hit) || roof && qy > roof - .5 && me.y < roof) return d - .8; if (!G.in && inCrown(qx, qy, qz, d > want - 1.3 ? .8 : 0)) return soft = true, d - (d > want - 1.3 ? 1.6 : .4); } return want; };
     // Outdoors at a wall, the camera first goes up (a steeper view from above) and only then comes near: the kid stays in full view.
-    let free = reach(cam.pitch), lift = 0, soft0 = soft; if (!G.in && free < Math.min(want, 4.5) && !diveK) { let best = free; for (let k = 1; k <= 7; k++) { const pt = Math.min(1.5, cam.pitch + k * .2), f = reach(pt); if (f > best + .3) { best = f; lift = pt - cam.pitch; } if (f >= Math.min(want, 4.5) || pt >= 1.5) break; }
+    let free = reach(cam.pitch), lift = 0, soft0 = soft; if (!G.in && free < Math.min(want, 4.5) && !diveK) { let best = free, easy = false; for (let k = 1; k <= 7; k++) { const pt = Math.min(1.5, cam.pitch + k * .2), f = reach(pt); if (f > best + .3) { best = f; lift = pt - cam.pitch; } if (f >= Math.min(want, 4.5)) { easy = k <= 3; break; } if (pt >= 1.5) break; }
+      // A small lift is not sufficient (a wall or a roof behind the kid): with the stick released, the camera turns slowly to the nearest open side.
+      if (!easy && joy.id === null && !ptrs.size && G.t - lastDrag > 1.5 && !me.auto && !isDriver(me.veh?.type)) { let dir = 0; for (const yo of [.5, 1, 1.5, 2.2, 3]) { const T = Math.min(want, 4.5), open = y => reach(cam.pitch, y) >= T || reach(.14, y) >= T, a = open(yo * (camTurn || 1)), b = open(-yo * (camTurn || 1)); if (a || b) { dir = a ? (camTurn || 1) : -(camTurn || 1); break; } } camTurn = dir; cam.yaw += dir * dt * 1.6; } else if (easy) camTurn = 0;
       // Leaves above a steep view: no way up, thus the camera comes down below the leaves.
       if (best < Math.min(want, 4.5)) for (let k = 1; k <= 6; k++) { const pt = Math.max(.14, cam.pitch - k * .2), f = reach(pt); if (f > best + .3) { best = f; lift = pt - cam.pitch; } if (f >= Math.min(want, 4.5) || pt <= .14) break; } }
+    if (free >= Math.min(want, 4.5)) camTurn = 0;
     camLift += (lift - camLift) * Math.min(1, dt * (lift > camLift ? 7 : 2.5)); if (Math.abs(camLift) > .01) { free = reach(cam.pitch + camLift); soft0 = soft; }
     const cp = Math.cos(cam.pitch + camLift), sp = Math.sin(cam.pitch + camLift);
     camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? soft0 ? 9 : 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist + (G.in ? 0 : Math.max(0, 2.6 - camDist) * 1.15);      // still pushed near: the camera goes up over the head, not into it

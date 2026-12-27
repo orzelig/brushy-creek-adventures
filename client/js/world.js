@@ -57,12 +57,12 @@ const lawn = s => {
       float ln = mix(mix(h21(li), h21(li + vec2(1.0, 0.0)), lf.x), mix(h21(li + vec2(0.0, 1.0)), h21(li + vec2(1.0, 1.0)), lf.x), lf.y) + .45 * mix(mix(h21(mi), h21(mi + vec2(1.0, 0.0)), mf.x), mix(h21(mi + vec2(0.0, 1.0)), h21(mi + vec2(1.0, 1.0)), mf.x), mf.y);
       float lite = smoothstep(.86, .9, ln), dark = 1.0 - smoothstep(.52, .56, ln); diffuseColor.rgb *= 1.0 + gk * (lite * .085 - dark * .07); diffuseColor.r += gk * lite * .022; }
     // Short painted grass strokes, one in most cells, in a darker or a lighter tone of the same green.
-    if (gk > 0.0 && near > 0.0) { vec2 gp = vWP.xz / 1.3, gc = floor(gp); float gh = h21(gc), clump = h21(floor(vWP.xz / 4.6) + 3.0);
+    if (gk > 0.0 && near > 0.0) { vec2 gp = vWP.xz / 1.9, gc = floor(gp); float gh = h21(gc), clump = h21(floor(vWP.xz / 7.5) + 3.0), ga = (h21(gc + 21.0) - .5) * 1.5;
       // A tuft of three pointed blades, painted on the ground in a darker green. Tufts stand in groups; between the groups the lawn is calm.
-      if (gh < (clump < .45 ? .78 : .14)) { vec2 gq = (fract(gp) - vec2(.3 + .4 * h21(gc + 7.0), .2 + .25 * h21(gc + 13.0))) * 1.3; float gs = 0.0;
-        for (int b = -1; b <= 1; b++) { float fb = float(b), len = .62 - abs(fb) * .16 + gh * .15, t = gq.y / len, x = gq.x - fb * (.06 + t * .16);
-          gs = max(gs, step(0.0, t) * step(t, 1.0) * (1.0 - smoothstep(.8, 1.0, abs(x) / (.07 * (1.0 - t) + .006)))); }
-        diffuseColor.rgb *= 1.0 - gk * near * gs * (.2 + .06 * gh); } }
+      if (gh < (clump < .24 ? .8 : .03)) { vec2 gq = (fract(gp) - vec2(.3 + .4 * h21(gc + 7.0), .25 + .3 * h21(gc + 13.0))) * 1.9; gq = vec2(gq.x * cos(ga) - gq.y * sin(ga), gq.x * sin(ga) + gq.y * cos(ga)); float gs = 0.0;
+        for (int b = -1; b <= 1; b++) { float fb = float(b), len = .8 - abs(fb) * .2 + gh * .2, t = gq.y / len, x = gq.x - fb * (.07 + t * .2);
+          gs = max(gs, step(0.0, t) * step(t, 1.0) * (1.0 - smoothstep(.55, 1.0, abs(x) / (.1 * (1.0 - t) + .008)))); }
+        diffuseColor.rgb *= 1.0 - gk * near * gs * (.1 + .04 * gh); } }
     // Roads, paths and paving stay one flat colour, as in a picture book. Only the paving joints are drawn.
     if (m == 9.0) { vec2 tc = floor(vWP.xz * 1.6), tf = fract(vWP.xz * 1.6) - .5; float th = h21(tc); diffuseColor.rgb *= 1.0 + step(th, .22) * (1.0 - smoothstep(.1, .16, length(tf * vec2(1.0, 1.8) + (vec2(h21(tc + 3.0), h21(tc + 9.0)) - .5) * .5))) * (th < .11 ? .1 : -.1) * near; }
     if (m == 6.0) { vec2 g = fract(vWP.xz / 1.7); diffuseColor.rgb *= 1.0 - max(step(g.x, .03), step(g.y, .03)) * .09 * near; }`);

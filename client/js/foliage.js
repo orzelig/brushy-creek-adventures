@@ -36,21 +36,23 @@ class Leaves {
   }
 }
 
-// A crown of leaves, about one unit in radius: round clusters that overlap, each with flat faces.
-// Each face has one of three tones: light where it looks up, dark below. The outline is a group of clear lumps.
+// A crown of leaves, about one unit in radius: round clusters that overlap. Each cluster has one flat tone, light at
+// the top of the crown and dark below, and a dark underside with a clean edge. The material has no light, so a
+// cluster shows as a flat shape with a leaf outline, as in a picture book, and not as a ball with faces.
 export function leafBall() {
-  const L = new Leaves(), rand = uneven(71), lobes = [[0, -.02, 0, .76]];
-  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + .4 + rand() * .5; lobes.push([Math.cos(a) * .52, -.2 + rand() * .3, Math.sin(a) * .52, .44 + rand() * .1]); }
-  lobes.push([.2, .46, .1, .5], [-.3, .36, -.22, .42], [.05, .3, .42, .36]);
-  const ico = new THREE.IcosahedronGeometry(1, 1).toNonIndexed().attributes.position, A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), M = new THREE.Vector3(), N = new THREE.Vector3();
-  lobes.forEach(([lx, ly, lz, r], li) => {
+  const L = new Leaves(), rand = uneven(71), lobes = [[0, -.05, 0, .74, .9]];
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .4 + rand() * .4; lobes.push([Math.cos(a) * .54, -.3 + rand() * .16, Math.sin(a) * .54, .4 + rand() * .08, i % 2 ? .72 : .8]); }
+  for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 1.1 + rand() * .5; lobes.push([Math.cos(a) * .36, .2 + rand() * .12, Math.sin(a) * .36, .4 + rand() * .06, i % 2 ? 1.0 : 1.06]); }
+  lobes.push([.06, .52, .04, .4, 1.2], [-.24, .44, .2, .27, 1.26]);
+  const ico = new THREE.IcosahedronGeometry(1, 1).toNonIndexed().attributes.position, A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), M = new THREE.Vector3(), O = new THREE.Vector3();
+  lobes.forEach(([lx, ly, lz, r, tone], li) => {
+    O.set(lx, ly, lz);
     for (let f = 0; f < ico.count; f += 3) {
-      const P = [A, B, C].map((v, k) => v.fromBufferAttribute(ico, f + k).multiplyScalar(r * (li ? 1 : 1)).add(M.set(lx, ly, lz)));
-      M.copy(A).add(B).add(C).multiplyScalar(1 / 3); N.copy(M).sub(new THREE.Vector3(lx, ly, lz)).normalize();
-      if (lobes.some(([x, y, z, q], k) => k !== li && Math.hypot(M.x - x, M.y - y, M.z - z) < q * .93)) continue;      // hidden in another cluster
-      if (M.y < -.62 && N.y < -.5) continue;                                                                       // the open underside is not seen
-      const s = .6 * N.y + .5 * M.y + (rand() - .5) * .3, tone = s > .4 ? 1.24 : s > -.14 ? .95 : .66;
-      const a = L.v(P[0].x, P[0].y, P[0].z, tone), b = L.v(P[1].x, P[1].y, P[1].z, tone), c = L.v(P[2].x, P[2].y, P[2].z, tone); L.idx.push(a, b, c);
+      const P = [A, B, C].map((v, k) => v.fromBufferAttribute(ico, f + k).multiplyScalar(r).add(O));
+      M.copy(A).add(B).add(C).multiplyScalar(1 / 3); const ny = (M.y - ly) / r;
+      if (lobes.some(([x, y, z, q], k) => k !== li && Math.hypot(M.x - x, M.y - y, M.z - z) < q * .9)) continue;      // hidden in another cluster
+      if (M.y < -.6 && ny < -.5) continue;                                                                       // the open underside is not seen
+      const t = ny < -.38 ? tone * .8 : tone, a = L.v(P[0].x, P[0].y, P[0].z, t), b = L.v(P[1].x, P[1].y, P[1].z, t), c = L.v(P[2].x, P[2].y, P[2].z, t); L.idx.push(a, b, c);
     }
   });
   return L.geometry();

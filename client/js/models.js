@@ -109,7 +109,7 @@ export function makeKid(look = {}, grown = false) {
   else if (hat === 3) { for (const s of [-1, 1]) add(sph(.11, 10, 8), lam(0xff5a8a), s * .12, .36, 0, head).scale.set(1.2, .8, .5); add(sph(.05, 8, 6), lam(0xffffff), 0, .36, 0, head); }
   add(geo('trailPack', trailPack), packMaterial, 0, 0, 0, g);
   fuse(head); for (const leg of u.legs) fuse(leg.children[2]); for (const arm of u.arms) fuse(arm.children[2]);
-  u.eyes = head.children.find(m => m.material === lam(0x2a2019)); u.glint = head.children.find(m => m.material === basic(0xffffff)); u.blink = Math.random() * 4;      // the eyes close for a moment now and then (see poseKid)
+  u.eyes = head.children.find(m => m.material === lam(0x2a2019)); u.glint = head.children.find(m => m.material === basic(0xffffff)); u.blink = Math.random() * 4; u.smile = head.children.find(m => m.material === lam(0x8a3a2a)); u.oh = add(sph(.05, 10, 8), lam(0x6a2620), 0, -.125, .3, head); u.oh.scale.set(1.15, 1, .45); u.oh.visible = false;      // the eyes close for a moment now and then (see poseKid)
   root.userData.shade = softShade(root, .44);
   return root;
 }
@@ -119,6 +119,7 @@ export function makeKid(look = {}, grown = false) {
 export function airPose(k, up, vy, land) {
   const u = k.userData, a = Math.max(0, Math.min(1, up / .35)), rise = Math.max(0, Math.min(1, vy / 5)), fall = Math.max(0, Math.min(1, -vy / 5)); if (a <= 0 && land <= 0) return;
   const [l0, l1] = u.legs, [a0, a1] = u.arms, mix = (o, key, v, w) => { o.rotation[key] += (v - o.rotation[key]) * w; };
+  if (u.oh && a > .5) { u.oh.visible = true; if (u.smile) u.smile.visible = false; }
   if (a > 0) { for (const [l, s] of [[l0, 1], [l1, -1]]) { mix(l, 'x', -.85 * rise - .25 + .3 * fall + s * .14, a); bend(l, (1.3 * rise + .55 - .3 * fall) * a + l.children[2].rotation.x * (1 - a)); }
     for (const [arm, s] of [[a0, -1], [a1, 1]]) { mix(arm, 'z', s * (1.75 + .7 * rise - .35 * fall), a); mix(arm, 'x', -.3 * rise, a); }
     u.head.rotation.x += (-.12 * rise + .14 * fall) * a; u.inner.rotation.x += .1 * rise * a; }
@@ -133,6 +134,7 @@ export function poseKid(k, anim, t, speed = 0, onFoot = true) {
   { const h = Math.sin(t * .42 + (u.blink || 0) * 2), k = Math.max(0, Math.min(1, (Math.abs(h) - .6) / .25)), still = anim === 0 && onFoot && speed < .1;      // a kid that stands still looks to one side now and then
     u.look = (u.look || 0) + ((still ? Math.sign(h) * k * k * (3 - 2 * k) * .5 : 0) - (u.look || 0)) * Math.min(1, elapsed * 6); u.head.rotation.y = u.look; }
   if (u.eyes) { const bt = (t + u.blink) % 4.3, shut = bt < .12 || bt > 2.9 && bt < 3.0 && u.blink > 2.6; u.eyes.scale.y = shut ? .12 : 1; if (u.glint) u.glint.visible = !shut; }
+  if (u.oh) { const wow = anim === 7 || anim === 40 || anim === 5 || anim === 12; u.oh.visible = wow; if (u.smile) u.smile.visible = !wow; if (anim === 7 && u.eyes) { u.eyes.scale.y = .3; if (u.glint) u.glint.visible = false; } }      // a wide open mouth in a cheer, a dance, a spin and a jump into the water
   if (u.animNow !== anim) { u.animNow = anim; u.animStart = t; }          // actions with a start and an end count from here
   u.extraStride = ((u.extraStride || 0) + elapsed * run * 5) % (2 * Math.PI);
   poseBody(u, anim, t, amt, run);

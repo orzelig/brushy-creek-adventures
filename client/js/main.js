@@ -570,7 +570,7 @@ function loop() {
     const ride = me.veh?.type || me.ride?.type;
     const extra = ride === 'bus' || ride === 'firetruck' ? 11 : ride === 'car' || ride === 'cab' ? 5.5 : ride ? 2.5 : 0;
     const want = cam.dist + extra, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw); let free = want; for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (!G.in && cell(qx, qz) === 1 && qy < 12 || roof && qy > roof - .5 && me.y < roof) { free = d - .8; break; } if (!G.in && inCrown(qx, qy, qz)) { free = d - .4; break; } }      // a wall, a roof or the leaves of a tree: the camera comes in front of it
-    camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist;
+    camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist + (G.in ? 0 : Math.max(0, 2.6 - camDist) * 1.15);      // pushed near by a wall or a tree: the camera goes up over the head, not into it
     const dv = me.depth > .6;                                 // diving: the camera comes under the water with you
     diveK += ((dv ? 1 : 0) - diveK) * Math.min(1, dt * 5);          // the camera sinks and rises with the diver; it does not jump
     camera.position.set(px, THREE.MathUtils.lerp(Math.max(.6, py), clamp(py, me.y + .2, -.5), diveK), pz);

@@ -169,7 +169,7 @@ const SW = { river: 11, stream: 4.5, canal: 5, drain: 2 };
 const RW = { primary: 15, primary_link: 7, secondary: 12, secondary_link: 6, tertiary: 9.5, tertiary_link: 6, residential: 7.5, living_street: 6, service: 4.5, cycleway: 3, footway: 2, pedestrian: 4, path: 1.8, track: 3, steps: 2, unclassified: 7.5 };
 export const isPath = k => /footway|path|cycleway|track|steps|pedestrian/.test(k);
 const SPORT = { tennis: 0x3f8fd6, basketball: 0xd9824a, soccer: 0x6cc24a, baseball: 0xe0c48a, softball: 0xe0c48a, american_football: 0x5fb845, beachvolleyball: 0xf3e2a9, volleyball: 0xf3e2a9, athletics: 0xc8553d, skateboard: 0xbfc4cc, pickleball: 0x4a9ad0 };
-const WALLS = [0xf6e6c4, 0xecd0a8, 0xe3e3e0, 0xf4bfa8, 0xc3daea, 0xe9d8ab, 0xcfe0bd, 0xfaf4e6, 0xd49a76, 0xf2d9d0, 0xe8c9b0, 0xd8e2e8];
+const WALLS = [0xf6e6c4, 0xecd0a8, 0xe3e3e0, 0xf4bfa8, 0xc3daea, 0xe7b65c, 0xcfe0bd, 0x9fc3b4, 0xd49a76, 0xd98a7a, 0xe8c9b0, 0xa9bfd9];
 const ROOFS = [0x9a4f3c, 0x5d6c80, 0x7a6352, 0x3b7f8c, 0x5a5a66, 0xc4603f, 0x8a5a76, 0x66804e];
 const SHUTTERS = [0xd8643f, 0x4f7fa8, 0x3f7f5a, 0x6b4a3a, 0x44506a, 0x9a4f3c];
 const DOORS = [0xd9534f, 0x3f7fbf, 0x4a9a5c, 0x8a5a3a, 0xf0a030, 0x7a5ac0, 0x2f6f6a];
@@ -636,7 +636,11 @@ function* buildChunk(cx, cz, lod) {
   // a trunk needs a little room: not on a paved lot, and not at the edge of a road, a path or a wall
   const paved = (x, z) => { for (const [dx, dz] of [[1.7, 0], [-1.7, 0], [0, 1.7], [0, -1.7]]) { const c = cell(x + dx, z + dz); if (c === 3 || c === 1) return true; }
     for (const l of W.lots) if (x > l.b[0] - 2 && x < l.b[2] + 2 && z > l.b[1] - 2 && z < l.b[3] + 2) for (const [dx, dz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]) if (pip(l.p, x + dx, z + dz)) return true; return false; };
-  const take = (x, z, kind, h = 0) => { if (x < x0 || x >= x0 + CH || z < z0 || z >= z0 + CH || cell(x, z) !== 0 || paved(x, z) || W.keepClear.some(([cx, cz, r]) => (x - cx) ** 2 + (z - cz) ** 2 < r * r)) return; const k = Math.floor(x / 4) + ',' + Math.floor(z / 4); if (used.has(k)) return; used.add(k); pts.push(x, z, kind, h); };
+  // No tree stands at a wall, or in the way from a front door to the street.
+  const ways = [], _tw = {}; for (const b of blist) { if (b.kind || b.big || !(b.front >= 0)) continue; const p = b.p, i = b.front, ax = p[i * 2], az = p[i * 2 + 1], dx = p[i * 2 + 2] - ax, dz = p[i * 2 + 3] - az, L = hyp(dx, dz); if (L < 2.8) continue;
+    const k = Math.max(1, Math.floor(L / 3.3)), t = (Math.min(k - 1, Math.max(1, Math.floor(k / 2))) + .5) / k, nx = dz / L * b.sgn, nz = -dx / L * b.sgn; ways.push(ax + dx * t, az + dz * t, nx, nz); }
+  const inWay = (x, z) => { for (let i = 0; i < ways.length; i += 4) { const ex = x - ways[i], ez = z - ways[i + 1], along = ex * ways[i + 2] + ez * ways[i + 3]; if (along > -1 && along < 9 && Math.abs(ex * ways[i + 3] - ez * ways[i + 2]) < 2.6) return true; } return false; };
+  const take = (x, z, kind, h = 0) => { if (x < x0 || x >= x0 + CH || z < z0 || z >= z0 + CH || cell(x, z) !== 0 || paved(x, z) || W.wall(x, z, kind === 4 ? 1.2 : 3, _tw).hit || inWay(x, z) || W.keepClear.some(([cx, cz, r]) => (x - cx) ** 2 + (z - cz) ** 2 < r * r)) return; const k = Math.floor(x / 4) + ',' + Math.floor(z / 4); if (used.has(k)) return; used.add(k); pts.push(x, z, kind, h); };
   // Real trees stand where the lidar survey found them, with their real height. Without the survey, trees are scattered.
   const real = W.realTrees.get(key);
   if (real) { for (let i = 0; i < real.length && pts.length < 4400; i += 3) { const x = real[i] + .5, z = real[i + 1] + .5, h = real[i + 2]; take(x, z, h < 3.3 ? 4 : hash2(x, z) < .14 ? 2 : 5, h); if (i % 300 === 0 && late()) yield; } }
@@ -703,8 +707,9 @@ function gable(acc, x0, z0, tx, tz, nx, nz, w, h, rise, wall, kind, roofC, trim,
 // ---------- one house ----------
 function house(acc, b, lod, boards) {
   const p = b.p, n = b.n_, R = rng(b.seed * 2654435761), h = b.h, pk = a => a[Math.floor(R() * a.length)];
-  const lk = b.look, wallHex = lk ? (pk(WALLS), lk.wall) : b.big ? pk([0xe9e4d8, 0xd9c7a8, 0xc9d3dc, 0xe0b9a0]) : pk(WALLS), wc = C(wallHex), base = C(wallHex).multiplyScalar(.8);
-  acc.m = b.big ? (b.seed % 2 ? 2 : 7) : lk || b.seed % 3 === 0 ? 2 : 1; walls(acc, p, n, 0, .45, base, b.sgn); walls(acc, p, n, .45, b.big ? h : h - .32, wc, b.sgn); acc.m = 0;
+  const lk = b.look, wallHex = lk ? (pk(WALLS), lk.wall) : b.big ? pk([0xe9e4d8, 0xd9c7a8, 0xc9d3dc, 0xe0b9a0]) : WALLS[(Math.floor(R() * WALLS.length) + b.seed * 5) % WALLS.length], wc = C(wallHex), base = C(wallHex).multiplyScalar(.8);
+  acc.m = b.big ? (b.seed % 2 ? 2 : 7) : lk || b.seed % 3 === 0 ? 2 : 1; walls(acc, p, n, 0, .45, base, b.sgn); if (b.big) walls(acc, p, n, .45, h, wc, b.sgn); else { walls(acc, p, n, .45, h - .86, wc, b.sgn); walls(acc, p, n, h - .86, h - .32, C(wallHex).multiplyScalar(.8), b.sgn); } acc.m = 0;      // the band below the eaves is in shade
+  ribbon(acc, p, b.big ? 1.6 : 1.1, .156, C(0x4f8c3d), false);      // a dark edge on the lawn where the wall meets the ground
   const trim = C(0xfffaf0); if (!b.big) walls(acc, p, n, h - .32, h, trim, b.sgn);          // a white board under the eaves
   const sh = new THREE.Shape(); sh.moveTo(p[0], -p[1]); for (let i = 1; i < n; i++) sh.lineTo(p[i * 2], -p[i * 2 + 1]);
   let rg;
@@ -712,7 +717,7 @@ function house(acc, b, lod, boards) {
   const ins = Math.min(3.4, b.minD * .36), rh = b.ridge ? clamp(b.ridge - h, .5, ins * 1.25) : ins * .62;
   if (!b.big) { rg = new THREE.ExtrudeGeometry(sh, { depth: .05, bevelEnabled: true, bevelThickness: rh, bevelSize: ins + .55, bevelOffset: -ins, bevelSegments: 1 }); }
   if (!b.big && lod) { const eaves = new THREE.ExtrudeGeometry(sh, { depth: .16, bevelEnabled: true, bevelThickness: .02, bevelSize: .62, bevelOffset: 0, bevelSegments: 1 }); eaves.translate(0, 0, h - .2); appendExtrude(acc, eaves, C(0xfffaf0)); }
-  const roofC = C(lk ? (pk(ROOFS), lk.roof) : b.big ? pk([0xb9bec6, 0xa8adb5, 0xc7b9a6]) : pk(ROOFS)); rg.translate(0, 0, h); acc.m = b.big ? 0 : 3; appendExtrude(acc, rg, roofC); acc.m = 0;
+  const roofC = C(lk ? (pk(ROOFS), lk.roof) : b.big ? pk([0xb9bec6, 0xa8adb5, 0xc7b9a6]) : ROOFS[(Math.floor(R() * ROOFS.length) + b.seed * 3) % ROOFS.length]); rg.translate(0, 0, h); acc.m = b.big ? 0 : 3; appendExtrude(acc, rg, roofC); acc.m = 0;
   if (b.big) { for (let k = 0; k < Math.min(4, b.area / 400); k++) { const a = R() * 6.28, r = R() * b.minD * .25; box(acc, b.cx + Math.cos(a) * r, h + 1.3, b.cz + Math.sin(a) * r, 2.2, 1.2, 1.8, R() * 3, C(0xd0d4d8)); } }
   else if (R() < .6) box(acc, b.cx + (R() - .5) * b.minD * .3, h + 1.2, b.cz + (R() - .5) * b.minD * .3, .8, 2.6, .8, 0, C(0xb5654a));
   if (!lod) return;

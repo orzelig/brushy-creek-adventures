@@ -921,10 +921,18 @@ function updateMe(dt) {
     if (me.emote?.toy) me.emote = null;
     // a zipline (s.top, s.long) climbs higher and rides longer, hanging below the cable
     const q = me.slide, s = q.s, top = s.top || 1.95, long = s.long || 1.1; q.t += dt; const up = Math.min(1, q.t / .7), dn = clamp((q.t - .9) / long, 0, 1);
-    if (q.t < .9) { me.x = s.x + (s.ax - s.x) * up; me.z = s.z + (s.az - s.z) * up; me.y = (s.top ? 1.5 : 1.95) * up; me.anim = 0; } else { me.x = s.ax + (s.bx - s.ax) * dn; me.z = s.az + (s.bz - s.az) * dn; me.y = s.top ? 1.5 - .4 * dn : 1.95 - 1.75 * dn; me.anim = s.top ? 0 : 3; }
+    if (q.t < .9) { me.x = s.x + (s.ax - s.x) * up; me.z = s.z + (s.az - s.z) * up; me.y = (s.top ? 1.5 : 1.95) * up; me.anim = 0; } else { me.x = s.ax + (s.bx - s.ax) * dn; me.z = s.az + (s.bz - s.az) * dn; me.y = s.top ? .75 - .55 * dn : 1.95 - 1.75 * dn; me.anim = 3; }
     me.h = Math.atan2(s.bx - s.ax, s.bz - s.az); me.speed = q.t < .9 ? 3 : 0; me.vy = 0; inp.jump = false;
-    if (q.t > .95 + long) { me.slide = null; if (s.top) { me.y = 0; G.toast('Zoom! What a ride!'); note('Zipline Ride'); } else { G.toast('Wheee!'); note('Slide Ride'); } G.sfx('win'); }
-    me.model.position.set(me.x, me.y, me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed); share(dt); return;
+    if (q.t > .95 + long) { me.slide = null; if (me.model.userData.zipSeat) me.model.userData.zipSeat.visible = false; me.model.rotation.x = 0; if (s.top) { me.y = 0; G.toast('Zoom! What a ride!'); note('Zipline Ride'); } else { G.toast('Wheee!'); note('Slide Ride'); } G.sfx('win'); }
+    me.model.position.set(me.x, me.y, me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed);
+    // The zipline: the kid sits on a round seat that hangs on a rope from the cable, with two hands on the rope.
+    if (s.top) { let z = me.model.userData.zipSeat; if (!z) { z = me.model.userData.zipSeat = new THREE.Group();
+        const rope = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 2.05, 6), new THREE.MeshBasicMaterial({ color: 0x6b5a48 })); rope.position.set(0, 1.33, .2);
+        const seat = new THREE.Mesh(new THREE.CylinderGeometry(.27, .27, .07, 14), new THREE.MeshBasicMaterial({ color: 0xe9483f })); seat.position.set(0, .3, .1);
+        const car = new THREE.Mesh(new THREE.BoxGeometry(.12, .16, .34), new THREE.MeshBasicMaterial({ color: 0x3f4650 })); car.position.set(0, 2.38, .2); z.add(rope, seat, car); me.model.add(z); }
+      z.visible = q.t >= .9 && !!me.slide;
+      if (z.visible) { const u = me.model.userData, sway = Math.sin(q.t * 4.5) * .1 * (1 - dn * .6); me.model.rotation.x = sway; for (const sd of [0, 1]) { u.arms[sd].rotation.x = -1.35; u.arms[sd].rotation.z = (sd ? 1 : -1) * .28; } } else me.model.rotation.x = 0; }
+    share(dt); return;
   }
   if (me.ride) { rideAlong(dt); share(dt); return; }
   if (me.sit) { if (mag > .45 || inp.jump) { me.sit = null; } else mag = 0; }

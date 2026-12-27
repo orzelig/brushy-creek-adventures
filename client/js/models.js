@@ -94,7 +94,7 @@ export function makeKid(look = {}, grown = false) {
   else if (hat === 2) { add(cylg(.55, .55, .03, 20), lam(0xf2dfa0), 0, .2, 0, head); add(geo('sunh', () => new THREE.SphereGeometry(.34, 20, 12, 0, 6.2832, 0, 1.4)), lam(0xf2dfa0), 0, .1, 0, head); }
   else if (hat === 3) { for (const s of [-1, 1]) add(sph(.11, 10, 8), lam(0xff5a8a), s * .12, .36, 0, head).scale.set(1.2, .8, .5); add(sph(.05, 8, 6), lam(0xffffff), 0, .36, 0, head); }
   add(geo('trailPack', trailPack), packMaterial, 0, 0, 0, g);
-  softShade(root, .44);
+  root.userData.shade = softShade(root, .44);
   return root;
 }
 // anim: 0 walk/idle, 2 swim, 40 jump into the water, 41 climb out, 18 dive, 3 sit, 4 swing, 5 dance, 6 wave, 7 cheer, 8 dig, 9 ride, 10 paddle, 11 fish
@@ -127,24 +127,26 @@ function poseBody(u, anim, t, amt, run) {
     // swimming. Moving: a front crawl, flat at the surface. Each arm reaches forward, pulls down through the water and comes back over the top
     // with a bent elbow; the body rolls, the legs kick fast, the head turns to breathe. Still: upright to the shoulders, hands and legs treading water.
     case 2: { const w = Math.max(0, Math.min(1, (amt - .06) / .22)), m = (a, b) => a + (b - a) * w, c = t * 5.2, TAU = Math.PI * 2;
-      g.rotation.x = m(.1, 1.22); g.position.y = m(-.84 + Math.sin(t * 2.2) * .04, -.02 + Math.sin(t * 2.4) * .03); g.rotation.z = m(0, Math.sin(c) * .2);
+      g.rotation.x = m(.1, 1.32); g.position.y = m(-.84 + Math.sin(t * 2.2) * .04, -.28 + Math.sin(t * 2.4) * .02); g.rotation.z = m(0, Math.sin(c) * .34);
       [a0, a1].forEach((a, i) => { const ang = (c + i * Math.PI) % TAU, s = i ? 1 : -1, scull = Math.sin(t * 3.2 + i * 1.3);
-        a.rotation.x = m(scull * .35 - .2, -Math.PI + ang); a.rotation.z = m(s * (1.3 + scull * .18), s * (.2 + (ang > Math.PI ? .95 * Math.sin(ang - Math.PI) : 0)));          // the arm swings wide of the head on its way back
+        a.rotation.x = m(scull * .35 - .2, -Math.PI + ang); a.rotation.z = m(s * (1.3 + scull * .18), s * (.2 + (ang > Math.PI ? .55 * Math.sin(ang - Math.PI) : 0)));          // the arm swings wide of the head on its way back
         if (a.children[2]) a.children[2].rotation.x = m(-.5 - scull * .3, ang > Math.PI ? -.5 * Math.sin(ang - Math.PI) : 0); });
       [l0, l1].forEach((l, i) => { const s = i ? -1 : 1, kick = Math.sin(t * 11) * s, tread = Math.sin(t * 3.2) * s; l.rotation.x = m(tread * .45, kick * .32); bend(l, m(.5 + tread * .35, Math.max(0, kick) * .45)); });
-      u.head.rotation.x = m(-.08, -1.08); u.head.rotation.z = m(0, Math.sin(c) * .22); break; }
-    // a jump into the water: a short crouch, arms thrown up, then knees pulled in for the splash
-    case 40: { const k = Math.min(1, (t - (u.animStart ?? t)) / .62), down = k < .16 ? Math.sin(k / .16 * Math.PI / 2) : 0, q = k < .16 ? 0 : (k - .16) / .84, tuck = Math.sin(Math.min(1, q * 1.25) * Math.PI / 2) * (k < .16 ? 0 : 1);
-      g.position.y = -.2 * down; g.rotation.x = .3 * down - .3 * tuck;
-      for (const l of [l0, l1]) { l.rotation.x = -.55 * down - 1.55 * tuck; bend(l, 1.1 * down + 1.9 * tuck); }
-      [a0, a1].forEach((a, i) => { a.rotation.x = .9 * down - (k < .16 ? 0 : 2.9 - 1.5 * tuck); a.rotation.z = (i ? 1 : -1) * (.22 + .25 * tuck); if (a.children[2]) a.children[2].rotation.x = -1.1 * tuck; });
-      u.head.rotation.x = -.25 * tuck; break; }
-    // out of the water: both hands on the land, a push up, one knee over the edge, then stand
-    case 41: { const k = Math.min(1, (t - (u.animStart ?? t)) / .7), e = k * k * (3 - 2 * k), step = Math.sin(Math.PI * Math.min(1, k * 1.15));
-      g.rotation.x = 1.22 * (1 - e); g.position.y = -.02 * (1 - e);
-      for (const a of [a0, a1]) { a.rotation.x = -2.7 + 2.5 * e; if (a.children[2]) a.children[2].rotation.x = -.9 * step; }
-      l0.rotation.x = -1.25 * step; bend(l0, 1.5 * step); l1.rotation.x = .35 * (1 - e); bend(l1, .2 * step);
-      u.head.rotation.x = -1 * (1 - e); break; }
+      u.head.rotation.x = m(-.08, -1.2); u.head.rotation.z = m(0, Math.sin(c) * .22); break; }
+    // a jump into the water: crouch with the arms back, push off into a star with the arms high, then pull the knees in for the splash
+    case 40: { const k = Math.min(1, (t - (u.animStart ?? t)) / .8), sm = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+      const down = k < .25 ? Math.sin(k / .25 * Math.PI / 2) : 0, q = Math.max(0, (k - .25) / .75), tuck = sm((q - .42) / .3), star = k < .25 ? 0 : sm(q / .1) * (1 - tuck);
+      g.position.y = -.26 * down + .22 * tuck; g.rotation.x = .38 * down - .12 * star - .28 * tuck;
+      [l0, l1].forEach((l, i) => { l.rotation.x = -.75 * down + .3 * star - 1.75 * tuck; l.rotation.z = (i ? -1 : 1) * .32 * star; bend(l, 1.35 * down + .55 * star + 2 * tuck); });
+      [a0, a1].forEach((a, i) => { a.rotation.x = 1 * down - 2.85 * star - 1.25 * tuck; a.rotation.z = (i ? 1 : -1) * (.22 + .6 * star + .1 * tuck); if (a.children[2]) a.children[2].rotation.x = -1.25 * tuck; });
+      u.head.rotation.x = .2 * down - .2 * star; break; }
+    // out of the water: turn upright at the edge with both hands on the land, pull up and lean over it, bring one knee up, then stand
+    case 41: { const k = Math.min(1, (t - (u.animStart ?? t)) / 1.1), sm = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+      const A = sm(k / .22), P = sm((k - .24) / .28), Kn = Math.sin(Math.PI * Math.max(0, Math.min(1, (k - .48) / .4))), S = sm((k - .68) / .32);
+      g.rotation.x = ((1.32 - 1.17 * A) + .8 * P) * (1 - S); g.position.y = (-.28 - .52 * A) * (1 - P) - .3 * P * (1 - S);
+      [a0, a1].forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (.22 + .75 * A * (1 - S)); a.rotation.x = ((-2.9 + 1 * A) * (1 - P) - .25 * P) * (1 - S); if (a.children[2]) a.children[2].rotation.x = -.7 * A * (1 - P); });
+      l0.rotation.z = .55 * Kn; l0.rotation.x = -1.5 * Kn; bend(l0, 1.7 * Kn); l1.rotation.x = .45 * P * (1 - S); bend(l1, .25 * P * (1 - S));
+      u.head.rotation.x = -1.2 * (1 - A) - .45 * P * (1 - S); break; }
     // diving: level under the water, arms sweeping out and back, slow frog kicks
     case 18: { const s = Math.sin(t * 3) * .5 + .5; g.rotation.x = 1.5; g.position.y = .15; g.rotation.z = Math.sin(t * 1.5) * .07; a0.rotation.set(-3 + s * 1.3, 0, -.2 - s * 1); a1.rotation.set(-3 + s * 1.3, 0, .2 + s * 1); l0.rotation.x = Math.sin(t * 5) * .35; l1.rotation.x = -Math.sin(t * 5) * .35; l0.rotation.z = -s * .25; l1.rotation.z = s * .25; u.head.rotation.x = -1.15; break; }
     case 3: case 9: l0.rotation.x = l1.rotation.x = -1.45; g.position.y = -.28; if (anim === 9) { a0.rotation.x = a1.rotation.x = -1.1; } break;

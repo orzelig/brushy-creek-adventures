@@ -89,7 +89,8 @@ export function initGame(sc) {
   for (let i = 0; i < 7; i++) { const grown = i % 3 !== 0, m = makeKid({ skin: (i * 2) % 5, hair: (i * 3) % 5, shirt: (i * 5 + 1) % 8, pants: (i + 2) % 5, hat: i % 4 === 1 ? 2 : i % 4 === 3 ? 1 : 0 }, grown); m.visible = false; scene.add(m); let dog = null; if (i % 2 === 0) { dog = makeDog(i); dog.visible = false; scene.add(dog); } walkers.push({ model: m, dog, r: null, d: 0, dir: 1, x: 0, z: 0, h: 0, v: 1.2 + (i % 3) * .25, on: false, hi: 0 }); }
   bubbleMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 12), soapFilm(), BUBBLE_LIMIT); bubbleMesh.name = 'Soap bubbles'; bubbleMesh.count = 0; bubbleMesh.frustumCulled = false; scene.add(bubbleMesh);
   // the ring of ripples round a swimmer, and the diving gear waiting at the end of the fishing dock
-  dropMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xeaf8fc }), 180); dropMesh.name = 'Splashes'; dropMesh.count = 0; dropMesh.frustumCulled = false; scene.add(dropMesh);
+  dropMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xeaf8fc }), 240); dropMesh.name = 'Splashes'; dropMesh.count = 0; dropMesh.frustumCulled = false; scene.add(dropMesh);
+  crownMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(.5, 1, 5).translate(0, .5, 0), new THREE.MeshBasicMaterial({ color: 0xdff4fb }), 36); crownMesh.name = 'Splash crown'; crownMesh.count = 0; crownMesh.frustumCulled = false; scene.add(crownMesh);
   ripple = new THREE.Mesh(new THREE.RingGeometry(.75, .95, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .6, depthWrite: false })); ripple.rotation.x = -Math.PI / 2; ripple.visible = false; scene.add(ripple);
   { const d = W.dock, lam = c => new THREE.MeshLambertMaterial({ color: c }), part = (g, c, x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(g, lam(c)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; diveBag.add(m); return m; }, ball = new THREE.SphereGeometry(.5, 14, 10);
     G.gear = progress.gear; G.me.depth = 0; diveBag = new THREE.Group(); G.gearAt = { x: d.x + d.inx * 14.3 - d.inz * .6, z: d.z + d.inz * 14.3 + d.inx * .6 }; diveBag.position.set(G.gearAt.x, .95, G.gearAt.z);
@@ -703,8 +704,8 @@ function updateSummon(dt) {
 const wcell = (x, z) => { const c = cell(x, z); return c === 5 && !W.deck(x, z) ? 2 : c; };          // beside the planks of a pier is water
 // Getting in and out of the water is an action with a start and an end, not a line on the map.
 // In: a jump from the bank or the dock, an arc, a splash, a short dip. Out: a push up onto the land.
-const LEAP = .62, CLIMB = .7, DUNK = .55;
-const dunk = me => { const k = (G.t - (me.dunkAt ?? -9)) / DUNK; return k > 0 && k < 1 ? .5 * Math.sin(Math.PI * k) : 0; };
+const LEAP = .8, CLIMB = 1.1, DUNK = .8;
+const dunk = me => { const k = (G.t - (me.dunkAt ?? -9)) / DUNK; return k > 0 && k < 1 ? .95 * Math.sin(Math.PI * Math.sqrt(k)) : 0; };
 function waterMoves(me, mag) {
   if (me.veh || me.sit || G.in) { me.wet = false; me.leap = me.climb = null; return; }
   if (me.leap || me.climb) return;
@@ -720,33 +721,42 @@ function waterMoves(me, mag) {
   } else if (mag > .3 && !me.dive && me.depth < .2 && !W.open(me.x + fx * .9, me.z + fz * .9)) {
     for (const d of [1, 1.5, 2, 2.5, 3, 3.5]) { const x = me.x + fx * d, z = me.z + fz * d, c = wcell(x, z); if (c === 1) break;
       if (walkable(c) && !W.open(x, z)) { const e = walkable(wcell(x + fx * .6, z + fz * .6)) ? .6 : 0, tx = x + fx * e, tz = z + fz * e, tc = wcell(tx, tz);
-        me.climb = { t: G.t, x: me.x, z: me.z, y: me.y, dx: tx - me.x, dz: tz - me.z, to: tc === 5 ? .67 : tc === 3 ? .2 : .02, h: me.h }; return; } }
+        me.climb = { t: G.t, x: me.x, z: me.z, y: me.y, dx: tx - me.x, dz: tz - me.z, to: tc === 5 ? .67 : tc === 3 ? .2 : .02, h: me.h }; splashAt(me.x, me.z, .6); return; } }
   }
 }
 // While a jump or a climb runs, it carries the player along its own path. Returns the height, or null.
 function waterPath(me) {
   const L = me.leap, Cl = me.climb, ease = k => k * k * (3 - 2 * k);
-  if (L) { const k = Math.min(1, (G.t - L.t) / LEAP), run = k < .16 ? 0 : (k - .16) / .84;             // a short crouch, then the arc
+  if (L) { const k = Math.min(1, (G.t - L.t) / LEAP), run = k < .25 ? 0 : (k - .25) / .75;             // a crouch on the spot, then the arc
     me.x = L.x + L.dx * run; me.z = L.z + L.dz * run; me.h = L.h; me.speed = 0;
-    if (k >= 1) { me.leap = null; me.wet = true; me.dunkAt = G.t; splashAt(me.x, me.z, 1); return .05; }
-    return L.y + (.05 - L.y) * run * run + 4 * 1.05 * run * (1 - run); }
-  if (Cl) { const k = Math.min(1, (G.t - Cl.t) / CLIMB), go = ease(Math.min(1, k / .8));
+    if (k >= 1) { me.leap = null; me.wet = true; me.dunkAt = G.t; splashAt(me.x, me.z, 1.3); return .05; }
+    return L.y + (.05 - L.y) * run * run + 4 * 1.25 * run * (1 - run); }
+  if (Cl) { const k = Math.min(1, (G.t - Cl.t) / CLIMB), go = ease(Math.max(0, Math.min(1, (k - .46) / .46)));          // the body stays at the edge for the pull, then goes over it
     me.x = Cl.x + Cl.dx * go; me.z = Cl.z + Cl.dz * go; me.h = Cl.h; me.speed = 0;
     if (k >= 1) { me.climb = null; me.wet = false; return Cl.to; }
-    return Cl.y + (Cl.to - Cl.y) * ease(Math.min(1, k / .6)) + .12 * Math.sin(Math.PI * Math.min(1, k / .6)); }
+    return Cl.y + (Cl.to - Cl.y) * go; }
   return null;
 }
+// The soft shade stays on the ground or on the water while the body jumps, and it is the dark shape of the body under a swimmer.
+function groundShade(m, x, z, y, anim, speed, riding) {
+  const s = m.userData.shade; if (!s) return; let py = .03, sx = .44, sz = .44, pz = 0;
+  if (!riding) { const c = wcell(x, z), water = c === 2 && W.open(x, z), gy = water ? .15 : c === 3 ? .2 : c === 5 ? .67 : .02;
+    if (anim === 2 || anim === 18) { const w = Math.max(0, Math.min(1, (speed / 4 - .06) / .22)); py = .18 - y; sx = .4; sz = .4 + .45 * w; pz = .7 * w; }
+    else if (anim === 41 || water || y > gy + .08) { const lift = Math.max(0, y - gy); py = gy + .03 - y; sx = sz = .44 * Math.max(.55, 1 - lift * .3); } }
+  s.position.set(0, py, pz); s.scale.set(sx, 1, sz);
+}
 // Splashes: drops that fly up and fall, and rings that widen on the water. A wake follows a swimmer. All of it stays on open water.
-const drops = [], rings = []; let dropMesh = null, wakeAt = 0;
+const drops = [], rings = [], crowns = []; let dropMesh = null, crownMesh = null, wakeAt = 0;
 function splashAt(x, z, size) {
   if (!dropMesh) return;
+  if (size >= 1 && W.open(x, z, .6)) crowns.push({ x, z, t: G.t, s: size });
   if (W.open(x, z, 1.2)) for (const r of [.25, .7]) rings.push({ x, z, t: G.t - (r > .5 ? .12 : 0), r0: r * size, r1: (1.1 + r) * size, life: .9 });
   for (let i = 0; i < 12 * size && drops.length < 60; i++) { const a = i * 2.4, v = .7 + (i * 7 % 5) * .28; drops.push({ x, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 2.6 + (i * 3 % 4) * .7, t: G.t }); }
 }
 const _dm = new THREE.Object3D();
 function updateSplashes(me, swimming) {
   if (!dropMesh) return;
-  if (swimming && me.depth < .3 && me.speed > .8 && G.t > wakeAt && W.open(me.x, me.z, 1.4)) { wakeAt = G.t + .62; rings.push({ x: me.x - Math.sin(me.h) * 1.1, z: me.z - Math.cos(me.h) * 1.1, t: G.t, r0: .2, r1: .8, life: .8 }); }
+  if (swimming && me.depth < .3 && me.speed > .8 && G.t > wakeAt && W.open(me.x, me.z, 1.4)) { wakeAt = G.t + .62; rings.push({ x: me.x + Math.sin(me.h) * .2, z: me.z + Math.cos(me.h) * .2, t: G.t, r0: .45, r1: 1.2, life: .8 }); }
   if (swimming && me.depth < .3 && me.speed > .8 && G.t > (me.kickAt || 0) && drops.length < 50) { me.kickAt = G.t + .16; const bx = me.x - Math.sin(me.h) * .15, bz = me.z - Math.cos(me.h) * .15, s = (G.t * 9 | 0) % 2 ? 1 : -1;          // the kick throws up a few drops behind the swimmer
     drops.push({ x: bx + Math.cos(me.h) * .13 * s, z: bz - Math.sin(me.h) * .13 * s, vx: -Math.sin(me.h) * .5 + s * .2, vz: -Math.cos(me.h) * .5, vy: 1.5 + (s > 0 ? .4 : 0), t: G.t }); }
   for (const o of G.others.values()) if (o.has) { const a = o.anim || 0; if (o.wasAnim === 40 && a !== 40) splashAt(o.x, o.z, 1); o.wasAnim = a; }
@@ -754,8 +764,15 @@ function updateSplashes(me, swimming) {
   for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i], k = G.t - d.t, y = .16 + d.vy * k - 6.5 * k * k; if (y < .1) { drops.splice(i, 1); continue; }
     _dm.position.set(d.x + d.vx * k, y, d.z + d.vz * k); _dm.scale.setScalar(.09 * (1 - k * .5)); _dm.rotation.set(0, 0, 0); _dm.updateMatrix(); dropMesh.setMatrixAt(n++, _dm.matrix); }
   for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i], k = (G.t - r.t) / r.life; if (k >= 1) { rings.splice(i, 1); continue; } if (k < 0) continue;
-    const R = r.r0 + (r.r1 - r.r0) * Math.sqrt(k), wdt = .05 * (1 - k) + .012;
-    for (let j = 0; j < 14 && n < 180; j++) { const a = j / 14 * 6.2832; _dm.position.set(r.x + Math.cos(a) * R, .175, r.z + Math.sin(a) * R); _dm.rotation.set(0, -a, 0); _dm.scale.set(wdt, .012, R * .23); _dm.updateMatrix(); dropMesh.setMatrixAt(n++, _dm.matrix); } }
+    const R = r.r0 + (r.r1 - r.r0) * Math.sqrt(k), wdt = .075 * (1 - k) + .015;
+    for (let j = 0; j < 20 && n < 236; j++) { const a = j / 20 * 6.2832; _dm.position.set(r.x + Math.cos(a) * R, .175, r.z + Math.sin(a) * R); _dm.rotation.set(0, -a, 0); _dm.scale.set(wdt, .012, R * .19); _dm.updateMatrix(); dropMesh.setMatrixAt(n++, _dm.matrix); } }
+  // the big splash: a white patch of foam on the water and a crown of flat water tongues that rise, lean out and fall
+  let m = 0;
+  for (let i = crowns.length - 1; i >= 0; i--) { const c = crowns[i], k = (G.t - c.t) / .62; if (k >= 1) { crowns.splice(i, 1); continue; }
+    const up = Math.sin(Math.PI * Math.min(1, k * 1.08)), R = c.s * (.28 + .6 * k), F = c.s * .95 * Math.sin(Math.PI * Math.pow(k, .55));
+    if (n < 240) { _dm.position.set(c.x, .172, c.z); _dm.rotation.set(0, 0, 0); _dm.scale.set(F, .012, F); _dm.updateMatrix(); dropMesh.setMatrixAt(n++, _dm.matrix); }
+    for (let j = 0; j < 9 && m < 36; j++) { const a = j / 9 * 6.2832 + c.x, tall = j % 2 ? 1 : .62; _dm.position.set(c.x + Math.cos(a) * R, .16, c.z + Math.sin(a) * R); _dm.rotation.set(0, -a, -(.3 + .6 * k)); _dm.scale.set(.1 * c.s, Math.max(.01, 1.25 * c.s * up * tall), .3 * c.s * (1 - .45 * k)); _dm.updateMatrix(); crownMesh.setMatrixAt(m++, _dm.matrix); } }
+  crownMesh.count = m; crownMesh.visible = m > 0; crownMesh.instanceMatrix.needsUpdate = true;
   dropMesh.count = n; dropMesh.visible = n > 0; dropMesh.instanceMatrix.needsUpdate = true;
 }
 const GEAR_HINT = 'To dive under you need diving gear: look for the red bag at the end of the fishing dock in Brushy Creek Lake Park.';
@@ -874,7 +891,7 @@ function updateMe(dt) {
     me.emote = null;
   }
   me.anim = me.leap ? 40 : me.climb ? 41 : me.sit ? (me.sit.k === 'swing' ? 4 : 3) : me.veh ? spec.anim : swimming ? (me.emote ? me.emote.anim : me.depth > .4 ? 18 : 2) : me.digging ? 8 : me.fish ? 11 : me.emote ? me.emote.anim : 0;
-  me.model.position.set(me.x, me.y + (spec ? spec.seat : 0), me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed, !spec);
+  me.model.position.set(me.x, me.y + (spec ? spec.seat : 0), me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed, !spec); groundShade(me.model, me.x, me.z, me.y, me.anim, me.speed, !!spec);
   updateMotor(me, G.t, dt);
   poseSmallRide(me, G.t, dt);
   if (swimming && !me.wasSwim) { G.sfx('plop'); G.sfx('splash', .6); if (!G.swimTip) { G.swimTip = 1; G.toast(G.gear ? 'You are swimming! Tap Dive to go under the water.' : 'You are swimming! ' + GEAR_HINT); } } me.wasSwim = swimming;
@@ -924,7 +941,7 @@ function updateOthers(dt) {
     if (ent) { ent.x = o.x; ent.z = o.z; ent.h = o.h; if (!ent.holder) ent.holder = o.id; if (ent.model) ent.model.visible = false; }
     if (o.ride && !ent) { const re = G.ents.get(o.ride), me = G.me; let d = me.veh && me.veh.id === o.ride ? me : null; if (!d) for (const q of G.others.values()) if (q.v === o.ride) d = q; if (d && re && SEATS[re.type]) { seatAt(d, re.type, o.seat, o); o.h = d.h; o.y = d.y; type = re.type; } }      // a passenger sits beside whoever drives
     if (o.emote && G.t > o.emote.until) o.emote = null;
-    o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed, !type); setHand(o, o.item);
+    o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed, !type); groundShade(o.model, o.x, o.z, o.y, o.anim || 0, o.speed, !!type); setHand(o, o.item);
     if (o.ride && !ent && type) poseMotorSeat(o.model, type);
     updateMotor(o, G.t, dt);
     poseSmallRide(o, G.t, dt);

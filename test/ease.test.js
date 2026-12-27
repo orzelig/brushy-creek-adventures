@@ -23,8 +23,8 @@ test('a change from standing to sitting is blended, then lands on the exact pose
 test('a jump into the water is drawn from its own first frame, with no blend', () => {
   const p = { model: makeKid() }, u = p.model.userData;
   frame(p, 0, 1); frame(p, 0, 1.02);
-  frame(p, 40, 1.04); frame(p, 40, 1.04 + .3);
-  const shown = u.legs[0].rotation.x; poseKid(p.model, 40, 1.04 + .3);
+  frame(p, 40, 1.04); frame(p, 40, 1.04 + .7);
+  const shown = u.legs[0].rotation.x; poseKid(p.model, 40, 1.04 + .7);
   assert.equal(shown, u.legs[0].rotation.x);
   assert.ok(shown < -1, 'knees pulled in');
 });

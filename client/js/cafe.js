@@ -36,40 +36,40 @@ export function cafe(K) {
   K.block(-1.5, EDGE / 2 - .03, 16.6, TOP - .06, EDGE - .06, 0x8a4b2a); box(0xfaf6ee, -1.5, TOP - .03, EDGE / 2, [16.7, .06, EDGE + .04]); box(0xf0a030, -1.5, .48, EDGE - .055, [16.6, .1, .02]); box(0x6b3a20, -1.5, .06, EDGE - .05, [16.6, .12, .03]);
 
   // ---------- 1. the ice cream machine ----------
-  { const x = -7.4, holder = [x, TOP + .17, ZT], stack = [x - .45, TOP + .33, ZT], knob = a => [x + .22, TOP + .34 - .26 * Math.sin(a), ZT - .28 + .26 * Math.cos(a)];
-    // the body stands at the wall. The nozzle is on a long arm, so that a kid's head has room in front of the machine.
+  { const x = -7.4, xk = x - .46, holder = [x, TOP + .17, ZT], stack = [x - .42, TOP + .22, ZT + .06], knob = a => [x - .24, TOP + .34 - .26 * Math.sin(a), ZT - .28 + .26 * Math.cos(a)];
+    // The body stands at the wall, and the nozzle is on a long arm. A kid stands to the left of the nozzle, so that the head has room.
     box(STEEL, x, TOP + .52, .45, [1, 1.04, .7]); box(0xff7ab8, x, TOP + 1.1, .45, [1.08, .12, .78]); box(0xfff3f8, x, TOP + .86, .805, [.78, .2, .02]);
     for (const [i, c] of [[-1, 0xff7ab8], [0, CREAM], [1, 0x8a4b2a]]) ball(c, x + i * .22, TOP + .86, .82, [.11, .11, .03]);          // three flavour dots on the panel
-    box(0x8a8f98, x, TOP + .66, (ZT + .86) / 2, [.16, .1, ZT - .7]); cyl(0x8a8f98, x, TOP + .6, ZT, [.08, .08, .08]);                    // the arm and the nozzle
-    box(DARK, x + .22, TOP + .34, (ZT + .5) / 2, [.05, .05, ZT - 1.06]);                                                                // the lever's support
-    box(DARK, x, TOP + .012, ZT, [.42, .024, .3]); cyl(WHITE, x, TOP + .04, ZT, [.12, .06, .12]); K.part('ring', WHITE, x, TOP + .13, ZT, [.12, .12, .12]).rotation.x = Math.PI / 2;      // the drip tray and the cone holder on it
-    P.lever = K.group(x + .22, TOP + .34, ZT - .28); box(DARK, 0, 0, .13, [.03, .03, .26], P.lever); ball(0xe2392f, 0, 0, .26, [.085, .085, .085], P.lever); P.lever.rotation.x = -.6; K.live(P.lever);
-    cyl(WHITE, stack[0], TOP + .05, ZT, [.16, .1, .16]); for (let i = 0; i < 3; i++) K.part('cone', WAFER, stack[0], TOP + .15 + i * .06, ZT, [.13, .23, .13]).rotation.x = Math.PI;                  // a stack of cones, points down
+    box(0x8a8f98, x, TOP + .66, (ZT + .84) / 2, [.1, .1, ZT - .72]); cyl(0x8a8f98, x, TOP + .6, ZT, [.08, .08, .08]);                    // the arm and the nozzle
+    box(DARK, x - .24, TOP + .34, (ZT + .5) / 2, [.05, .05, ZT - 1.06]);                                                                // the lever's support
+    box(DARK, x, TOP + .012, ZT, [.3, .024, .3]); cyl(WHITE, x, TOP + .04, ZT, [.12, .06, .12]); K.part('ring', WHITE, x, TOP + .13, ZT, [.12, .12, .12]).rotation.x = Math.PI / 2;      // the drip tray and the cone holder on it
+    P.lever = K.group(x - .24, TOP + .34, ZT - .28); box(DARK, 0, 0, .13, [.03, .03, .26], P.lever); ball(0xe2392f, 0, 0, .26, [.085, .085, .085], P.lever); P.lever.rotation.x = -.6; K.live(P.lever);
+    cyl(WHITE, stack[0], TOP + .03, stack[2], [.16, .06, .16]); for (let i = 0; i < 2; i++) K.part('cone', WAFER, stack[0], TOP + .12 + i * .05, stack[2], [.13, .23, .13]).rotation.x = Math.PI;                  // a stack of cones, points down
     const cone = P.cone = K.group(...stack), PINK = 0xff9ec4; K.part('cone', WAFER, 0, 0, 0, [.13, .23, .13], cone).rotation.x = Math.PI;
     P.swirl = [[.13, .165, .09], [.195, .13, .085], [.255, .095, .08]].map(([y, d, h]) => ball(PINK, 0, y, 0, [d, h, d], cone)); P.swirl.push(K.part('cone', PINK, 0, .32, 0, [.065, .08, .065], cone));
     P.dots = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * 2.4, lv = i % 3, r = [.076, .06, .042][lv]; const m = box(BITS[(i + 1) % 6], Math.cos(a) * r, [.15, .215, .27][lv], Math.sin(a) * r, [.02, .02, .045], cone); m.rotation.set(i, a, 1); m.userData.at = m.position.clone(); m.userData.full = m.scale.clone(); return m; });
     const full = P.swirl.map(m => m.scale.clone()); for (const m of [...P.swirl, ...P.dots]) { m.scale.setScalar(1e-4); K.live(m); } K.live(cone);
-    P.shaker = K.group(x + .42, TOP + .07, ZT); cyl(0xfff8e0, 0, 0, 0, [.075, .13, .075], P.shaker); for (let i = 0; i < 6; i++) box(BITS[i], Math.cos(i) * .03, -.04 + i * .012, Math.sin(i) * .03, [.016, .016, .016], P.shaker); K.part('dome', 0xe2392f, 0, .065, 0, [.08, .07, .08], P.shaker); K.live(P.shaker);
-    K.sign('Ice cream', x, 2.75, .5, .6); K.spot('in_icecream', x, Z0 + .5, 1.6);
+    const home = [xk - .3, TOP + .07, ZT + .06]; P.shaker = K.group(...home); cyl(0xfff8e0, 0, 0, 0, [.075, .13, .075], P.shaker); for (let i = 0; i < 6; i++) box(BITS[i], Math.cos(i) * .03, -.04 + i * .012, Math.sin(i) * .03, [.016, .016, .016], P.shaker); K.part('dome', 0xe2392f, 0, .065, 0, [.08, .07, .08], P.shaker); K.live(P.shaker);
+    K.sign('Ice cream', x, 2.75, .5, .6); K.spot('in_icecream', xk, Z0 + .5, 1.6);
     const swirled = () => { set(cone, holder); size(cone, 1); P.swirl.forEach((m, i) => m.scale.copy(full[i])); };
-    // Swirl a cone: the left hand puts a cone in the holder, the right hand pulls the lever, and the ice cream comes out in four turns.
-    K.act('in_icecream:0', { at: [x, Z0], look: [x, 0], dur: 3.5, run(c) {
-      const t = c.t, pull = hold(t, 1.1, 1.3, 2.5, 2.7), a = mix(-.6, .5, pull);
-      c.lean(.18 * hold(t, 0, .4, 3, 3.5)); c.head(.3 * hold(t, .1, .5, 2.9, 3.4));
-      const at = arc(stack, holder, seg(t, .45, 1), .12); set(cone, at); size(cone, seg(t, 0, .25)); for (const m of P.dots) m.scale.setScalar(1e-4);
-      c.hand(1, add(at, [-.03, 0, .05]), hold(t, 0, .42, 1, 1.35)); c.hand(0, add(knob(a), [.02, 0, .05]), hold(t, .7, 1.08, 2.72, 3.1)); P.lever.rotation.x = a;
-      P.swirl.forEach((m, i) => { const g = seg(t, 1.32 + i * .3, 1.7 + i * .3); m.scale.copy(full[i]).multiplyScalar(Math.max(g, 1e-4)); m.rotation.y = (1 - g) * 5; });
-      c.sfx(1.25, 'blip', .6); c.sfx(2.6, 'pop', .6);
+    // Swirl a cone: the right hand puts a cone in the holder and pulls the lever, and the ice cream comes out in four turns.
+    K.act('in_icecream:0', { at: [xk, Z0 - .05], look: [xk, 0], dur: 3.6, cam: -2.25, run(c) {
+      const t = c.t, pull = hold(t, 1.25, 1.45, 2.6, 2.8), a = mix(-.6, .5, pull);
+      c.lean(.22 * hold(t, 0, .3, 3.1, 3.6)); c.turn(-.7 * hold(t, 0, .3, 3.1, 3.6)); c.head(.3 * hold(t, .1, .5, 3, 3.5), -.5 * hold(t, .1, .5, 3, 3.5));
+      const at = arc(stack, holder, seg(t, .42, .9), .12); set(cone, at); size(cone, seg(t, 0, .25)); for (const m of P.dots) m.scale.setScalar(1e-4);
+      c.hand(0, add(at, [-.02, -.02, .05]), hold(t, 0, .42, .9, 1.2)); c.hand(0, add(knob(a), [-.01, 0, .05]), hold(t, .95, 1.22, 2.82, 3.2)); P.lever.rotation.x = a;
+      P.swirl.forEach((m, i) => { const g = seg(t, 1.45 + i * .29, 1.8 + i * .29); m.scale.copy(full[i]).multiplyScalar(Math.max(g, 1e-4)); m.rotation.y = (1 - g) * 5; });
+      c.sfx(1.4, 'blip', .6); c.sfx(2.7, 'pop', .6);
     } });
-    // Add sprinkles: the right hand shakes the shaker over the cone, the sprinkles fall one by one, and the kid eats the cone.
-    K.act('in_icecream:1', { at: [x, Z0], look: [x, 0], dur: 4.9, run(c) {
-      const t = c.t, home = [x + .42, TOP + .07, ZT], near = c.spot(.1, .9, .44), up = seg(t, .45, .9), at = arc(holder, near, up, .05), k = hold(t, .45, .9, 1.95, 2.4), shake = t > .9 && t < 1.95 ? Math.sin(t * 34) * .018 : 0;
+    // Add sprinkles: the right hand holds the cone, the left hand shakes the shaker over it, the sprinkles fall one by one, and the kid eats the cone.
+    K.act('in_icecream:1', { at: [xk, Z0 - .05], look: [xk, 0], dur: 4.8, cam: -2.25, run(c) {
+      const t = c.t, near = c.spot(-.14, .86, .42), at = arc(holder, near, seg(t, .42, .9), .05), k = hold(t, .65, 1.1, 2.1, 2.6), shake = t > 1.1 && t < 2.1 ? Math.sin(t * 34) * .018 : 0;
       if (c.prev < 0 && t < 2.4) swirled();
-      c.lean(.18 * hold(t, 0, .35, 2.4, 2.8)); if (t < 2.6) c.head(.32 * hold(t, .1, .5, 2.2, 2.6));
-      const sh = add(arc(home, add(near, [.09, .42, 0]), k, .1), [0, shake, 0]); set(P.shaker, sh); P.shaker.rotation.z = 2.2 * k;
-      c.hand(0, add(sh, [.05 - .02 * k, -.01 + .03 * k, .04]), hold(t, 0, .42, 2.4, 2.75));
-      P.dots.forEach((m, i) => { const g = seg(t, .98 + i * .11, 1.14 + i * .11), from = [.06, .38, 0], to = m.userData.at; m.position.set(mix(from[0], to.x, g), mix(from[1], to.y, g * g), mix(from[2], to.z, g)); if (t >= 2.4 || g > 0) m.scale.copy(m.userData.full); else m.scale.setScalar(1e-4); c.sfx(.98 + i * .11, 'step', .5); });
-      if (t < 2.5) { set(cone, at); c.hand(1, add(at, [-.02, -.03, .05]), seg(t, 0, .42)); } else eat(c, cone, near, 2.5, 1);
+      c.lean(.22 * hold(t, 0, .3, .5, .9)); c.turn(-.7 * hold(t, 0, .3, .5, .9)); c.lean(.12 * hold(t, .9, 1.1, 2.3, 2.6)); if (t < 2.7) c.head(.32 * hold(t, .1, .5, 2.3, 2.7));
+      const sh = add(arc(home, add(near, [-.1, .42, 0]), k, .1), [0, shake, 0]); set(P.shaker, sh); P.shaker.rotation.z = -2.2 * k;
+      c.hand(1, add(sh, [-.05 + .02 * k, -.01 + .03 * k, .04]), hold(t, .25, .65, 2.6, 2.95));
+      P.dots.forEach((m, i) => { const g = seg(t, 1.18 + i * .11, 1.34 + i * .11), from = [-.06, .38, 0], to = m.userData.at; m.position.set(mix(from[0], to.x, g), mix(from[1], to.y, g * g), mix(from[2], to.z, g)); if (t >= 2.6 || g > 0) m.scale.copy(m.userData.full); else m.scale.setScalar(1e-4); c.sfx(1.18 + i * .11, 'step', .5); });
+      if (t < 2.65) { set(cone, at); c.hand(0, add(at, [.02, -.03, .05]), seg(t, 0, .42)); } else eat(c, cone, near, 2.65, 0);
     } });
   }
 

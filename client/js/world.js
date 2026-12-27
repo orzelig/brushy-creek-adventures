@@ -243,19 +243,8 @@ export async function initWorld(scene, progress = () => {}) {
     for (const r of ways) { if (used.has(r)) continue; used.add(r); let line = Array.from(r.p); grow(line, r); const rev = []; for (let i = line.length - 2; i >= 0; i -= 2) rev.push(line[i], line[i + 1]); grow(rev, r); chains.push({ k: r.k, w: r.w, sp: round(rev) }); } }
   // Where a path ends on another path, a round patch fills the sharp inner corners of the join.
   { const nk = (x, z) => Math.round(x * 4) + ',' + Math.round(z * 4), cnt = new Map(); for (const r of M.roads) if (r.w && isPath(r.k)) for (let i = 0; i < r.p.length; i += 2) { const k = nk(r.p[i], r.p[i + 1]); cnt.set(k, (cnt.get(k) || 0) + 1); }
-    for (const r of chains) { r.joins = []; const n = r.sp.length; for (const e of [0, n - 2]) if (cnt.get(nk(r.sp[e], r.sp[e + 1])) > 1) r.joins.push(r.sp[e], r.sp[e + 1]); } }
-  // A narrow warm edge separates unpaved paths from the bright lawn.
-  for (const r of chains) if (r.k !== 'footway' && r.k !== 'pedestrian') ribbon(flat, r.sp, r.w + .7, .186, C(0xd9ad62));
-  for (const r of chains) { flat.m = r.k !== 'footway' && r.k !== 'pedestrian' ? 9 : 6; ribbon(flat, r.sp, r.w, flat.m === 6 ? .18 : .192, flat.m === 6 ? K.concrete : K.trail); for (let i = 0; i < r.joins.length; i += 2) disc(flat, r.joins[i], flat.m === 6 ? .18 : .192, r.joins[i + 1], r.w * .75, flat.m === 6 ? K.concrete : K.trail, 12); }      // a dirt trail lies over a paved path where they cross, so each layer has its own height
-  for (const r of M.roads) { if (!r.w || isPath(r.k)) continue; flat.m = 6;
-    if (r.k !== 'service') ribbon(flat, r.p, r.w + 3.2, .17, K.curb); }
-  flat.m = 0;
-  for (const r of M.roads) { if (!r.w || isPath(r.k)) continue; const y = { service: .162, residential: .21, tertiary: .22, secondary: .23, primary: .24 }[r.k] || .215;
-    if (r.k !== 'service') ribbon(flat, r.p, r.w + .9, y - .012, C(0xbdb7a8));      // a curb stone shows at each edge of the road
-    flat.m = 5; ribbon(flat, r.p, r.w, y, r.k === 'service' ? K.service : K.road); flat.m = 0;
-    if (/primary$|secondary$|tertiary$/.test(r.k)) { dashes(flat, r.p, .27, K.yellow, r.o ? 3 : 4, r.o ? 6 : 0, .13, 0, atJunction); if (r.w > 11 && !r.o) { dashes(flat, r.p, .27, K.white, 3, 6, .1, r.w / 4, atJunction); dashes(flat, r.p, .27, K.white, 3, 6, .1, -r.w / 4, atJunction); } } }
-  // Zebra crossings: where a footpath of the map goes across a street, white bars are painted on the street.
-  { const B = 64, grid = new Map(), bk = (x, z) => Math.floor(x / B) + ',' + Math.floor(z / B), done = [];
+    // Zebra crossings: where a footpath of the map goes across a street, white bars are painted on the street.
+  { const keep = flat.m; flat.m = 5; const B = 64, grid = new Map(), bk = (x, z) => Math.floor(x / B) + ',' + Math.floor(z / B), done = [];
     for (const r of M.roads) { if (!r.w || isPath(r.k) || !/residential|tertiary|secondary|primary|unclassified|living_street/.test(r.k)) continue; const p = r.p;
       for (let i = 0; i + 3 < p.length; i += 2) { const k0 = bk(p[i], p[i + 1]), k1 = bk(p[i + 2], p[i + 3]); for (const k of k0 === k1 ? [k0] : [k0, k1]) { let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(p[i], p[i + 1], p[i + 2], p[i + 3], r.w); } } }
     for (const r of M.roads) { if (!r.w || !isPath(r.k)) continue; const p = r.p;
@@ -266,7 +255,18 @@ export async function initWorld(scene, progress = () => {}) {
           const fl = hyp(fx, fz), dx = fx / fl, dz = fz / fl, w = l[j + 4], nb = Math.max(3, Math.floor((w - .5) / .95)), half = Math.max(1.1, r.w / 2 + .35);
           for (let b = 0; b < nb; b++) { const o = (b - (nb - 1) / 2) * .95, mx = x - dz * o, mz = z + dx * o, hx = dx * half, hz = dz * half, qx = -dz * .24, qz = dx * .24;
             fill(flat, [mx - hx - qx, mz - hz - qz, mx + hx - qx, mz + hz - qz, mx + hx + qx, mz + hz + qz, mx - hx + qx, mz - hz + qz, mx - hx - qx, mz - hz - qz], .292, K.white); } } } }
-    W.crossings = done.length; }
+    flat.m = keep; W.crossings = done.length; for (const q of done) { const k = Math.floor(q[0] / JB) + ',' + Math.floor(q[1] / JB); let l = junc.get(k); if (!l) junc.set(k, l = []); l.push(q[0], q[1], 1.7); } }
+  for (const r of chains) { r.joins = []; const n = r.sp.length; for (const e of [0, n - 2]) if (cnt.get(nk(r.sp[e], r.sp[e + 1])) > 1) r.joins.push(r.sp[e], r.sp[e + 1]); } }
+  // A narrow warm edge separates unpaved paths from the bright lawn.
+  for (const r of chains) if (r.k !== 'footway' && r.k !== 'pedestrian') ribbon(flat, r.sp, r.w + .7, .186, C(0xd9ad62));
+  for (const r of chains) { flat.m = r.k !== 'footway' && r.k !== 'pedestrian' ? 9 : 6; ribbon(flat, r.sp, r.w, flat.m === 6 ? .18 : .192, flat.m === 6 ? K.concrete : K.trail); for (let i = 0; i < r.joins.length; i += 2) disc(flat, r.joins[i], flat.m === 6 ? .18 : .192, r.joins[i + 1], r.w * .75, flat.m === 6 ? K.concrete : K.trail, 12); }      // a dirt trail lies over a paved path where they cross, so each layer has its own height
+  for (const r of M.roads) { if (!r.w || isPath(r.k)) continue; flat.m = 6;
+    if (r.k !== 'service') ribbon(flat, r.p, r.w + 3.2, .17, K.curb); }
+  flat.m = 0;
+  for (const r of M.roads) { if (!r.w || isPath(r.k)) continue; const y = { service: .162, residential: .21, tertiary: .22, secondary: .23, primary: .24 }[r.k] || .215;
+    if (r.k !== 'service') ribbon(flat, r.p, r.w + .9, y - .012, C(0xbdb7a8));      // a curb stone shows at each edge of the road
+    flat.m = 5; ribbon(flat, r.p, r.w, y, r.k === 'service' ? K.service : K.road); flat.m = 0;
+    if (/primary$|secondary$|tertiary$/.test(r.k)) { dashes(flat, r.p, .27, K.yellow, r.o ? 3 : 4, r.o ? 6 : 0, .13, 0, atJunction); if (r.w > 11 && !r.o) { dashes(flat, r.p, .27, K.white, 3, 6, .1, r.w / 4, atJunction); dashes(flat, r.p, .27, K.white, 3, 6, .1, -r.w / 4, atJunction); } } }
   for (const w of M.water) ribbon(flat, w.p, .3, .20, C(0x8fd2e6), false);
   await tick();
 

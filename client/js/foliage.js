@@ -1,5 +1,5 @@
-// Storybook trees: flat tiers of pointed leaves, light at the top and dark at the bottom. The saw-tooth hem of
-// each tier gives a leafy outline from every side, and far fewer triangles than separate leaves would need.
+// Storybook trees: a leaf tree is a group of round leaf clusters in three tones; a conifer is tiers of needles
+// with a saw-tooth hem. Both need far fewer triangles than separate leaves.
 import * as THREE from 'three';
 
 // Every player must see the same tree, so the uneven teeth come from a fixed sequence.
@@ -36,14 +36,23 @@ class Leaves {
   }
 }
 
-// A ball of leaves, about one unit in radius.
+// A crown of leaves, about one unit in radius: round clusters that overlap, each with flat faces.
+// Each face has one of three tones: light where it looks up, dark below. The outline is a group of clear lumps.
 export function leafBall() {
-  const L = new Leaves(), rand = uneven(71), at = (phi, r) => [Math.sin(phi) * r, Math.cos(phi) * r];
-  const tiers = [[0, .62, 1.13], [.5, 1.13, 1.0], [1.0, 1.62, .84], [1.5, 2.1, .7], [2.0, 2.55, .58]];
-  tiers.forEach(([from, to, tone], i) => L.skirt(at(from, .95), at(to, 1.03), at(to + .24, 1.1), i ? 18 : 12, i * 1.7, tone, rand));
-  const under = L.v(0, -.88, 0, .52), ring = [];                // close the underside
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; ring.push(L.v(Math.cos(a) * .6, -.8, Math.sin(a) * .6, .52)); }
-  for (let i = 0; i < 12; i++) L.idx.push(under, ring[i], ring[(i + 1) % 12]);
+  const L = new Leaves(), rand = uneven(71), lobes = [[0, -.02, 0, .76]];
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + .4 + rand() * .5; lobes.push([Math.cos(a) * .52, -.2 + rand() * .3, Math.sin(a) * .52, .44 + rand() * .1]); }
+  lobes.push([.2, .46, .1, .5], [-.3, .36, -.22, .42], [.05, .3, .42, .36]);
+  const ico = new THREE.IcosahedronGeometry(1, 1).toNonIndexed().attributes.position, A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), M = new THREE.Vector3(), N = new THREE.Vector3();
+  lobes.forEach(([lx, ly, lz, r], li) => {
+    for (let f = 0; f < ico.count; f += 3) {
+      const P = [A, B, C].map((v, k) => v.fromBufferAttribute(ico, f + k).multiplyScalar(r * (li ? 1 : 1)).add(M.set(lx, ly, lz)));
+      M.copy(A).add(B).add(C).multiplyScalar(1 / 3); N.copy(M).sub(new THREE.Vector3(lx, ly, lz)).normalize();
+      if (lobes.some(([x, y, z, q], k) => k !== li && Math.hypot(M.x - x, M.y - y, M.z - z) < q * .93)) continue;      // hidden in another cluster
+      if (M.y < -.62 && N.y < -.5) continue;                                                                       // the open underside is not seen
+      const s = .6 * N.y + .5 * M.y + (rand() - .5) * .3, tone = s > .4 ? 1.24 : s > -.14 ? .95 : .66;
+      const a = L.v(P[0].x, P[0].y, P[0].z, tone), b = L.v(P[1].x, P[1].y, P[1].z, tone), c = L.v(P[2].x, P[2].y, P[2].z, tone); L.idx.push(a, b, c);
+    }
+  });
   return L.geometry();
 }
 

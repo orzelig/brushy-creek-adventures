@@ -171,7 +171,7 @@ const CARS = [0xff5a4f, 0x3fa7f0, 0xffc93c, 0x5ac46a, 0xf4f4f4, 0xff8ad0, 0x8a6f
 const BARKC = 0x8a6238, BIRCH = [0x86b24c, 0x94bb55, 0xc9a640];
 const GREENS = [0x3f9a3c, 0x4ba643, 0x338b3a, 0x5aae46, 0x3f9a4c], DARKS = [0x277a40, 0x216c39, 0x2f8446];
 
-export const W = { cell, BOUNDS, CH, grid: { GX, GZ, GW, GH, CS }, props: new Map(), sitSpots: [], spots: [], courts: [], zones: [], covers: [], doors: new Map(), solids: new Map(), leafT: { value: 0 }, seeds: { wheels: [], carts: [], kayaks: [], balls: [], boards: [], trolleys: [], cars: [], cabs: [] }, quality: { radius: 2, tufts: 2500, shadows: true } };
+export const W = { cell, BOUNDS, CH, grid: { GX, GZ, GW, GH, CS }, props: new Map(), sitSpots: [], spots: [], courts: [], zones: [], covers: [], doors: new Map(), solids: new Map(), crowns: new Map(), leafT: { value: 0 }, seeds: { wheels: [], carts: [], kayaks: [], balls: [], boards: [], trolleys: [], cars: [], cabs: [] }, quality: { radius: 2, tufts: 2500, shadows: true } };
 const addProp = (o) => { const k = ckey(o.x, o.z); let a = W.props.get(k); if (!a) W.props.set(k, a = []); a.push(o); };
 
 export async function initWorld(scene, progress = () => {}) {
@@ -567,8 +567,8 @@ export function updateWorld(px, pz, t, force = false) {
   return !todo && !pend;
 }
 let pend = null;
-function install(k, c) { const old = chunks.get(k); if (old) dropChunk(old); if (c.foliage) W.foliage.add(c); W.solids.set(k, c.sol); W.scene.add(c.group); chunks.set(k, c); }
-function dropChunk(c) { W.foliage.remove(c); W.solids.delete(c.cx + ',' + c.cz); W.scene.remove(c.group); c.group.traverse(o => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.userData.tex) o.userData.tex.dispose(); }); }
+function install(k, c) { const old = chunks.get(k); if (old) dropChunk(old); if (c.foliage) W.foliage.add(c); W.solids.set(k, c.sol); W.crowns.set(k, c.crowns); W.scene.add(c.group); chunks.set(k, c); }
+function dropChunk(c) { W.foliage.remove(c); W.solids.delete(c.cx + ',' + c.cz); W.crowns.delete(c.cx + ',' + c.cz); W.scene.remove(c.group); c.group.traverse(o => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.userData.tex) o.userData.tex.dispose(); }); }
 
 const SOLID = { merry: 1.7, climb: 1.6, bubbler: .3, fountain: 2.2, statue: 1.1, bleachers: -1, bikefix: .25, tower: 4.5, lamp: .22, bin: .38, mail: .2, stop: .12, sign: .12, bench: .7, table: 1.05, hoop: .18, basket: .3, spring: .45, flagpole: .3, plaque: .2, tether: .15, library: .3, bed: 1.2, barrel: .5, hydrant: .26, trash: .6, shed: 1.6, flag: .08, bus: -1, firetruck: -1 };
 // A generator: it pauses (yield) whenever its few milliseconds for this frame are used up.
@@ -592,6 +592,7 @@ function* buildChunk(cx, cz, lod) {
   // ----- props -----
   const signs = [];
   const sol = [];                     // round things you bump into: x, z, radius
+  const crowns = [];                  // the leaves of each tree as a ball: x, y, z, radius. The camera stays out of them.
   for (const pr of W.props.get(key) || []) { if (pr.live) continue;       // the bus and the fire truck can be driven: game.js makes them
     if (pr.t === 'sign') signs.push(pr); drawProp(acc, pr, lod, boards); const rr = SOLID[pr.t]; if (rr > 0 && rr < 3 && cell(pr.x, pr.z) === 0) disc(pl, pr.x - .22, .154, pr.z - .2, rr * 1.05 + .28, C(0x4f8c3d), 12); if (rr > 0) sol.push(pr.x, pr.z, rr); else if (rr < 0) { const cs = Math.cos(pr.r || 0), sn = Math.sin(pr.r || 0); for (let d = -3; d <= 3; d += 1.5) sol.push(pr.x + d * sn, pr.z + d * cs, 1.35); } if (late()) yield; }
   // ----- shore rocks and reeds -----
@@ -637,6 +638,7 @@ function* buildChunk(cx, cz, lod) {
     for (let i = 0; i < pts.length; i += 4) { const x = _tree.x = pts[i], z = _tree.z = pts[i + 1], kind = pts[i + 2], high = pts[i + 3], s = high ? clamp(high / (kind === 2 ? 9.5 : kind === 4 ? 2.6 : 6.4), .45, 2.5) : kind === 3 ? 1.35 + R() * .3 : .8 + R() * .7, ty = R();
       put(sh, x + .4 * s, .27, z + .3 * s, 0, (kind === 4 ? 1.5 : 2.7) * s, 1, (kind === 4 ? 1.3 : 2.3) * s);
       if (kind === 2 || kind === 3 || kind === 5 || kind !== 4 && ty < .86) sol.push(x, z, (kind === 2 ? .3 : kind === 3 || ty < .62 ? .4 : .3) * s);
+      if (kind === 2) crowns.push(x, 1.6 + 3.2 * s, z, 2.3 * s); else if (kind === 3 || kind === 5 || kind < 4 && ty < .62) crowns.push(x, 4 * s, z, 2.5 * s); else if (kind !== 4 && ty < .86) crowns.push(x, 1 + 2.2 * s, z, 2.3 * s);
       if (kind === 2) { put(tr, x, 0, z, 0, .5 * s, 2.2, .5 * s, BARKC); const g = pk(DARKS); for (let k = 0; k < 3; k++) put(cn, x, 1.6 + k * 2.3 * s, z, R() * 6, (1.9 - k * .45) * s, 3.6 * s, (1.9 - k * .45) * s, g); }
       else if (kind === 3 || kind === 5 || kind < 4 && ty < .62) { const v = hash2(x * 1.7 + 3, z * 1.3), birch = kind !== 3 && v > .9, g = kind === 3 ? pk(DARKS) : birch ? pk(BIRCH) : v < .05 ? 0x8f3f3a : v < .1 ? 0x9a6a3a : pk(GREENS), th = 2.2 * s, Rr = (birch ? 2 : 2.4) * s, a = R() * 6.28; put(tr, x, 0, z, R() * 6, (birch ? .38 : .55) * s, th + .6, (birch ? .38 : .55) * s, birch ? 0xe9e2d6 : BARKC); put(bl, x, th + Rr * .75, z, R() * 6, Rr, Rr * .88, Rr, g); put(bl, x + Math.cos(a) * Rr * .55, th + Rr * 1.25, z + Math.sin(a) * Rr * .55, 0, Rr * .62, Rr * .56, Rr * .62, _col.set(g).offsetHSL(0, 0, .06).getHex()); put(bl, x - Math.cos(a) * Rr * .6, th + Rr * .55, z - Math.sin(a) * Rr * .6, 0, Rr * .6, Rr * .5, Rr * .6, _col.set(g).offsetHSL(0, 0, -.04).getHex());
         if (lod) { put(bl, x + Math.cos(a + 1.9) * Rr * .68, th + Rr * .8, z + Math.sin(a + 1.9) * Rr * .68, a, Rr * .56, Rr * .5, Rr * .56, _col.set(g).offsetHSL(.01, .03, .03).getHex()); put(bl, x + Math.cos(a - 1.8) * Rr * .62, th + Rr * .95, z + Math.sin(a - 1.8) * Rr * .62, a * 2, Rr * .52, Rr * .46, Rr * .52, _col.set(g).offsetHSL(-.01, 0, -.02).getHex()); } }
@@ -650,7 +652,7 @@ function* buildChunk(cx, cz, lod) {
   if (signs.length && lod) group.add(signMesh(signs));
   yield;
   if (boards.length) group.add(boardMesh(boards));
-  return { cx, cz, lod, group, sol, foliage };
+  return { cx, cz, lod, group, sol, foliage, crowns };
 }
 function signMesh(signs) {
   const names = [...new Set(signs.flatMap(s => s.names))], rows = names.length, cv = document.createElement('canvas'); cv.width = 512; cv.height = rows * 64; const c = cv.getContext('2d');
@@ -775,4 +777,12 @@ function parkedCar(a, x, z, r, hex) {
   box(a, x, .72, z, 1.9, .7, 4.2, r, c); { const [cx, cz] = L(0, -.15); box(a, cx, 1.32, cz, 1.7, .62, 2.2, r, C(0x35485c)); box(a, cx, 1.68, cz, 1.76, .12, 2.05, r, c); }
   for (const sx of [-.9, .9]) for (const sz of [-1.35, 1.35]) { const [wx, wz] = L(sx, sz); box(a, wx, .4, wz, .3, .78, .78, r, C(0x25252b)); }
   for (const sx of [-.62, .62]) { const [hx, hz] = L(sx, 2.1); box(a, hx, .8, hz, .3, .2, .1, r, C(0xfff2a8)); const [tx, tz] = L(sx, -2.1); box(a, tx, .82, tz, .3, .18, .1, r, C(0xff5544)); }
+}
+
+// Is this point in the leaves of a tree? The camera uses it, so that a tree does not fill the screen with green.
+export function inCrown(x, y, z) {
+  const cx = Math.floor(x / CH), cz = Math.floor(z / CH);
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = W.crowns.get((cx + i) + ',' + (cz + j)); if (!l) continue;
+    for (let k = 0; k < l.length; k += 4) { const dx = x - l[k], dz = z - l[k + 2], r = l[k + 3]; if (dx > r || dx < -r || dz > r || dz < -r) continue; const dy = (y - l[k + 1]) * 1.25; if (dx * dx + dy * dy + dz * dz < r * r) return true; } }
+  return false;
 }

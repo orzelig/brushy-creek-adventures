@@ -1,6 +1,6 @@
 // Boot, rendering, camera, touch controls and all the menus.
 import * as THREE from 'three';
-import { W, initWorld, updateWorld, whereAmI, cell, BOUNDS, coverAt } from './world.js';
+import { W, initWorld, updateWorld, whereAmI, cell, BOUNDS, coverAt, inCrown } from './world.js';
 import { TOTAL, HINTS } from './things.js';
 import { isDriver } from './driving.js';
 import { easeKid, stateKey } from './ease.js';
@@ -569,7 +569,8 @@ function loop() {
     if (me.auto && G.t - lastDrag > 1.5 && !ptrs.size) { cam.yaw += angDiff(me.h + Math.PI, cam.yaw) * Math.min(1, dt * 1.6); cam.pitch += (.34 - cam.pitch) * Math.min(1, dt * .8); }   // the camera rides along behind the cab
     const ride = me.veh?.type || me.ride?.type;
     const extra = ride === 'bus' || ride === 'firetruck' ? 11 : ride === 'car' || ride === 'cab' ? 5.5 : ride ? 2.5 : 0;
-    const want = cam.dist + extra, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw); let free = want; for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (!G.in && cell(qx, qz) === 1 && qy < 12 || roof && qy > roof - .5 && me.y < roof) { free = d - .8; break; } } camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist;
+    const want = cam.dist + extra, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw); let free = want; for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (!G.in && cell(qx, qz) === 1 && qy < 12 || roof && qy > roof - .5 && me.y < roof) { free = d - .8; break; } if (!G.in && inCrown(qx, qy, qz)) { free = d - .4; break; } }      // a wall, a roof or the leaves of a tree: the camera comes in front of it
+    camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist;
     const dv = me.depth > .6;                                 // diving: the camera comes under the water with you
     diveK += ((dv ? 1 : 0) - diveK) * Math.min(1, dt * 5);          // the camera sinks and rises with the diver; it does not jump
     camera.position.set(px, THREE.MathUtils.lerp(Math.max(.6, py), clamp(py, me.y + .2, -.5), diveK), pz);

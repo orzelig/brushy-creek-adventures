@@ -227,13 +227,20 @@ export async function initWorld(scene, progress = () => {}) {
       const sx = bx + (ax - bx) / la * d, sz = bz + (az - bz) / la * d, ex = bx + (cx - bx) / lc * d, ez = bz + (cz - bz) / lc * d, steps = turn > .7 ? 5 : 3;
       for (let k = 0; k <= steps; k++) { const t = k / steps, u = 1 - t; o.push(u * u * sx + 2 * u * t * bx + t * t * ex, u * u * sz + 2 * u * t * bz + t * t * ez); } }
     o.push(p[n * 2 - 2], p[n * 2 - 1]); return o; };
-  for (const r of M.roads) if (r.w && isPath(r.k)) r.sp = round(r.p);
+  // Paths that continue one into the other (same kind, same width, and only these two meet at the point) are joined into one line first.
+  // Then the corner at the join is rounded with the rest of the line, and the edge has no notch.
+  const chains = []; { const ways = M.roads.filter(r => r.w && isPath(r.k) && r.p.length >= 4), nk = (x, z) => Math.round(x * 4) + ',' + Math.round(z * 4), deg = new Map(), at = new Map(), used = new Set();
+    for (const r of ways) for (const e of [0, r.p.length - 2]) { const k = nk(r.p[e], r.p[e + 1]); deg.set(k, (deg.get(k) || 0) + 1); let l = at.get(k); if (!l) at.set(k, l = []); l.push(r); }
+    const grow = (line, r0) => { for (;;) { const n = line.length, k = nk(line[n - 2], line[n - 1]); if (deg.get(k) !== 2) return; const nx = at.get(k).find(o => !used.has(o) && o.k === r0.k && o.w === r0.w); if (!nx) return; used.add(nx);
+      const q = nx.p, fwd = nk(q[0], q[1]) === k; if (fwd) for (let i = 2; i < q.length; i += 2) line.push(q[i], q[i + 1]); else for (let i = q.length - 4; i >= 0; i -= 2) line.push(q[i], q[i + 1]); } };
+    for (const r of ways) { if (used.has(r)) continue; used.add(r); let line = Array.from(r.p); grow(line, r); const rev = []; for (let i = line.length - 2; i >= 0; i -= 2) rev.push(line[i], line[i + 1]); grow(rev, r); chains.push({ k: r.k, w: r.w, sp: round(rev) }); } }
+  // Where a path ends on another path, a round patch fills the sharp inner corners of the join.
+  { const nk = (x, z) => Math.round(x * 4) + ',' + Math.round(z * 4), cnt = new Map(); for (const r of M.roads) if (r.w && isPath(r.k)) for (let i = 0; i < r.p.length; i += 2) { const k = nk(r.p[i], r.p[i + 1]); cnt.set(k, (cnt.get(k) || 0) + 1); }
+    for (const r of chains) { r.joins = []; const n = r.sp.length; for (const e of [0, n - 2]) if (cnt.get(nk(r.sp[e], r.sp[e + 1])) > 1) r.joins.push(r.sp[e], r.sp[e + 1]); } }
   // A narrow warm edge separates unpaved paths from the bright lawn.
-  for (const r of M.roads) if (r.w && isPath(r.k) && r.k !== 'footway' && r.k !== 'pedestrian') {
-    ribbon(flat, r.sp, r.w + .7, .186, C(0xd9ad62));
-  }
-  for (const r of M.roads) { if (!r.w) continue;
-    flat.m = 6; if (isPath(r.k)) { if (r.k !== 'footway' && r.k !== 'pedestrian') flat.m = 9; ribbon(flat, r.sp, r.w, flat.m === 6 ? .18 : .192, flat.m === 6 ? K.concrete : K.trail); continue; }      // a dirt trail lies over a paved path where they cross, so each layer has its own height
+  for (const r of chains) if (r.k !== 'footway' && r.k !== 'pedestrian') ribbon(flat, r.sp, r.w + .7, .186, C(0xd9ad62));
+  for (const r of chains) { flat.m = r.k !== 'footway' && r.k !== 'pedestrian' ? 9 : 6; ribbon(flat, r.sp, r.w, flat.m === 6 ? .18 : .192, flat.m === 6 ? K.concrete : K.trail); for (let i = 0; i < r.joins.length; i += 2) disc(flat, r.joins[i], flat.m === 6 ? .18 : .192, r.joins[i + 1], r.w * .95, flat.m === 6 ? K.concrete : K.trail, 12); }      // a dirt trail lies over a paved path where they cross, so each layer has its own height
+  for (const r of M.roads) { if (!r.w || isPath(r.k)) continue; flat.m = 6;
     if (r.k !== 'service') ribbon(flat, r.p, r.w + 3.2, .17, K.curb); }
   flat.m = 0;
   for (const r of M.roads) { if (!r.w || isPath(r.k)) continue; const y = { service: .2, residential: .21, tertiary: .22, secondary: .23, primary: .24 }[r.k] || .215;

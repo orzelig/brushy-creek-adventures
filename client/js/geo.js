@@ -50,7 +50,7 @@ export function ribbon(acc, p, w, y, c, caps = true) {
     const s = acc.v(x - dz * hw, y, z + dx * hw, 0, 1, 0, c); acc.v(x + dz * hw, y, z - dx * hw, 0, 1, 0, c);
     if (prev >= 0) acc.idx.push(prev, prev + 1, s, prev + 1, s + 1, s); prev = s;
   }
-  if (caps && w > 2.5) for (const i of [0, n - 1]) disc(acc, p[i * 2], y, p[i * 2 + 1], hw, c, 10);
+  if (caps && w > 1.4) for (const i of [0, n - 1]) disc(acc, p[i * 2], y, p[i * 2 + 1], hw, c, w > 2.5 ? 10 : 8);      // round ends: two paths that meet at an angle join with no notch
 }
 export function disc(acc, x, y, z, r, c, seg = 16) {
   const o = acc.v(x, y, z, 0, 1, 0, c);

@@ -211,7 +211,7 @@ export async function initWorld(scene, progress = () => {}) {
   for (const o of M.woods) fill(flat, o.p, .10, K.wood);
   for (const o of M.golf) { const c = { green: K.green, fairway: K.fairway, bunker: K.sand, tee: K.green }[o.k]; if (c) fill(flat, o.p, o.k === 'fairway' ? .106 : .126, c); if (o.k === 'green') { const [x, z] = centroid(o.p); addProp({ t: 'flag', x, z }); } }
   for (const o of M.sand) fill(flat, o.p, .11, K.sand);
-  flat.m = 5; for (const o of M.parking) fill(flat, o.p, .12, K.lot); flat.m = 0;
+  flat.m = 5; for (const o of M.parking) { fill(flat, o.p, .12, K.lot); ribbon(flat, o.p, 1.5, .119, K.lot, false); }      // the wide outline closes the thin grass line between two lots that touch flat.m = 0;
   W.lots = [...M.parking, ...M.playgrounds, ...M.pitches, ...M.pools].map(o => ({ p: o.p, b: bbox(o.p) }));      // no tree may stand on a paved lot, a playground, a sports field or a pool
   for (const o of M.pitches) { fill(flat, o.p, .14, C(SPORT[o.s] || 0x7cc95a)); ribbon(flat, o.p, .35, .16, K.white, false); }
   for (const o of M.playgrounds) { fill(flat, o.p, .146, K.chip); ribbon(flat, o.p, .5, .164, C(0xa9743f), false); }

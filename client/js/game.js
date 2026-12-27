@@ -12,6 +12,7 @@ import { launchPlane, putAwayPlane, updatePlane } from './glider.js';
 import { route } from './roads.js';
 import { duckSnacks, fishingRig } from './shore.js';
 import { destinationCode, destinationName } from './destinations.js';
+const LAWN = .1;      // where the feet stand on grass: the ground layers (park, grass, wood floor, shade) lie from .05 to .15, and shoes must not sink into them
 import { makeKid, poseKid, airPose, bendLeg, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck, makeDog, makeKite, makeRod, gardenTool } from './models.js';
 import { hyp, clamp, angDiff, rng, at, aOrAn } from './util.js';
 import { showFind } from './finds.js';
@@ -443,7 +444,7 @@ const carPt = (e, lx, lz) => { const s = Math.sin(e.h), c = Math.cos(e.h); retur
 function startBoard(e, out) {
   const me = G.me, dr = doorOf(e), a = carPt(e, -dr.x, dr.z), b = carPt(e, dr.x, dr.z), clear = p => walkable(cell(p.x, p.z));
   const side = dr.side || (out && !clear(a) && clear(b) ? 1 : -1), D = side < 0 ? a : b, S = carPt(e, -(VEH[e.type].off || 0), 0), I = dr.side ? carPt(e, 0, dr.z) : null;      // I: a bus or a fire truck is entered across, and the seat is along the aisle
-  me.board = { e, out, side, I, t: G.t, x0: me.x, z0: me.z, h0: me.h, dx: D.x, dz: D.z, sx: S.x, sz: S.z, gy: cell(D.x, D.z) === 3 ? .2 : .02, sy: (cell(e.x, e.z) === 3 ? .2 : .03) + VEH[e.type].seat };
+  me.board = { e, out, side, I, t: G.t, x0: me.x, z0: me.z, h0: me.h, dx: D.x, dz: D.z, sx: S.x, sz: S.z, gy: cell(D.x, D.z) === 3 ? .2 : LAWN, sy: (cell(e.x, e.z) === 3 ? .2 : .03) + VEH[e.type].seat };
   me.speed = 0; me.sit = null; me.emote = null; G.sfx('pop');
 }
 const _via = { x: 0, z: 0 };
@@ -814,7 +815,7 @@ function waterMoves(me, mag) {
   } else if (mag > .3 && !me.dive && me.depth < .2 && !W.open(me.x + fx * .9, me.z + fz * .9)) {
     for (const d of [1, 1.5, 2, 2.5, 3, 3.5]) { const x = me.x + fx * d, z = me.z + fz * d, c = wcell(x, z); if (c === 1) break;
       if (walkable(c) && !W.open(x, z)) { const e = walkable(wcell(x + fx * .6, z + fz * .6)) ? .6 : 0, tx = x + fx * e, tz = z + fz * e, tc = wcell(tx, tz);
-        me.climb = { t: G.t, x: me.x, z: me.z, y: me.y, dx: tx - me.x, dz: tz - me.z, to: tc === 5 ? .67 : tc === 3 ? .2 : .02, h: me.h }; splashAt(me.x, me.z, .6); return; } }
+        me.climb = { t: G.t, x: me.x, z: me.z, y: me.y, dx: tx - me.x, dz: tz - me.z, to: tc === 5 ? .67 : tc === 3 ? .2 : LAWN, h: me.h }; splashAt(me.x, me.z, .6); return; } }
   }
 }
 // While a jump or a climb runs, it carries the player along its own path. Returns the height, or null.
@@ -833,7 +834,7 @@ function waterPath(me) {
 // The soft shade stays on the ground or on the water while the body jumps, and it is the dark shape of the body under a swimmer.
 function groundShade(m, x, z, y, anim, speed, riding) {
   const s = m.userData.shade; if (!s) return; let py = .03, sx = .44, sz = .44, pz = 0;
-  if (!riding) { const c = wcell(x, z), water = c === 2 && W.open(x, z), gy = water ? .15 : c === 3 ? .2 : c === 5 ? .67 : .02;
+  if (!riding) { const c = wcell(x, z), water = c === 2 && W.open(x, z), gy = water ? .15 : c === 3 ? .2 : c === 5 ? .67 : LAWN;
     if (anim === 2 || anim === 18) { const w = Math.max(0, Math.min(1, (speed / 4 - .06) / .22)); py = .18 - y; sx = .4; sz = .4 + .45 * w; pz = .7 * w; }
     else if (anim === 41 || water || y > gy + .08) { const lift = Math.max(0, y - gy); py = gy + .03 - y; sx = sz = .44 * Math.max(.55, 1 - lift * .3); } }
   s.position.set(0, py, pz); s.scale.set(sx, 1, sz);
@@ -980,7 +981,7 @@ function updateMe(dt) {
   if (me.runTime && hyp(me.x - x0, me.z - z0) < 3 * dt) me.runTime = 0;
   if (me.veh) { me.veh.x = me.x; me.veh.z = me.z; me.veh.h = me.h; }
   const moved = waterPath(me); if (!swimming && !me.veh && !me.leap && me.wet && wcell(me.x, me.z) === 2) swimming = true;      // the jump ended in the water during this frame
-  const c = wcell(me.x, me.z), ground = me.sit ? (me.sit.k === 'swing' ? .75 : .3) : me.veh ? (spec.water ? .08 : c === 3 ? .2 : c === 5 ? .67 : .03) : swimming ? .05 - me.depth - dunk(me) : c === 3 ? .2 : c === 5 ? .67 : .02;
+  const c = wcell(me.x, me.z), ground = me.sit ? (me.sit.k === 'swing' ? .75 : .3) : me.veh ? (spec.water ? .08 : c === 3 ? .2 : c === 5 ? .67 : .03) : swimming ? .05 - me.depth - dunk(me) : c === 3 ? .2 : c === 5 ? .67 : LAWN;
   if (inp.jump && me.veh && !spec.auto && me.y <= ground + .05) { const q = thingFor(me.veh.type === 'firetruck' ? 'horn' : me.veh.type); if (spec.long) G.sfx('horn', .5); if (q) { doThing(q, true); if (me.veh.type === 'board' || me.veh.type === 'scooter') me.vy = 4.6; } }
   if (inp.jump && swimming) toggleDive();                    // in the water the Jump button dives and comes back up
   if (inp.jump && !me.veh && !swimming && !me.sit && !me.leap && !me.climb && me.y <= ground + .02) { me.vy = 6.8; G.sfx('jump'); } inp.jump = false;
@@ -1049,7 +1050,7 @@ function updateOthers(dt) {
     if ((o.ride || 0) !== (o.wasRide || 0)) { falcon(o.ride || o.wasRide); o.wasRide = o.ride || 0; }
     if (o.ride && !ent) { const re = G.ents.get(o.ride), me = G.me; let d = me.veh && me.veh.id === o.ride ? me : null; if (!d) for (const q of G.others.values()) if (q.v === o.ride) d = q; if (d && re && SEATS[re.type]) { seatAt(d, re.type, o.seat, o); o.h = d.h; o.y = d.y; type = re.type; } }      // a passenger sits beside whoever drives
     if (o.emote && G.t > o.emote.until) o.emote = null;
-    o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed, !type); if (!type && !o.anim && !o.emote) { const oc = cell(o.x, o.z), up = o.y - (oc === 3 ? .2 : oc === 5 ? .67 : .02), vy = (o.y - (o.py ?? o.y)) / Math.max(dt, .001); if (o.wasUp > .2 && up < .04) o.land = 1; o.wasUp = up; o.land = Math.max(0, (o.land || 0) - dt * 4); if (oc !== 2) airPose(o.model, up, vy, o.land); } o.py = o.y; groundShade(o.model, o.x, o.z, o.y, o.anim || 0, o.speed, !!type); setHand(o, o.item);
+    o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed, !type); if (!type && !o.anim && !o.emote) { const oc = cell(o.x, o.z), up = o.y - (oc === 3 ? .2 : oc === 5 ? .67 : LAWN), vy = (o.y - (o.py ?? o.y)) / Math.max(dt, .001); if (o.wasUp > .2 && up < .04) o.land = 1; o.wasUp = up; o.land = Math.max(0, (o.land || 0) - dt * 4); if (oc !== 2) airPose(o.model, up, vy, o.land); } o.py = o.y; groundShade(o.model, o.x, o.z, o.y, o.anim || 0, o.speed, !!type); setHand(o, o.item);
     if (o.ride && !ent && type) poseMotorSeat(o.model, type);
     updateMotor(o, G.t, dt);
     poseSmallRide(o, G.t, dt);

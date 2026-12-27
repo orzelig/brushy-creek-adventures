@@ -157,6 +157,18 @@ export function landmark(acc, b, lod, boards) {
       sign(.12, h - 1.2, L * .8, b.kind === 'civic' ? 1.15 : 1.05); if (lod) { if (b.kind !== 'wash') shopfront(4.4, 2.6); pots(2.4); } }
   }
   if (lod && /school|civic|clinic|church|bank/.test(b.kind)) rowsOfWindows(acc, b, -1, white, glass, b.kind === 'school' ? 2 : 1);
+  else if (lod) plainWalls(acc, b, wall, band);
+}
+// The side and back walls of a shop: wall piers, a stripe in the shop colour, a grey service door with a lamp, and a rain pipe.
+function plainWalls(acc, b, wall, band) {
+  const p = b.p, n = b.n_, E = b.ent, h = b.h, pier = C(wall).multiplyScalar(.9), grey = C(0x8d949c), dark = C(0x4a5560);
+  for (let i = 0; i < n; i++) { const ax = p[i * 2], az = p[i * 2 + 1], dx = p[i * 2 + 2] - ax, dz = p[i * 2 + 3] - az, L = hyp(dx, dz); if (L < 6) continue;
+    if (E && Math.abs(ax + dx / 2 - E.x) < .01 && Math.abs(az + dz / 2 - E.z) < .01) continue;
+    const nx = dz / L * b.sgn, nz = -dx / L * b.sgn, rot = -Math.atan2(dz, dx), k = Math.max(1, Math.round(L / 7.5)), at = (t, o) => [ax + dx * t + nx * o, az + dz * t + nz * o];
+    for (let j = 0; j <= k; j++) { const [x, z] = at(Math.min(1 - .3 / L, Math.max(.3 / L, j / k)), .08); box(acc, x, (h - .55) / 2 + .25, z, .55, h - 1.05, .2, rot, pier); }
+    { const [x, z] = at(.5, .05); box(acc, x, Math.min(h - 1.3, 3.6), z, L - .2, .28, .12, rot, band); }
+    if (L > 11) { const t = (k > 1 ? (i % 2 ? 1.5 : k - .5) : .5) / k, [x, z] = at(t, .07); box(acc, x, 1.1, z, 1.3, 2.3, .14, rot, dark); box(acc, x, 1.05, z, 1.1, 2.1, .2, rot, grey); const [lx, lz] = at(t, .2); box(acc, lx, 2.62, lz, .4, .16, .3, rot, C(0xfff0b8)); const [hx, hz] = at(t + .38 / L, .2); box(acc, hx, 1.05, hz, .06, .14, .1, rot, dark); }
+    { const [x, z] = at(.6 / L, .16); box(acc, x, (h - .5) / 2, z, .12, h - .6, .12, rot, grey); } }
 }
 // small windows along every wall except the front one
 function rowsOfWindows(acc, b, skip, white, glass, style) {

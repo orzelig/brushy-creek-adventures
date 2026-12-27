@@ -21,7 +21,19 @@ const GW = Math.ceil((BOUNDS[2] - BOUNDS[0] + 240) / CS), GH = Math.ceil((BOUNDS
 const grid = new Uint8Array(GW * GH);
 const gi = (x, z) => { const i = Math.floor((x - GX) / CS), j = Math.floor((z - GZ) / CS); return i < 0 || j < 0 || i >= GW || j >= GH ? -1 : j * GW + i; };
 export const cell = (x, z) => { const k = gi(x, z); return k < 0 ? 1 : grid[k]; };
-function rasterPoly(p, code, only = -1) { const [a, b, c, d] = bbox(p); for (let z = Math.floor(b / CS) * CS + 1; z <= d; z += CS) for (let x = Math.floor(a / CS) * CS + 1; x <= c; x += CS) { const k = gi(x, z); if (k >= 0 && (only < 0 || grid[k] === only) && pip(p, x, z)) grid[k] = code; } }
+// A polygon into the grid: one pass per row of cells. The result is the same as a point-in-polygon test at each cell centre.
+const _xs = [];
+function rasterPoly(p, code, only = -1) {
+  const [a, b, c, d] = bbox(p), n = p.length / 2, x0 = Math.floor(a / CS) * CS + 1;
+  for (let z = Math.floor(b / CS) * CS + 1; z <= d; z += CS) {
+    _xs.length = 0;
+    for (let i = 0, j = n - 1; i < n; j = i++) { const xi = p[i * 2], zi = p[i * 2 + 1], xj = p[j * 2], zj = p[j * 2 + 1]; if ((zi > z) !== (zj > z)) _xs.push((xj - xi) * (z - zi) / (zj - zi) + xi); }
+    if (_xs.length < 2) continue;
+    _xs.sort((u, v) => u - v);
+    for (let q = 0; q + 1 < _xs.length; q += 2) { const lo = _xs[q], hi = _xs[q + 1];
+      for (let x = x0 + Math.max(0, Math.ceil((lo - x0) / CS)) * CS; x < hi && x <= c; x += CS) { if (x < lo) continue; const k = gi(x, z); if (k >= 0 && (only < 0 || grid[k] === only)) grid[k] = code; } }
+  }
+}
 function rasterLine(p, w, code, force = false) { const r = Math.max(1, w / 2); for (let i = 0; i < p.length / 2 - 1; i++) { const x0 = p[i * 2], z0 = p[i * 2 + 1], x1 = p[i * 2 + 2], z1 = p[i * 2 + 3], L = hyp(x1 - x0, z1 - z0), st = Math.max(1, Math.ceil(L / 1.5)); for (let s = 0; s <= st; s++) { const x = x0 + (x1 - x0) * s / st, z = z0 + (z1 - z0) * s / st; for (let dz = -r; dz <= r; dz += CS) for (let dx = -r; dx <= r; dx += CS) { const k = gi(x + dx, z + dz); if (k >= 0 && (force || !grid[k])) grid[k] = code; } } } }
 const ckey = (x, z) => Math.floor(x / CH) + ',' + Math.floor(z / CH);
 const inBounds = (x, z) => x > BOUNDS[0] && x < BOUNDS[2] && z > BOUNDS[1] && z < BOUNDS[3];

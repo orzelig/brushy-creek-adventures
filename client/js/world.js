@@ -186,7 +186,7 @@ export async function initWorld(scene, progress = () => {}) {
   progress('Loading the map…');
   const M = W.M = await (await fetch('data/map.json')).json();
   // Real heights of buildings and real trees, measured from the public lidar survey (tools/build_lidar.py).
-  const real = await fetch('data/real.json').then(r => r.ok ? r.json() : null).catch(() => null);
+  const real = await fetch('data/real.json' + new URL(import.meta.url).search).then(r => r.ok ? r.json() : null).catch(() => null);
   W.realTrees = new Map();
   if (real) { M.buildings.forEach((b, i) => { b.eave = real.heights[i * 2]; b.ridge = real.heights[i * 2 + 1]; });
     for (let i = 0; i < real.trees.length; i += 3) { const k = ckey(real.trees[i], real.trees[i + 1]); let a = W.realTrees.get(k); if (!a) W.realTrees.set(k, a = []); a.push(real.trees[i], real.trees[i + 1], real.trees[i + 2]); } }

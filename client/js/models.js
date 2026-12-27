@@ -135,10 +135,10 @@ function poseBody(u, anim, t, amt, run) {
       l1.rotation.x = -l0.rotation.x;
       a0.rotation.x = -stride * (.6 + .28 * run);
       a1.rotation.x = -a0.rotation.x;
-      g.position.y = amt ? Math.abs(stride) * (.07 + .05 * run) : Math.sin(t * 2) * .012;
-      // Lean into the walk, rock from side to side, and let the head trail a little, so the steps look lively.
-      g.rotation.x = amt * (.1 + .16 * run); g.rotation.z = stride * .06; u.head.rotation.x = -amt * (.06 + .08 * run); u.head.rotation.z = -stride * .05;
-      a0.rotation.z = -.22 - amt * .18; a1.rotation.z = .22 + amt * .18;
+      g.position.y = amt ? Math.abs(stride) * (.05 + .07 * run) : Math.sin(t * 2) * .01;
+      // The head rocks against the step and the arms swing wide. A sprint also leans the body forward.
+      u.head.rotation.z = -stride * .07; u.head.rotation.x = -.14 * run; g.rotation.x = .24 * run; g.rotation.z = stride * .07 * run;
+      a0.rotation.z = -.22 - amt * .2; a1.rotation.z = .22 + amt * .2;
     }
   }
   poseStringToy(u, anim, t);

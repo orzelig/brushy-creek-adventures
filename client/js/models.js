@@ -130,6 +130,8 @@ export function poseKid(k, anim, t, speed = 0, onFoot = true) {
   const run = onFoot && anim === 0 ? Math.max(0, Math.min(1, speed / FOOT - 1)) : 0;
   const elapsed = Math.max(0, Math.min(.1, t - (u.poseTime ?? t)));
   u.poseTime = t;
+  { const h = Math.sin(t * .42 + (u.blink || 0) * 2), k = Math.max(0, Math.min(1, (Math.abs(h) - .6) / .25)), still = anim === 0 && onFoot && speed < .1;      // a kid that stands still looks to one side now and then
+    u.look = (u.look || 0) + ((still ? Math.sign(h) * k * k * (3 - 2 * k) * .5 : 0) - (u.look || 0)) * Math.min(1, elapsed * 6); u.head.rotation.y = u.look; }
   if (u.eyes) { const bt = (t + u.blink) % 4.3, shut = bt < .12 || bt > 2.9 && bt < 3.0 && u.blink > 2.6; u.eyes.scale.y = shut ? .12 : 1; if (u.glint) u.glint.visible = !shut; }
   if (u.animNow !== anim) { u.animNow = anim; u.animStart = t; }          // actions with a start and an end count from here
   u.extraStride = ((u.extraStride || 0) + elapsed * run * 5) % (2 * Math.PI);

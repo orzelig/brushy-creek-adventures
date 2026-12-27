@@ -249,6 +249,19 @@ export async function initWorld(scene, progress = () => {}) {
     if (r.k !== 'service') ribbon(flat, r.p, r.w + .9, y - .012, C(0xbdb7a8));      // a curb stone shows at each edge of the road
     flat.m = 5; ribbon(flat, r.p, r.w, y, r.k === 'service' ? K.service : K.road); flat.m = 0;
     if (/primary$|secondary$|tertiary$/.test(r.k)) { dashes(flat, r.p, .27, K.yellow, r.o ? 3 : 1e6, r.o ? 6 : 0, .13); if (r.w > 11 && !r.o) { dashes(flat, r.p, .27, K.white, 3, 6, .1, r.w / 4); dashes(flat, r.p, .27, K.white, 3, 6, .1, -r.w / 4); } } }
+  // Zebra crossings: where a footpath of the map goes across a street, white bars are painted on the street.
+  { const B = 64, grid = new Map(), bk = (x, z) => Math.floor(x / B) + ',' + Math.floor(z / B), done = [];
+    for (const r of M.roads) { if (!r.w || isPath(r.k) || !/residential|tertiary|secondary|primary|unclassified|living_street/.test(r.k)) continue; const p = r.p;
+      for (let i = 0; i + 3 < p.length; i += 2) { const k0 = bk(p[i], p[i + 1]), k1 = bk(p[i + 2], p[i + 3]); for (const k of k0 === k1 ? [k0] : [k0, k1]) { let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(p[i], p[i + 1], p[i + 2], p[i + 3], r.w); } } }
+    for (const r of M.roads) { if (!r.w || !isPath(r.k)) continue; const p = r.p;
+      for (let i = 0; i + 3 < p.length; i += 2) { const ax = p[i], az = p[i + 1], ex = p[i + 2] - ax, ez = p[i + 3] - az, l = grid.get(bk(ax, az)); if (!l) continue;
+        for (let j = 0; j < l.length; j += 5) { const cx = l[j], cz = l[j + 1], fx = l[j + 2] - cx, fz = l[j + 3] - cz, den = ex * fz - ez * fx; if (Math.abs(den) < 1e-6) continue;
+          const t = ((cx - ax) * fz - (cz - az) * fx) / den, u = ((cx - ax) * ez - (cz - az) * ex) / den; if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+          const x = ax + ex * t, z = az + ez * t; if (done.some(q => hyp(q[0] - x, q[1] - z) < 6)) continue; done.push([x, z]);
+          const fl = hyp(fx, fz), dx = fx / fl, dz = fz / fl, w = l[j + 4], nb = Math.max(3, Math.floor((w - .5) / .95)), half = Math.max(1.1, r.w / 2 + .35);
+          for (let b = 0; b < nb; b++) { const o = (b - (nb - 1) / 2) * .95, mx = x - dz * o, mz = z + dx * o, hx = dx * half, hz = dz * half, qx = -dz * .24, qz = dx * .24;
+            fill(flat, [mx - hx - qx, mz - hz - qz, mx + hx - qx, mz + hz - qz, mx + hx + qx, mz + hz + qz, mx - hx + qx, mz - hz + qz, mx - hx - qx, mz - hz - qz], .292, K.white); } } } }
+    W.crossings = done.length; }
   for (const w of M.water) ribbon(flat, w.p, .3, .20, C(0x8fd2e6), false);
   await tick();
 
@@ -298,9 +311,11 @@ export async function initWorld(scene, progress = () => {}) {
   W.dock = { x: T[0], z: T[1], inx, inz };
   W.camp = null; for (const [a, b] of [[14, -10], [-14, -10], [17, -13], [-17, -13], [12, -16]]) { const x = T[0] - inz * a + inx * b, z = T[1] + inx * a + inz * b; let ok = true; for (let u = -5; u <= 5 && ok; u += 2.5) for (let v = -5; v <= 5; v += 2.5) if (cell(x + u, z + v) !== 0) { ok = false; break; } if (ok) { W.camp = { x, z }; break; } }
   // Where a road or a path goes across water, it gets a bridge with a rail on each side.
-  for (const r of M.roads) { if (!r.w) continue; const Lr = pathLen(r.p), o = {}, q = {}; let s0 = -1, sx = 0, sz = 0;
-    for (let d = 0; d <= Lr + 1; d += 1) { const wet = d <= Lr && (at(r.p, d, o), cell(o.x, o.z) === 2);
-      if (wet && s0 < 0) { s0 = d; sx = o.x; sz = o.z; } else if (!wet && s0 >= 0) { if (d - s0 >= 2 && d - s0 < 60) { at(r.p, d - 1, q); addProp({ t: 'bridge', x: (sx + q.x) / 2, z: (sz + q.z) / 2, r: -Math.atan2(q.z - sz, q.x - sx), len: hyp(q.x - sx, q.z - sz) + 3.4, w: r.w, path: isPath(r.k) }); } s0 = -1; } } }
+  for (const r of M.roads) { if (!r.w) continue; const p = r.p; let on = false, sx = 0, sz = 0, lx = 0, lz = 0, run = 0;
+    const end = () => { if (on && run >= 2 && run < 60) addProp({ t: 'bridge', x: (sx + lx) / 2, z: (sz + lz) / 2, r: -Math.atan2(lz - sz, lx - sx), len: hyp(lx - sx, lz - sz) + 3.4, w: r.w, path: isPath(r.k) }); on = false; run = 0; };
+    for (let i = 0; i + 3 < p.length; i += 2) { const ax = p[i], az = p[i + 1], dx = p[i + 2] - ax, dz = p[i + 3] - az, l = hyp(dx, dz), n = Math.max(1, Math.ceil(l));
+      for (let k = 0; k < n; k++) { const x = ax + dx * k / n, z = az + dz * k / n; if (cell(x, z) === 2) { if (!on) { on = true; sx = x; sz = z; run = 0; } lx = x; lz = z; run += l / n; } else if (on) end(); } }
+    end(); }
   for (const r of M.roads) if (r.w) rasterLine(r.p, r.w, 3, !!r.b);
   await tick();
 

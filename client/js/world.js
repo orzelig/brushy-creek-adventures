@@ -303,7 +303,7 @@ export async function initWorld(scene, progress = () => {}) {
   const env = { flat, K, ribbon, fill, rasterLine, block: (x, z) => { const k = gi(x, z); if (k >= 0 && !grid[k]) grid[k] = 1; }, addProp, cell, seeds: W.seeds, spots: W.spots, oak: (x, z) => { const k = ckey(x, z); let a = W.oakIdx.get(k); if (!a) W.oakIdx.set(k, a = []); a.push(x, z); } };
   flat.m = 6; setupStreets(M, env); setupSchool(M, { ...env, zones: W.zones, paved: p => rasterPoly(p, 3, 0) }); flat.m = 0;
   await tick();
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), toon({ color: 0x5fa04a })); ground.material.onBeforeCompile = lawn; ground.rotation.x = -Math.PI / 2; ground.position.set(2000, 0, 0); ground.receiveShadow = true; scene.add(ground); W.ground = ground;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000, 48, 48), toon({ color: 0x5fa04a })); ground.material.onBeforeCompile = lawn; ground.rotation.x = -Math.PI / 2; ground.position.set(2000, 0, 0); ground.receiveShadow = true; scene.add(ground); W.ground = ground;
   const fm = flat.mesh(flatMat); fm.receiveShadow = true; scene.add(fm);
   await tick();
 
@@ -386,6 +386,18 @@ export async function initWorld(scene, progress = () => {}) {
   for (const w of M.woods) idx(w.p, { p: w.p, per: 75 });
   for (const pk of M.parks) idx(pk.p, { p: pk.p, per: /Golf/.test(pk.n || '') ? 1500 : /Greenbelt|Preserve/.test(pk.n || '') ? 170 : 430 });
   W.streamIdx = new Map(); for (const s of M.streams) { const L = pathLen(s.p); for (let d = 0; d < L; d += 7) { at(s.p, d, o); const k = ckey(o.x, o.z); let l = W.streamIdx.get(k); if (!l) W.streamIdx.set(k, l = []); l.push(o.x, o.z, o.dx, o.dz, SW[s.k]); } }
+  // Open water, measured on the real outline and not on the coarse grid: true only where the drawn water is, at least `margin` metres from its edge.
+  { const lakes = M.water.map(w => ({ p: w.p, b: bbox(w.p) })), pools = M.pools.map(w => ({ p: w.p, b: bbox(w.p) })), creeks = M.streams.map(w => ({ p: w.p, b: bbox(w.p), w: SW[w.k] / 2 }));
+    const inside = (l, x, z, pad) => x >= l.b[0] - pad && x <= l.b[2] + pad && z >= l.b[1] - pad && z <= l.b[3] + pad;
+    const reach = (p, x, z) => { let best = 1e9; for (let i = 0; i + 3 < p.length; i += 2) { const ax = p[i], az = p[i + 1], dx = p[i + 2] - ax, dz = p[i + 3] - az, k = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); best = Math.min(best, hyp(x - ax - dx * k, z - az - dz * k)); } return best; };
+    // The planks of a pier, measured on its real line. The grid marks a wider strip than the planks.
+    const decks = [...M.piers, dock].map(d => ({ p: d.p, b: bbox(d.p) }));
+    W.deck = (x, z) => { for (const d of decks) if (inside(d, x, z, 2) && reach(d.p, x, z) < 1.42) return true; return false; };
+    W.open = (x, z, margin = 0) => { const c = cell(x, z); if (c !== 2 && !(c === 5 && !W.deck(x, z))) return false;
+      for (const l of pools) if (inside(l, x, z, 0) && pip(l.p, x, z)) return true;
+      for (const l of lakes) if (inside(l, x, z, 0) && pip(l.p, x, z) && (!margin || pip(l.p, x + margin, z) && pip(l.p, x - margin, z) && pip(l.p, x, z + margin) && pip(l.p, x, z - margin))) return true;
+      for (const l of creeks) if (inside(l, x, z, l.w) && reach(l.p, x, z) < l.w - Math.min(margin, l.w * .5)) return true;
+      return false; }; }
   W.shoreIdx = new Map(); for (const w of M.water) { const L = pathLen(w.p); if (L < 120) continue; for (let d = 0; d < L; d += 4) { at(w.p, d, o); const k = ckey(o.x, o.z); let l = W.shoreIdx.get(k); if (!l) W.shoreIdx.set(k, l = []); l.push(o.x, o.z); } }
 
   const sm = solid.mesh(solidMat); sm.castShadow = sm.receiveShadow = true; scene.add(sm);

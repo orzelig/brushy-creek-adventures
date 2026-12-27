@@ -23,7 +23,9 @@ export function easeKid(p, key, t) {
   if (!e || e.model !== model) e = u.ease = { model, key, t, from: 0, nodes: joints(u), shown: null, start: null, pos: new THREE.Vector3(), off: new THREE.Vector3(), turn: 0, h: 0, hand: null, handAt: -9 };
   const fresh = !e.shown || t - e.t > .5 || t < e.t;          // first frame, or back after a pause
   if (!e.shown) e.shown = e.nodes.map(n => ({ q: n.quaternion.clone(), p: n.position.clone() }));
-  if (!fresh && key !== e.key) {
+  // A jump into the water and a climb out are drawn frame by frame from their own start, so nothing is blended into them.
+  if (/^(40|41)\|/.test(key)) e.start = null;
+  else if (!fresh && key !== e.key) {
     e.from = t; e.start = e.shown.map(s => ({ q: s.q.clone(), p: s.p.clone() }));
     e.off.copy(e.pos).sub(model.position); if (e.off.length() > 4) e.off.set(0, 0, 0);            // a jump to another place is not a slide
     e.turn = turn(e.h - model.rotation.y);

@@ -25,6 +25,13 @@ const tor = (r, t) => geo(`t${r},${t}`, () => new THREE.TorusGeometry(r, t, 8, 2
 const rbox = (x, y, z, r) => geo(`r${x},${y},${z},${r}`, () => new RoundedBoxGeometry(x, y, z, 3, r));
 // A rounded box whose top is narrower and pulled back, for car bodies and glass cabins: f = how far the front top leans back, b = the back top leans forward, n = how much narrower the top is, d = how far the nose drops.
 const shaped = (x, y, z, r, f, b, n, d = 0) => geo(`h${x},${y},${z},${r},${f},${b},${n},${d}`, () => { const q = new RoundedBoxGeometry(x, y, z, 4, r), P = q.attributes.position; for (let i = 0; i < P.count; i++) { const t = Math.max(0, P.getY(i) / y + .5), pz = P.getZ(i), e = Math.max(0, Math.abs(pz) / (z / 2) - .45) / .55; P.setXYZ(i, P.getX(i) * (1 - n * t), P.getY(i) - d * e * e * t * (pz > 0 ? 1 : .5), pz > 0 ? pz - f * t * (pz / (z / 2)) : pz - b * t * (pz / (z / 2))); } q.computeVertexNormals(); return q; });
+// A soft round shadow on the ground below a person or a pet, in place of a sharp sun shadow.
+let shadeM = null;
+function softShade(root, r) {
+  root.traverse(o => { o.castShadow = false; });
+  const o = new THREE.Mesh(geo('shade', () => new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2)), shadeM || (shadeM = new THREE.MeshBasicMaterial({ color: 0x17361f, transparent: true, opacity: .24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+  o.scale.set(r, 1, r); o.position.y = .03; o.renderOrder = 1; root.add(o); return o;
+}
 function add(g, m, x, y, z, parent) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
 
 // A little trail pack. Batch the straps, bedroll and compass patch into one
@@ -82,6 +89,7 @@ export function makeKid(look = {}, grown = false) {
   else if (hat === 2) { add(cylg(.55, .55, .03, 20), lam(0xf2dfa0), 0, .2, 0, head); add(geo('sunh', () => new THREE.SphereGeometry(.34, 20, 12, 0, 6.2832, 0, 1.4)), lam(0xf2dfa0), 0, .1, 0, head); }
   else if (hat === 3) { for (const s of [-1, 1]) add(sph(.11, 10, 8), lam(0xff5a8a), s * .12, .36, 0, head).scale.set(1.2, .8, .5); add(sph(.05, 8, 6), lam(0xffffff), 0, .36, 0, head); }
   add(geo('trailPack', trailPack), packMaterial, 0, 0, 0, g);
+  softShade(root, .44);
   return root;
 }
 // anim: 0 walk/idle, 2 swim, 18 dive, 3 sit, 4 swing, 5 dance, 6 wave, 7 cheer, 8 dig, 9 ride, 10 paddle, 11 fish
@@ -322,6 +330,7 @@ export function makeDog(n = 0) {
   add(cap(.17, .42), fur, 0, .42, 0, g).rotation.x = Math.PI / 2; add(sph(.19, 14, 10), fur, 0, .62, .42, g); add(sph(.1, 10, 8), fur, 0, .56, .58, g).scale.set(1, .8, 1.2); add(sph(.035, 8, 6), dark, 0, .58, .69, g);
   for (const s of [-1, 1]) { add(sph(.08, 8, 6), n % 2 ? dark : fur, s * .14, .74, .36, g).scale.set(.6, 1.2, .9); add(sph(.028, 6, 6), dark, s * .08, .68, .57, g); for (const t of [-.2, .22]) { const pv = new THREE.Group(); pv.position.set(s * .1, .3, t); add(cap(.05, .2), fur, 0, -.14, 0, pv); g.add(pv); u.legs.push(pv); } }
   const tail = new THREE.Group(); tail.position.set(0, .52, -.34); add(cap(.035, .22), fur, 0, .1, -.08, tail).rotation.x = -.7; g.add(tail); u.tail = tail; add(tor(.17, .025), lam(0xe2392f), 0, .54, .3, g).rotation.x = 1.2;
+  softShade(g, .32);
   return g;
 }
 export { makeKite } from './kite.js';

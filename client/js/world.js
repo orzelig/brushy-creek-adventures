@@ -50,28 +50,53 @@ const lawn = s => {
   vert(s);
   s.fragmentShader = VARY + HASH + s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;').replace('#include <color_fragment>', `#include <color_fragment>
     float gk = smoothstep(0.02, 0.10, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));
-    float blot = sin(vWP.x * 0.09 + sin(vWP.z * 0.07) * 2.0) * sin(vWP.z * 0.11 + sin(vWP.x * 0.05) * 2.0);
     float near = 1.0 - smoothstep(40.0, 110.0, length(vWP - cameraPosition)), m = floor(vMt + .5);
-    diffuseColor.rgb *= 1.0 + gk * (smoothstep(-0.03, 0.03, blot) * 0.07 - 0.035);
     // Short painted grass strokes, one in most cells, in a darker or a lighter tone of the same green.
     if (gk > 0.0 && near > 0.0) { vec2 gp = vWP.xz / vec2(.62, .8), gc = floor(gp); float gh = h21(gc);
       vec2 gq = (fract(gp) - vec2(.3 + .4 * h21(gc + 7.0), .5)) * vec2(.62, .8); gq.x += gq.y * (gh - .5) * .7;
       float gs = 1.0 - smoothstep(.75, 1.0, abs(gq.x) / (.032 * (1.0 - smoothstep(-.17, .17, gq.y)) + .006) ); gs *= step(abs(gq.y), .17) * step(gh, .7);
       diffuseColor.rgb *= 1.0 + gk * near * gs * (gh < .45 ? -.13 : .11); }
-    if (m == 5.0) diffuseColor.rgb *= 1.0 + (n21(vWP.xz * 14.0) - .5) * .10 * near + (n21(vWP.xz * .7) - .5) * .10;
-    else if (m == 9.0) {
-      // Fine grain and mottled sand brighten and darken the trail in place.
-      float grain = n21(vWP.xz * 13.0);
-      diffuseColor.rgb *= 1.0 + (n21(vWP.xz * .8) - .5) * .12;
-      diffuseColor.rgb *= 1.0 + (grain - .5) * .20 * near;
-    }
-    else if (m == 6.0) { vec2 g = fract(vWP.xz / 1.7); diffuseColor.rgb *= (1.0 - max(step(g.x, .03), step(g.y, .03)) * .13 * near) * (1.0 + (n21(vWP.xz * 9.0) - .5) * .07 * near + (h21(floor(vWP.xz / 1.7)) - .5) * .05); }`);
+    // Roads, paths and paving stay one flat colour, as in a picture book. Only the paving joints are drawn.
+    if (m == 6.0) { vec2 g = fract(vWP.xz / 1.7); diffuseColor.rgb *= 1.0 - max(step(g.x, .03), step(g.y, .03)) * .09 * near; }`);
 };
+// ----- things that grow and swim at the shore, in flat picture-book shapes -----
+const UP = [0, 1, 0];
+const tri = (acc, a, b, c, col) => { const i = acc.v(...a, ...UP, col); acc.v(...b, ...UP, col); acc.v(...c, ...UP, col); acc.idx.push(i, i + 1, i + 2); };
+// One layer of leaves: a low cone with a rim of points.
+function leafTier(acc, x, y, z, r, h, col, teeth, turn) {
+  const o = acc.v(x, y + h, z, ...UP, col), n = teeth * 2;
+  for (let k = 0; k <= n; k++) { const a = turn + k / n * 6.2832, q = k % 2 ? r : r * .74; acc.v(x + Math.cos(a) * q, y - (k % 2 ? .12 * r : 0), z + Math.sin(a) * q, ...UP, col); if (k) acc.idx.push(o, o + k + 1, o + k); }
+}
+const BUSH = [C(0x3f7a38), C(0x4b8a3e), C(0x5a9a46), C(0x6aa84f)], BERRY = C(0xd9455a);
+function berryBush(acc, x, z, s, R) {
+  for (let i = 0; i < 6; i++) { const a = i * 1.05 + R(), d = i ? (.55 + R() * .5) * s : 0, cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d, r = (.75 + R() * .3) * s, y = (i ? .5 : .85) * s + R() * .2, t = Math.floor(R() * 2);
+    for (let k = 0; k < 3; k++) leafTier(acc, cx, y + k * .26 * s, cz, r * (1 - k * .27), .3 * s, BUSH[Math.min(3, t + k)], 9 - k * 2, R() * 6);
+    cyl(acc, cx, 0, cz, r * .62, r * .86, y, BUSH[0], 7, false);
+    for (let k = 0; k < 5; k++) { const b = R() * 6.28, q = r * (.25 + R() * .5); blob(acc, cx + Math.cos(b) * q, y + .3 * s * (1.25 - q / r) + .2 * s, cz + Math.sin(b) * q, .1, .1, .1, BERRY, 5); } }
+}
+const REED = [C(0x4f8f3a), C(0x3f7f35), C(0x5c9c42)], STALK = C(0xb98a5a), HEAD = C(0x7a4a26);
+function cattails(acc, x, z, R) {
+  for (let k = 0; k < 7; k++) { const a = R() * 6.28, d = R() * .7, bx = x + Math.cos(a) * d, bz = z + Math.sin(a) * d, h = .8 + R() * .9, w = .05 + R() * .03, l = (R() - .5) * .3, c = REED[k % 3];
+    tri(acc, [bx - w, .1, bz], [bx + w, .1, bz], [bx + l, h, bz + l * .5], c); tri(acc, [bx, .1, bz - w], [bx, .1, bz + w], [bx + l, h, bz + l * .5], c); }
+  for (let k = 0; k < 2; k++) { const bx = x + (R() - .5) * .9, bz = z + (R() - .5) * .9, h = 1.3 + R() * .6; cyl(acc, bx, .1, bz, .018, .018, h, STALK, 4, false); cyl(acc, bx, h + .02, bz, .06, .06, .34, HEAD, 6); cyl(acc, bx, h + .36, bz, .014, .005, .14, STALK, 4, false); }
+}
+const PAD = C(0x5fae4a), PETAL = C(0xffffff), PETAL2 = C(0xdfe6ea), YOLK = C(0xf6cf3f), FISH = C(0x4b9cba);
+function lily(acc, x, z, R) {
+  const y = .168, t = R() * 6; disc(acc, x, y, z, .5, PAD, 12);
+  if (R() < .6) { for (let k = 0; k < 8; k++) { const a = t + k / 8 * 6.2832, q = k % 2 ? .3 : .38, ca = Math.cos(a), sa = Math.sin(a); tri(acc, [x - sa * .09, y + .03, z + ca * .09], [x + ca * q, y + (k % 2 ? .16 : .08), z + sa * q], [x + sa * .09, y + .03, z - ca * .09], k % 2 ? PETAL : PETAL2); } blob(acc, x, y + .08, z, .08, .06, .08, YOLK, 5); }
+  else disc(acc, x + .7, y, z + .3, .32, PAD, 10);
+}
+// The dark shape of a fish below the surface.
+function fishShade(acc, x, z, a, s) {
+  const ca = Math.cos(a), sa = Math.sin(a), y = .163, p = (u, v) => [x + (ca * u - sa * v) * s, y, z + (sa * u + ca * v) * s];
+  const o = acc.count, pts = [[.75, 0], [.45, .15], [0, .19], [-.5, .09], [-.72, .2], [-.66, 0], [-.72, -.2], [-.5, -.09], [0, -.19], [.45, -.15]];
+  acc.v(...p(0, 0), ...UP, FISH); for (const q of pts) acc.v(...p(...q), ...UP, FISH); for (let k = 1; k <= pts.length; k++) acc.idx.push(o, o + (k % pts.length) + 1, o + k);
+}
 const solidMat = toon({ vertexColors: true, side: THREE.DoubleSide }); solidMat.onBeforeCompile = detail;
 let updateMeadow;
 const flatMat = toon({ vertexColors: true, side: THREE.DoubleSide }); flatMat.onBeforeCompile = lawn;
 
-const K = { park: C(0x6abb49), grass: C(0x64b545), golf: C(0x82c958), green: C(0x9bd966), fairway: C(0x79c251), wood: C(0x4f9f3b), sand: C(0xf0dfa6), foam: C(0xffffff), curb: C(0xdcd8cc), road: C(0x636a75), service: C(0x7a808a), trail: C(0xe0c28b), concrete: C(0xe4e0d4), lot: C(0x727983), yellow: C(0xffd84a), white: C(0xffffff), chip: C(0xd9a86a), pool: C(0x4fd6e8), plank: C(0xc79a62), plank2: C(0xb58850), post: C(0x8a6238) };
+const K = { park: C(0x64a54c), grass: C(0x5fa04a), golf: C(0x82c958), green: C(0x9bd966), fairway: C(0x79c251), wood: C(0x4c9440), sand: C(0xf0dfa6), foam: C(0xffffff), curb: C(0xdcd8cc), road: C(0x636a75), service: C(0x7a808a), trail: C(0xd2a864), concrete: C(0xe4e0d4), lot: C(0x727983), yellow: C(0xffd84a), white: C(0xffffff), chip: C(0xd9a86a), pool: C(0x4fd6e8), plank: C(0xa9804f), plank2: C(0x9e7546), post: C(0x8f6a3e), bank: C(0xb0854e), bank2: C(0x8c6539), edge: C(0x4a8f3e) };
 const SW = { river: 11, stream: 4.5, canal: 5, drain: 2 };
 const RW = { primary: 15, primary_link: 7, secondary: 12, secondary_link: 6, tertiary: 9.5, tertiary_link: 6, residential: 7.5, living_street: 6, service: 4.5, cycleway: 3, footway: 2, pedestrian: 4, path: 1.8, track: 3, steps: 2, unclassified: 7.5 };
 export const isPath = k => /footway|path|cycleway|track|steps|pedestrian/.test(k);
@@ -119,12 +144,12 @@ export async function initWorld(scene, progress = () => {}) {
   for (const o of M.pitches) { fill(flat, o.p, .14, C(SPORT[o.s] || 0x7cc95a)); ribbon(flat, o.p, .35, .16, K.white, false); }
   for (const o of M.playgrounds) { fill(flat, o.p, .14, K.chip); ribbon(flat, o.p, .5, .16, C(0xa9743f), false); }
   for (const o of M.pools) { ribbon(flat, o.p, 2.4, .13, K.concrete, false); }
-  for (const s of M.streams) ribbon(flat, s.p, SW[s.k] + 4, .10, K.sand);
-  for (const w of M.water) ribbon(flat, w.p, 6, .10, K.sand, false);
+  for (const s of M.streams) { ribbon(flat, s.p, SW[s.k] + 4.6, .10, K.edge); ribbon(flat, s.p, SW[s.k] + 3, .115, K.bank); ribbon(flat, s.p, SW[s.k] + 1.2, .13, K.bank2); }
+  for (const w of M.water) { ribbon(flat, w.p, 7, .10, K.edge, false); ribbon(flat, w.p, 5, .115, K.bank, false); ribbon(flat, w.p, 2, .13, K.bank2, false); }
   await tick();
   // A narrow warm edge separates unpaved paths from the bright lawn.
   for (const r of M.roads) if (r.w && isPath(r.k) && r.k !== 'footway' && r.k !== 'pedestrian') {
-    ribbon(flat, r.p, r.w + .38, .184, C(0xbc9868));
+    ribbon(flat, r.p, r.w + .38, .184, C(0xb98f52));
   }
   for (const r of M.roads) { if (!r.w) continue;
     flat.m = 6; if (isPath(r.k)) { if (r.k !== 'footway' && r.k !== 'pedestrian') flat.m = 9; ribbon(flat, r.p, r.w, .19, flat.m === 6 ? K.concrete : K.trail); continue; }
@@ -133,7 +158,7 @@ export async function initWorld(scene, progress = () => {}) {
   for (const r of M.roads) { if (!r.w || isPath(r.k)) continue; const y = { service: .2, residential: .21, tertiary: .22, secondary: .23, primary: .24 }[r.k] || .215;
     flat.m = 5; ribbon(flat, r.p, r.w, y, r.k === 'service' ? K.service : K.road); flat.m = 0;
     if (/primary$|secondary$|tertiary$/.test(r.k)) { dashes(flat, r.p, .27, K.yellow, r.o ? 3 : 1e6, r.o ? 6 : 0, .13); if (r.w > 11 && !r.o) { dashes(flat, r.p, .27, K.white, 3, 6, .1, r.w / 4); dashes(flat, r.p, .27, K.white, 3, 6, .1, -r.w / 4); } } }
-  for (const w of M.water) ribbon(flat, w.p, .9, .20, K.foam, false);
+  for (const w of M.water) ribbon(flat, w.p, .3, .20, C(0x8fd2e6), false);
   await tick();
 
   // --- water + occupancy
@@ -151,7 +176,7 @@ export async function initWorld(scene, progress = () => {}) {
         float b = sin(p.x * .55 + sin(p.y * .4 + uT) * 1.6 - uT * .9) * sin(p.y * .6 + sin(p.x * .35 - uT * .8) * 1.6);
         // Clear turquoise nearby, with more sky reflected along the horizon.
         float sky = 1.0 - smoothstep(.0, .55, abs(normalize(cameraPosition - wp).y));
-        vec3 col = mix(vec3(.025, .51, .54), vec3(.085, .43, .81), sky);
+        vec3 col = mix(vec3(.115, .50, .68), vec3(.13, .47, .72), sky);
         if (uSunset.y > 0.) {
           // Break the sunset's reflection into bands using the existing ripples.
           vec2 view = wp.xz - cameraPosition.xz;
@@ -161,8 +186,10 @@ export async function initWorld(scene, progress = () => {}) {
           col = mix(col, vec3(1., .30, .12), .58 * (1. - smoothstep(.0, .48, offset)));
           col += vec3(1., .73, .21) * reflection * (.18 + smoothstep(-.2, .55, b));
         }
-        col = (col + vec3(.07, .14, .125) * (a * .5 + .5)) * vC;
-        col += smoothstep(.84, .95, b) * .45;
+        col = (col + vec3(.07, .14, .125) * (a * .5 + .5) * step(.0001, uSunset.y)) * vC;
+        // A few thin light streaks drift over flat blue water.
+        vec2 sp = vec2(p.x * .16 + uT * .03, p.y * 1.05), sf = fract(sp) - .5; float sh = fract(sin(dot(floor(sp), vec2(127.1, 311.7))) * 43758.5453);
+        col = mix(col, vec3(.62, .88, .96), step(sh, .03) * (1.0 - smoothstep(.12, .2, abs(sf.x))) * (1.0 - smoothstep(.05, .09, abs(sf.y))) * .7 * (1.0 - smoothstep(60.0, 140.0, length(wp - cameraPosition))));
         gl_FragColor = vec4(col, 1.0);
 #include <colorspace_fragment>
 #include <fog_fragment>
@@ -176,7 +203,7 @@ export async function initWorld(scene, progress = () => {}) {
   const solid = new Acc();
   for (const pr of [...M.piers, dock]) { const L = pathLen(pr.p), o = {}, w = 2.6; rasterLine(pr.p, w, 5, true);
     for (let d = 0; d < L; d += .5) { at(pr.p, d, o); box(solid, o.x, .62, o.z, .46, .1, w, -Math.atan2(o.dz, o.dx), (d * 2) % 2 ? K.plank : K.plank2); }
-    for (let d = 0; d <= L; d += 2.5) { at(pr.p, d, o); for (const s of [-1, 1]) cyl(solid, o.x - o.dz * s * w / 2, -.6, o.z + o.dx * s * w / 2, .13, .13, 1.7, K.post, 8); } }
+    for (let d = 0; d <= L; d += 2.5) { at(pr.p, d, o); for (const s of [-1, 1]) { const qx = o.x - o.dz * s * (w / 2 + .1), qz = o.z + o.dx * s * (w / 2 + .1); cyl(solid, qx, -.6, qz, .21, .21, 1.62, K.post, 10); disc(solid, qx, 1.025, qz, .16, C(0xb48a58), 10); } } }
   W.dock = { x: T[0], z: T[1], inx, inz };
   for (const r of M.roads) if (r.w) rasterLine(r.p, r.w, 3, !!r.b);
   await tick();
@@ -213,7 +240,7 @@ export async function initWorld(scene, progress = () => {}) {
   const env = { flat, K, ribbon, fill, rasterLine, block: (x, z) => { const k = gi(x, z); if (k >= 0 && !grid[k]) grid[k] = 1; }, addProp, cell, seeds: W.seeds, spots: W.spots, oak: (x, z) => { const k = ckey(x, z); let a = W.oakIdx.get(k); if (!a) W.oakIdx.set(k, a = []); a.push(x, z); } };
   flat.m = 6; setupStreets(M, env); setupSchool(M, { ...env, zones: W.zones, paved: p => rasterPoly(p, 3, 0) }); flat.m = 0;
   await tick();
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), toon({ color: 0x62b344 })); ground.material.onBeforeCompile = lawn; ground.rotation.x = -Math.PI / 2; ground.position.set(2000, 0, 0); ground.receiveShadow = true; scene.add(ground); W.ground = ground;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), toon({ color: 0x5fa04a })); ground.material.onBeforeCompile = lawn; ground.rotation.x = -Math.PI / 2; ground.position.set(2000, 0, 0); ground.receiveShadow = true; scene.add(ground); W.ground = ground;
   const fm = flat.mesh(flatMat); fm.receiveShadow = true; scene.add(fm);
   await tick();
 
@@ -469,7 +496,20 @@ function* buildChunk(cx, cz, lod) {
     if (pr.t === 'sign') signs.push(pr); drawProp(acc, pr, lod, boards); const rr = SOLID[pr.t]; if (rr > 0) sol.push(pr.x, pr.z, rr); else if (rr < 0) { const cs = Math.cos(pr.r || 0), sn = Math.sin(pr.r || 0); for (let d = -3; d <= 3; d += 1.5) sol.push(pr.x + d * sn, pr.z + d * cs, 1.35); } if (late()) yield; }
   // ----- shore rocks and reeds -----
   const sh = W.shoreIdx.get(key);
-  if (sh) for (let i = 0; i < sh.length; i += 2) { const r = R(); if (r < .3) { const s = .35 + R() * .8; blob(acc, sh[i] + (R() - .5) * 5, .15, sh[i + 1] + (R() - .5) * 5, s * 1.4, s * .7, s * 1.1, C(pk([0xd9d2c0, 0xc9c2b0, 0xe6dfcc])), 6); } else if (r < .5 && lod) { const x = sh[i] + (R() - .5) * 3, z = sh[i + 1] + (R() - .5) * 3; for (let k = 0; k < 4; k++) { const hgt = .8 + R() * .8, rx = x + (R() - .5) * 1.2, rz = z + (R() - .5) * 1.2; box(acc, rx, hgt / 2, rz, .05, hgt, .05, R() * 3, C(0x6f9f3a)); if (R() < .5) box(acc, rx, hgt, rz, .11, .3, .11, 0, C(0x6b4423)); } } }
+  if (sh) for (let i = 0; i < sh.length; i += 2) { const r = R(), sx = sh[i], sz = sh[i + 1];
+    if (r < .1) { const q = .3 + R() * .5; blob(acc, sx + (R() - .5) * 5, .12, sz + (R() - .5) * 5, q * 1.4, q * .5, q * 1.1, C(pk([0xa7ada4, 0x979d96, 0xb5b9ae])), 6); }
+    else if (r < .42 && lod) cattails(acc, sx + (R() - .5) * 2.4, sz + (R() - .5) * 2.4, R);
+    if (!lod) continue;
+    if (R() < .3) { const x = sx + (R() - .5) * 13, z = sz + (R() - .5) * 13; if (cell(x, z) === 0 && cell(x + 1.6, z) === 0 && cell(x - 1.6, z) === 0 && cell(x, z + 1.6) === 0 && cell(x, z - 1.6) === 0) { berryBush(acc, x, z, 1 + R() * .5, R); sol.push(x, z, 1.1); } }
+    if (R() < .22) { const x = sx + (R() - .5) * 9, z = sz + (R() - .5) * 9; if (cell(x, z) === 2 && cell(x + 1, z) === 2 && cell(x - 1, z) === 2 && cell(x, z + 1) === 2 && cell(x, z - 1) === 2) lily(acc, x, z, R); }
+    if (R() < .3) { const x = sx + (R() - .5) * 24, z = sz + (R() - .5) * 24; if (cell(x, z) === 2 && cell(x + 2, z) === 2 && cell(x - 2, z) === 2 && cell(x, z + 2) === 2 && cell(x, z - 2) === 2) fishShade(acc, x, z, R() * 6.28, .8 + R() * .7); } }
+  // The fishing dock always has berry bushes, cattails, water lilies and fish next to it.
+  { const d = W.dock, P = (a, b) => [d.x - d.inz * a + d.inx * b, d.z + d.inx * a + d.inz * b];
+    if (lod && ckey(d.x, d.z) === key) {
+      for (const [a, b, q] of [[-9, -4.5, 1.3], [-11.5, -5.5, 1.1], [-10, -7, 1.45], [7, -4.5, 1.2], [9.5, -5.5, 1.4]]) { const [x, z] = P(a, b); if (cell(x, z) === 0) { berryBush(acc, x, z, q, R); sol.push(x, z, 1.1); } }
+      for (const [a, b] of [[-6.5, .9], [-10, 1.2], [4.5, .9], [8, 1.3]]) cattails(acc, ...P(a, b), R);
+      for (const [a, b] of [[-5, 5.5], [-9, 7], [5.5, 6]]) { const [x, z] = P(a, b); if (cell(x, z) === 2) lily(acc, x, z, R); }
+      for (const [a, b, r] of [[-4, 9, .4], [3.5, 11, 2.6], [-9.5, 12, 5], [6.5, 4.5, 1.2], [-2.5, 15, 3.6]]) { const [x, z] = P(a, b); if (cell(x, z) === 2) fishShade(acc, x, z, r, 1.1); } } }
   yield;
   if (acc.count) { const m = acc.mesh(solidMat); m.castShadow = m.receiveShadow = true; group.add(m); }
   yield;

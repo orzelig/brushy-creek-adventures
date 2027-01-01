@@ -115,6 +115,7 @@ A maintainer reads the change and plays it. You may get questions or requests; p
 | `client/js/trails.js` | The treasure hunts as data (where each chest is, its clues, hints and treasure) and the rules for solving a clue. Add a hunt by adding an entry to `TRAILS`. |
 | `client/js/trail.js` | The treasure hunts in the world: the chests, flags, raft and gold chest, the clue card with its hints, answers and music lock, and the clue pill at the top. |
 | `client/js/evening.js` | The optional sunset: the light, the glow on the lake and the fireflies. |
+| `client/js/fireworks.js` | The New Year's fireworks over the lake on December 31 and January 1. Add `?fireworks` to the address to see them on any day. |
 | `client/js/progress.js` | Loading and saving the scrapbook, diving gear and the treasure hunt being followed in the browser. |
 | `client/sw.js`, `client/offline.js` | Playing with no internet: `sw.js` keeps a copy of the game on the device, `offline.js` starts it and says when a new version is waiting. |
 | `tools/offline-files.js` | Lists every file in `client/` for that copy when the game is published. A new file is picked up by itself. |

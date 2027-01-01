@@ -13,6 +13,7 @@ import { prepRoutes } from './roads.js';
 import { initIndoor, mapAt, standAtDoor } from './indoor.js';
 import { initDive, updateDive } from './dive.js';
 import { initEvening } from './evening.js';
+import { initFireworks, isNewYear, isMidnight } from './fireworks.js';
 import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS, DISCOVERIES, FIND_GROUPS, note } from './game.js';
 import { initTreasures } from './treasures.js';
 import { RUN_DELAY } from './sprint.js';
@@ -88,7 +89,9 @@ for (const [radius, height, color, seed] of [[2700, 250, 0xc3e4ee, 1], [2300, 16
   hills.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, fog: false, side: THREE.DoubleSide })));
 }
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let updateEvening;
+let updateEvening, updateFireworks;
+// Add ?fireworks to the address to see the New Year's show on any day.
+const fireworksOn = date => (isNewYear(date) || new URLSearchParams(location.search).has('fireworks')) && !reducedMotion.matches;
 
 // ---------- graphics quality ----------
 const QUALITY = { low: { pr: 1, shadow: 0, radius: 1, tufts: 0, label: 'Fast' }, medium: { pr: 1.5, shadow: 0, radius: 2, tufts: 2500, label: 'Balanced' }, high: { pr: 2, shadow: 0, radius: 2, tufts: 6000, label: 'Pretty' } };
@@ -185,6 +188,7 @@ async function start(wantOnline, viaNearby) {
   $('nearbyPanel').hidden = true;
   online = joined; G.net = joined ? (nearbyMode ? nearby : net) : null; G.me.name = name; playing = true; $('lobby').hidden = true; $('hud').hidden = false; G.onPlayers();
   G.toast(nearbyMode ? (nearby.room ? 'Your game has started. Friends nearby can join it now!' : 'You joined the game. Say hi with the Say button!') : joined ? 'You are in the online world. Say hi with the Say button!' : 'You are exploring on your own.');
+  if (fireworksOn(new Date())) G.toast('Happy New Year! Look up over the lake to see the fireworks.');
   G.toast(touch ? 'Move with the arrows. Hold ↑ to run. Drag elsewhere to look.' : 'Move with WASD or arrows. Hold W or ↑ to run. Drag to look. E = action, Space = jump.');
 }
 let retries = 0;
@@ -596,6 +600,7 @@ function loop() {
   updateDive(G.t, me, camera);
   hills.visible = !sunsetOn;
   updateEvening(sunsetOn, me, reducedMotion.matches ? 0 : G.t, renderer.getPixelRatio());
+  { const date = new Date(); updateFireworks(fireworksOn(date), me, +date, renderer.getPixelRatio(), isMidnight(date)); }
   showGearTag();
   // Like the wall itself, the doorway sign is visible only from inside.
   if (G.in) G.in.K.exitSign.visible = camera.position.z < G.in.oz + G.in.K.exitSign.position.z;
@@ -633,6 +638,7 @@ function loop() {
     $('loadmsg').textContent = window.BCA_APP ? 'Pick your explorer, then play alone, online, or with a friend nearby.' : 'Pick your explorer, then play alone or with everyone online.'; $('btnSolo').disabled = $('btnOnline').disabled = $('btnNearby').disabled = false;
     $('btnNearby').hidden = !nearbyAvailable();
     updateEvening = initEvening({ scene, sky, sun, sunDir, ambient, world: W });
+    updateFireworks = initFireworks({ scene, sky, world: W, sound: (name, vol) => G.sfx(name, vol) });
     initCab({ W, places: PLACES, getPin: () => pin });
     trails = initTrails(scene, resetControls, i => $('items').children[i].click());
     spots = playSpots(W);

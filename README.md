@@ -57,6 +57,7 @@ Things to try:
 
   A wrong answer just gives a gentle hint; after the last hint an arrow points the way. Nothing is ever lost. Tap the clue at the top of the screen to read it again. Your clues are saved, the map lists a hunt you have started, and the scrapbook's Stamps page shows the prizes you have won without saying where the other hunts are.
 - Watch the sunset: tap the gear, then **Sky → Sunset**, for a peach and violet sky, a warm glow across the lake and fireflies over the grass. Each player picks their own sky, and Day is always one tap away.
+- See the New Year's fireworks: on December 31 and January 1, shells go up across the lake from the start and open as balls, rings and willows, with more of them in the first minutes of the year. Friends who play together see the same show.
 - Pick miles or kilometres: tap the gear, then **Distance → Miles** or **Kilometres**. The Cybercab, the map, treasure trails and sports results all follow it.
 - Fill your scrapbook (**Backpack → Scrapbook**). It has four pages: **Ideas** (three things to try next, and everything you have done), **Finds** (fish, bugs and birds, all let go again, things you dug up, treats and stickers), **Places** (parks, schools, and shops and more) and **Stamps** (treasure hunt prizes and play boards).
 - Real things in the parks: in a named park, a sparkle floats over real things people mapped on OpenStreetMap (playgrounds, fields, the splash pad, the zipline…). Walk up to one to spot it. The list for the park you are in is at the top of **Scrapbook → Places**.
